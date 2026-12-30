@@ -145,9 +145,9 @@ gallery.setQuality('high');gallery.setReducedMotion(true);gallery.setDaylight('1
 let galleryFrames=0;
 for(const [i,npc] of npcs.entries()){
   const actor={...npc,x:0,y:0,z:0,yaw:Math.PI,floor:0,galleryPreview:true};
-  const h=SchoolCharacterProfiles.get(actor).height;
+  const profile=SchoolCharacterProfiles.get(actor),h=profile.height,extra=Math.max(0,profile.build-1.18);
   for(const portrait of [false,true]){
-    const gc={x:0,y:portrait?h*.90:h*.52,z:portrait?-.68:-Math.max(1.98,h*1.25),yaw:0,pitch:0,floor:0};
+    const gc={x:0,y:portrait?h*.90:h*.52,z:portrait?-(.68+extra*1.35):-Math.max(1.98,h*1.25)-extra*.8,yaw:0,pitch:0,floor:0};
     gallery.render(gc,[],0);const bg=galleryCanvas.read();
     gallery.render(gc,[actor],0);const im=galleryCanvas.read(),bounds=diffPixels(im,bg);
     const proportion=bounds.count/(im.width*im.height);
