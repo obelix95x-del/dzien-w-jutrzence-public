@@ -792,13 +792,50 @@ function cutRect(list,filter,x0,x1,z0,z1){for(let i=list.length-1;i>=0;i--){cons
 // Open the ceiling and the upper floor slab above the fully internal stair flight.
 cutRect(boxes,o=>o.floor===0&&o.kind==='roof'&&o.y<4,-1.47,1.47,stair.entryZ,stair.exitZ);
 cutRect(boxes,o=>o.floor===1&&o.kind==='floor'&&o.y<4.10,43-1.47,43+1.47,stair.entryZ,stair.endZ);
-// Restore the actual full ground and upper exterior walls (no side bridge or outside access).
-// Upper exterior cladding is part of the one stacked, fictional school.
+// Exterior appearance only: use the photograph's cream plaster, salmon-colored vertical
+// accents, dark pitched left roof and taller flat right block. The invented interior,
+// walkable areas, access, stairwell and collision system are kept exactly as in v22.
 const fB=boxes.length,fS=signs.length;
-b(43,5.725,-.13,26.2,3.55,.085,exterior.cream,'wall');b(43,4.10,-.18,26.2,.23,.09,exterior.salmon,'wall');b(43,7.40,-.18,26.5,.20,.14,exterior.inset,'wall');
-for(const x of [32.5,35.9,39.3,46.7,50.1,53.5])exteriorWindow(x,5.7,2.1,1.45);
-// Simple continuous sloped upper roof over the aligned classroom wing.
-for(let i=0;i<48;i++){const x=30+(i+.5)*26/48,h=1.2*(1-Math.abs(2*(i+.5)/48-1));b(x,7.57+h,UZ/2,26/48+.025,.20,UZ+.4,exterior.roof,'roof');if(h>.03)b(x,7.5+h/2,-.12,26/48+.012,h,.20,exterior.cream,'wall');}
+const splitWing=44.4,leftEdge=29.9,rightEdge=56.1,flatTop=8.42;
+const facadeCream='#dbe7db',facadePeach='#86a99c',roofGray='#484649',fasciaDark='#343336';
+function outerPane(x,y,w,h,front){
+ b(x,y,front,w+.22,h+.22,.06,facadePeach,'wall');
+ b(x,y,front-.065,w,h,.10,exterior.white,'window');
+ for(const side of [-1,1]){b(x+side*w*.24,y,front-.125,w*.44,h-.18,.032,'#acc4ca','window');b(x+side*w*.24,y+.19*h,front-.15,w*.44,.047,.035,exterior.white);}
+ b(x,y,front-.16,.070,h-.06,.05,exterior.white);b(x,y-h/2-.055,front-.16,w+.15,.085,.20,exterior.white);
+}
+// Flat-roofed, slightly taller right-hand visual block.
+const rightMid=(splitWing+rightEdge)/2,rightW=rightEdge-splitWing;
+b(rightMid,(3.82+flatTop)/2,-.18,rightW,flatTop-3.82,.16,facadeCream,'wall');
+b(rightMid,4.14,-.28,rightW,.23,.09,facadePeach,'wall');
+for(const x of [46.0,49.0,52.0,55.0])outerPane(x,6.40,2.38,1.42,-.31);
+for(const x of [47.54,50.54,53.54])b(x,6.40,-.28,.43,1.64,.075,facadePeach,'wall');
+b(rightMid,flatTop+.06,UZ/2,rightW+.46,.22,UZ+.55,fasciaDark,'roof');
+b(rightMid,flatTop-.04,-.40,rightW+.50,.15,.23,roofGray,'roof');
+// Matching right exterior side trim above the original upper room ceiling.
+b(rightEdge-.05,7.99,UZ/2,.12,.87,UZ,facadeCream,'wall');
+b(splitWing+.03,7.99,UZ/2,.12,.87,UZ,facadeCream,'wall');
+b(rightMid,7.99,UZ-.01,rightW,.87,.13,facadeCream,'wall');
+// Left wing: a dark pitched roof in front of the upper wall, with a cream gable.
+// This ornamental roof stays outside the occupied room volume; it does not affect walking.
+const leftW=splitWing-leftEdge,leftMid=(leftEdge+splitWing)/2;
+for(let i=0;i<32;i++){
+ const t=(i+.5)/32,z=-2.46+t*2.52,y=3.92+t*3.90;
+ b(leftMid,y,z,leftW+.36,.18,2.52/32+.04,i%7===0?'#514c4d':roofGray,'roof');
+ // A deep, dark roof skin hides the rectangular left frontage from the courtyard.
+ b(leftMid,y-.12,z,leftW+.22,.21,2.52/32+.03,roofGray,'roof');
+}
+// Flat structural ceiling behind the ornamental gable sits above the real 3D classroom roof.
+b(leftMid,7.68,UZ/2,leftW+.22,.20,UZ+.20,roofGray,'roof');
+b(leftEdge+.05,7.48,UZ/2,.11,.44,UZ,facadeCream,'wall');
+b(leftMid,3.98,-2.62,leftW+.42,.18,.20,fasciaDark,'roof');
+// A broad cream triangle and small attic-style windows give the left wing the distinct silhouette.
+const gL=31.25,gR=42.65,gM=(gL+gR)/2,gW=gR-gL,gBase=3.95,gRise=3.52,N=57;
+for(let i=0;i<N;i++){const x=gL+(i+.5)*gW/N,h=gRise*(1-Math.abs(2*(i+.5)/N-1));if(h>.018)b(x,gBase+h/2,-2.76,gW/N+.012,h,.20,facadeCream,'wall');b(x,gBase+h+.075,-2.62,gW/N+.03,.17,.55,fasciaDark,'roof');}
+outerPane(gM-.86,5.75,.95,1.04,-2.91);outerPane(gM+.86,5.75,.95,1.04,-2.91);
+b(gM,gBase-.025,-2.78,gW+.14,.12,.24,roofGray,'roof');
+// Decorative low roof return and fascia contrast, without adding doors or locations.
+b(leftEdge+1.5,4.03,-2.4,3.2,.19,.53,roofGray,'roof');
 for(let i=fB;i<boxes.length;i++)boxes[i].floor=1;for(let i=fS;i<signs.length;i++)signs[i].floor=1;
 // The two storeys share the same visible building. The stair flight joins the halls internally.
 const nB=boxes.length,nC=colliders.length,nS=signs.length;

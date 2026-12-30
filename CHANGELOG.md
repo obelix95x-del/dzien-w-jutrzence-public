@@ -39,3 +39,8 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 ## v22 — 30 grudnia 2026
 - Wewnętrzna klatka schodowa przeniesiona na koniec fikcyjnego korytarza, wejście do holu i pierwsze sale wolne. Piętro pozostaje nad parterem. Dłuższy górny korytarz i podest, dwie spokojne strefy wspólne, 5+5 sal dydaktycznych, 89 miejsc do siedzenia.
 - Zachowane 24 stopnie, chodzenie bez widocznego skoku pozycji, zejście i nawigacja G z górnego podestu. Testy schodów, sal, siedzenia, dziennika, postaci i terenu przechodzą; w przeglądarce sprawdzono przejście od frontu na koniec korytarza, wejście W i dojście do pokoju nauczycielskiego.
+
+## v23 — 30 grudnia 2026
+- Odświeżona, inspirowana przesłaną fotografią fikcyjna elewacja: jasny tynk, przygaszone łososiowe akcenty, ciemne pokrycie dachu, ozdobny lewy szczyt i wyższy prawy blok z płaskim dachem. To interpretacja wyglądu, nie wierna rekonstrukcja rzeczywistej szkoły.
+- Zmiana wyłącznie graficzna, zachowane dwa piętra, schody na końcu korytarza, wyposażenie, lekcje, wszystkie interakcje i zapis. Testy release, stairs, seating, outdoors oraz wejście do holu w przeglądarce przechodzą.
+- Samodzielny projektant fikcyjnej sali pod `/projektant.html`: wyposażenie, obrót, przeciąganie, siatka, cofanie, lokalny zapis i eksport JSON. Nie odwzorowuje rzeczywistych planów budynków ani dostępu.
