@@ -1,7 +1,7 @@
 from pathlib import Path
 import re, argparse
 parser=argparse.ArgumentParser()
-parser.add_argument("--version",default="v14")
+parser.add_argument("--version",default="v15")
 args=parser.parse_args()
 if not re.fullmatch(r"v[0-9]+(?:[.-][0-9]+)?",args.version): parser.error("Use a version like v2 or v3.")
 root=Path(__file__).parent
