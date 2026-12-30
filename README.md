@@ -15,10 +15,10 @@ Otwórz [http://localhost:8000](http://localhost:8000).
 Gra działa również bez sieci w samodzielnym pliku HTML:
 
 ```bash
-python build_offline.py --version v18
+python build_offline.py --version v18.1
 ```
 
-Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v18.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
+Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v18.1.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
 
 ## Sterowanie
 
@@ -43,7 +43,7 @@ npm run test:a11y
 
 Opcjonalnie `CHROME_PATH` wskaże lokalną przeglądarkę Chromium. Szczegóły: [procedura QA](tests/QA.md), [architektura i kompatybilność](docs/ARCHITECTURE.md).
 
-## Wersja 18 (fundamenty rozgrywki)
+## Wersja 18.1 (fundamenty rozgrywki)
 
 Kolejna iteracja reworku: spójniejsze oświetlenie i oryginalna geometria wnętrz, ograniczanie zaległych klatek WebGL, udoskonalone wskaźniki i dostępność, z zachowaniem modułowych fundamentów v16 i równoległych zmian z main. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md).
 

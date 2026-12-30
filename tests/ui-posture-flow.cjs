@@ -59,7 +59,7 @@ module.exports=async function postureFlow({page,touch=false}){
  await id('room-filter').fill('matematyka');await click(btn('Matematyka'));
  await id('menu-modal').waitFor({state:'hidden'});
  await page.waitForFunction(()=>SchoolGame.player.getNavigationStatus().available&&document.getElementById('goal-label').textContent==='Matematyka');
- const selectedRoute=await nav(),routePose=await pose();assert(selectedRoute.targetId);
+ const selectedRoute=await nav(),routePose=await pose();assert(selectedRoute.targetId);assert.deepEqual(routePose,startPose,'Selecting a guided route must not teleport the player');
  if(touch)await click(crouchBtn);else {await id('game').focus();await page.keyboard.down('c');}
  await page.waitForFunction(()=>document.getElementById('goal-kicker').textContent==='KUCASZ');
  assert.equal((await nav()).targetId,selectedRoute.targetId);assert.equal((await nav()).available,false);

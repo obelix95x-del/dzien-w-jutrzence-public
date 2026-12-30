@@ -201,7 +201,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       });
       return context;
     }
-    if(selected!=='posture'&&selected!=='direct'){
+    if(!['posture','direct','compact'].includes(selected)){
     const ctx=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
     const b=await ctx.newPage(), a=await ctx.newPage();
     for (const p of [b,a]) {await p.goto(url); await p.waitForFunction(()=>window.SchoolGame?.sim);}
@@ -267,7 +267,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     }
     // Incoming-v17.1 posture controls: separate fresh profiles keep prior
     // learning and synthetic denial clocks/storage from leaking into tests.
-    if(selected!=='direct')for(const touch of [false,true]){
+    if(!['direct','compact'].includes(selected))for(const touch of [false,true]){
       const posture=await observedContext({viewport:touch?{width:390,height:844}:{width:960,height:640},
         isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL'});
       const page=await posture.newPage();await page.goto(url);
@@ -276,20 +276,27 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       await require('./ui-posture-flow.cjs')({page,touch});
       await posture.close();
     }
-    if(!selected||selected==='direct'){
+    if(!selected||['direct','compact'].includes(selected)){
       // Direct study and the existing 3D option share the same simulation.
       // Isolated profiles include the exact downloadable file with networking
       // disabled; the HTTP paths verify the actual split source entry point.
       const direct=require('./ui-direct-flow.cjs');
       const day=require('./ui-direct-day-flow.cjs');
       const seated=require('./ui-seated-direct-flow.cjs');
-      const cases=[
+      const cases=selected==='compact'?[
+        {name:'compact-full-day-http',fn:day,touch:false,entry:url},
+        {name:'compact-free-duplicate-file',fn:day,touch:true,entry:standaloneUrl,duplicate:true},
+        {name:'compact-unattended-synthetic',fn:day.skippedFixture,touch:false,entry:url},
+      ]:[
         {name:'direct-desktop',fn:direct,touch:false,entry:url},
         {name:'direct-touch-offline',fn:direct,touch:true,entry:standaloneUrl},
         {name:'direct-full-day',fn:day,touch:false,entry:url},
         {name:'direct-free-duplicate',fn:day,touch:true,duplicate:true,entry:url},
         {name:'direct-seated-offline',fn:seated,touch:true,entry:standaloneUrl},
       ];
+      // Always preserve the explicit synthetic unattended-slot check in the
+      // default CI matrix. It is not a user completion path.
+      if(!selected)cases.push({name:'compact-unattended-synthetic',fn:day.skippedFixture,touch:false,entry:url});
       for(const {name,fn,touch,entry,duplicate=false} of cases){
         assert(entry,'Expected exact standalone bundle for offline cases');
         const start=requests;
@@ -299,7 +306,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
         try{
           await page.goto(entry);await page.waitForFunction(()=>window.SchoolGame?.sim);
           assert.match(await page.evaluate(()=>SchoolGame.renderer.mode),/^Canvas/);
-          await fn({page,touch,duplicate});
+          await fn({page,touch,duplicate,onSchedule:(stage,p)=>snapshot(p,`${name}-${stage}`)});
           if(entry.startsWith('file:')){
             // Exercise the real packaged document's own durable resume after
             // direct study. The posture helper's synthetic pagehide assertion
@@ -335,8 +342,8 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     if (!process.env.QA_BUNDLE) execFileSync(process.env.PYTHON || (process.platform==='win32'?'python':'python3'), [path.join(root,'build_offline.py'),'--output',file], {stdio:'inherit'});
     await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
     const selected = process.env.QA_CASE;
-    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture','direct'].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
-    if(!['conflict','posture','direct'].includes(selected)) {
+    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture','direct','compact'].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
+    if(!['conflict','posture','direct','compact'].includes(selected)) {
       browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
         args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});
       console.log(`Chromium ${browser.version()}`);
@@ -346,6 +353,6 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       if(!selected||selected==='webgl1-file') await testEntry(browser,'webgl1-file',pathToFileURL(path.join(dist,'index.html')).href,false,false,'webgl1');
       await browser.close(); browser=null;
     }
-    if(!selected||['conflict','posture','direct'].includes(selected)) await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{selected,standaloneUrl:pathToFileURL(file).href});
+    if(!selected||['conflict','posture','direct','compact'].includes(selected)) await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{selected,standaloneUrl:pathToFileURL(file).href});
   } finally {if(browser)await browser.close(); if(server.listening)await new Promise(ok=>server.close(ok)); fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(err=>{console.error(err);process.exitCode=1;});

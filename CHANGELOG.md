@@ -1,5 +1,9 @@
 # Zmiany w projekcie
 
+## v18.1 — spójność planu, 30 grudnia 2026
+
+- Skrócony plan w dzienniku czerpie status i frekwencję z tego samego modelu co pełny dzień. Ukończona lekcja w fazie przerwy nie jest już błędnie „Przed Tobą”; widać „Ukończono”, a niezrealizowana miniona lekcja pokazuje „Minęło”. Tryb swobodny oznacza aktywny etap jako „Wstrzymano”.
+
 ## v18 — domena, prowadzenie i nauka, 30 grudnia 2026
 
 - Domena, kodek, magazyn i selektory dziennika wydzielone z fasady symulacji. Wspólny cykl dnia, nagród i zapisu pozostaje zgodny z v2; poprawiono wykrywanie sprzecznych danych i testy migracji. Lekki widok bieżącego dnia nie wymaga sortowania całej archiwalnej historii.

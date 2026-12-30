@@ -16,10 +16,11 @@ function facultyDirectory(){
  return '<section class="faculty-section" aria-label="Kadra szkoły"><h3 id="journal-faculty" tabindex="-1">Kadra i przedmioty</h3><div id="teacher-shortcuts" class="action-row"></div><p class="source-note">Fikcyjna kadra i przedmioty w grze. Wszystkie osoby, harmonogramy, wygląd i zachowania są wymyślone.</p><div class="faculty-grid">'+roles+'</div><details><summary>Fikcyjne grono pedagogiczne ('+faculty.staff.length+')</summary><div class="faculty-grid">'+people+'</div></details></section>';
 }
 function schedule(){
- const list=sim.getSchedule()||[],state=sim.state;
- return list.map((item,index)=>{
-  const active=index===state.period&&state.phase==="lesson"&&state.mode==="school",past=index<state.period||state.phase==="done";
-  return '<li class="'+(active?"current":past?"past":"upcoming")+'"'+(active?' aria-current="step"':'')+'><span class="schedule-time">'+safe(item.time)+'</span><strong>'+safe(label(item.subject))+'</strong><small>'+safe(active?"Teraz":past?"Minęło":"Przed Tobą")+'</small></li>';
+ const statuses={current:"Teraz",past:"Minęło",upcoming:"Przed Tobą",paused:"Wstrzymano"};
+ return sim.getDayEvents().filter(event=>event.kind==="lesson").map(item=>{
+  const status=Object.hasOwn(statuses,item.status)?item.status:"upcoming",current=status==="current";
+  const caption=status==="past"&&item.attended===true?"Ukończono":statuses[status];
+  return '<li class="'+status+'"'+(current?' aria-current="step"':'')+'><span class="schedule-time">'+safe(item.time)+'</span><strong>'+safe(label(item.subject))+'</strong><small>'+safe(caption)+'</small></li>';
  }).join("");
 }
 function dayTimelineHTML(){
