@@ -48,6 +48,12 @@ const golden={
  floorZones:'f3dae13564981d392e382cdcba49d978025c25d4da5f0e35fcdf91a1c90afd69',
  spawn:'f28fa58f605e5fb8335ed52e8d2b5550db770afaf4b8aaa9349b1b7e91eac060'
 };
-for(const [key,expected] of Object.entries(golden))
- assert.equal(createHash('sha256').update(JSON.stringify(SchoolWorld[key])).digest('hex'),expected,key+' changed in art-only checkpoint');
+// The v24 shaft correction adds one explicit visual lighting property on
+// the existing stair room. Preserve the prior exact semantic room hash;
+// require the new tag independently, and normalize only that one property.
+assert.equal(SchoolWorld.rooms.find(r=>r.id==='schody-chodzone')?.lighting,'interior');
+for(const [key,expected] of Object.entries(golden)){
+ const value=key==='rooms'?SchoolWorld.rooms.map(r=>{if(r.id!=='schody-chodzone')return r;const {lighting,...room}=r;return room;}):SchoolWorld[key];
+ assert.equal(createHash('sha256').update(JSON.stringify(value)).digest('hex'),expected,key+' changed in art-only checkpoint');
+}
 console.log('98 authored shapes; 4428 triangles; approved incoming 33-actor/60-station semantic baseline preserved.');

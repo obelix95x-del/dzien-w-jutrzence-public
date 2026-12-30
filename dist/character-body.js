@@ -8,7 +8,8 @@
  function shade(c,m){c=color(c);return '#'+[1,3,5].map(i=>clamp(Math.round(parseInt(c.slice(i,i+2),16)*m),0,255).toString(16).padStart(2,'0')).join('');}
  function build(api,profile={},detail=1){
   const level=clamp(Number(detail)||1,.4,1.8),fine=level>=.92,high=level>=1.25;
-  const width=clamp(Number(profile.build)||1,.84,1.18),adult=profile.adult!==false,study=profile.portraitStudy||null,tailor=study?.tailor||1;
+  const width=clamp(Number(profile.build)||1,.84,1.38),adult=profile.adult!==false,study=profile.portraitStudy||null,tailor=study?.tailor||1;
+  const fullness=clamp((width-1.18)/.20,0,1);
   const skin=color(profile.skin,'#cf9e82'),shirt=color(profile.shirt,'#e1e4dc'),jacket=color(profile.jacket,'#657c88'),pants=color(profile.pants,'#454e5e'),shoes=color(profile.shoes,'#444a4d'),accent=color(profile.accent,'#d7c6a9');
   const outfit=profile.outfit||'shirt',accessory=profile.accessory||'none',formal=!!(profile.formalTie&&outfit==='blazer'),fitted=!!study||formal;
   const open=outfit==='blazer'||outfit==='cardigan',hood=outfit==='hoodie',sport=outfit==='sports',knit=outfit==='sweater'||hood,short=outfit==='polo'||outfit==='tee',hasJacket=open||knit||sport;
@@ -116,7 +117,9 @@
   // Clothing weight distributes between seat, hips, patella and calf. Fine
   // angular folds join each row rather than intersecting separate cylinders.
   const hipX=.092*width*hipFit,ankle=.091*width;
-  tube(0,0,[[.758,.159*width*hipFit,.101,0,-.008,0,0,0,0,.048],[.829,.181*width*hipFit,.121,0,-.008],[.872,.184*width*hipFit,.119],[.907,.174*width*hipFit,.11]],pants,C.cloth,0,14,true,{q:.92});
+  const hipRows=[[.758,.159*width*hipFit,.101,0,-.008,0,0,0,0,.048],[.829,.181*width*hipFit,.121,0,-.008],[.872,.184*width*hipFit,.119],[.907,.174*width*hipFit,.11]];
+  if(fullness>0)for(let i=1;i<hipRows.length;i++)hipRows[i][2]*=1+[0,.19,.21,.20][i]*fullness;
+  tube(0,0,hipRows,pants,C.cloth,0,14,true,{q:.92});
   for(const s of [-1,1]){const b=s<0?1:2;const strideX=ankle-hipX,loose=sport?1.07:dress?.955:1.;const leg=(r)=>r*width*loose;
    tube(s*hipX,-.006,[[.103,leg(.050),.057,s*strideX,-.001,s*.005,.004],[.133,leg(.056),.06,s*strideX,-.005,-s*.008,.005,.002],[.157,leg(.05),.057,s*strideX,-.007,s*.008,.003],[.200,leg(.050),.057,s*strideX,-.014],[.31,leg(.061),.073,s*.004,-.023],[.385,leg(.066),.080,s*.004,-.021],[.455,leg(.059),.063,-s*.002,-.009],[.484,leg(.064),.069,-s*.003,.001,-s*.010,.006,.003],[.507,leg(.062),.075,-s*.004,.004,s*.009,-.007],[.545,leg(.067),.078,-s*.004,0],[.64,leg(.076),.092,0,-.006],[.77,leg(.087),.107,0,-.013],[.851,leg(.087),.102,0,-.013]],pants,C.cloth,b,12,true,{q:trainer?.96:.92});
    shoe(s,b,s*ankle);
@@ -127,11 +130,18 @@
   // to the silhouette even in the far LOD (not just palette swaps).
   const w=(r)=>r*width, roomy=hood?1.05:outfit==='blazer'?1.025:1,shoulder=(adult?.200:.188)*shoulderFit*tailor,hem=outfit==='blazer'?.786:outfit==='shirt'?.823:.83;
   const torsoRows=[[hem,w(.176)*hipFit,.114,0,-.012,0,0,.0013],[hem+.037,w(.191)*hipFit,.127,0,-.008,0,0,.002],[.908,w(.187)*hipFit,.128,0,-.007],[.985,w(.166)*waistFit*roomy,.116*roomy,0,-.008],[1.078,w(.165)*waistFit*roomy,.116*roomy,0,-.005],[1.174,w(.187)*roomy,.134,0,-.002],[1.253,w(shoulder*.99),.137,0,.001],[1.319,w(shoulder*1.022),.119,0,-.002],[1.36,w(shoulder*.98),.10,0,-.008],[1.389,w(shoulder*.84),.088,0,-.008],[1.412,w(shoulder*.64),.077,0,-.004],[1.433,w(.072),.07,0,.002]];
+  // Incoming fuller build: localized volume along waist, hips and lower
+  // chest; the upper neck/head retain their own anatomical proportions.
+  // The condition leaves every existing <=1.18 build bit-exact.
+  if(fullness>0)for(const row of torsoRows){const y=row[0],mid=Math.exp(-Math.pow((y-1.005)/.185,2));row[1]*=1+.22*fullness*mid;row[2]*=1+.38*fullness*mid;row[4]+=.025*fullness*mid;}
   const tq=outfit==='blazer'?.84:hood?.93:.89;
   // Cut the blouse and lapels directly from a continuous torso surface.
   // Ring columns follow the actual material boundaries at every height;
   // no stacked white planes can clip through the jacket or neck.
-  let tailored={q:tq};
+  // For a fuller closed garment, the hem band belongs to the actual
+  // fuller surface. Reusing the narrow overlay would bury or detach it;
+  // preserve a connected material band instead of deleting wardrobe detail.
+  let tailored=fullness>0&&(knit||sport)?{q:tq,faceColor:(i,a,b)=>b[0]<=hem+.037+1e-8?shade(outer,.87):outer}:{q:tq};
   if(fitted&&open){
    function insert(y){let j=1;while(torsoRows[j][0]<y)j++;const a=torsoRows[j-1],b=torsoRows[j],t=(y-a[0])/(b[0]-a[0]);
     if(Math.abs(y-a[0])<1e-8||Math.abs(y-b[0])<1e-8)return;
@@ -228,7 +238,7 @@
    if(hood){if(study)line([[-.068,1.416],[0,1.374],[.068,1.416]],shade(outer,.78),C.cloth,0,.006);tube(0,-.063,[[1.31,w(.104),.075],[1.35,w(.118),.086],[1.415,w(.093),.075]],shade(jacket,.87),C.cloth,0,14);if(fine){line([[-.055,1.414],[-.029,1.35],[-.022,1.255]],accent,C.cloth,0,.004);line([[.055,1.414],[.031,1.35],[.026,1.244]],accent,C.cloth,0,.004);}}
    else if(knit){frontTri([-.058,1.425],[.058,1.425],[0,1.34],shirt,.006);line([[-.064,1.423],[0,1.331],[.064,1.423]],shade(jacket,.83),C.cloth,0,.011);}
    if(sport){line([[0,.86],[0,1.421]],shade(accent,.8),C.cloth,0,.006);if(fine){line([[-.017,.86],[-.017,1.421]],shade(jacket,.72),C.cloth,0,.003);}}
-   tube(0,0,[[hem+.003,w(.178)*hipFit,.116,0,-.012],[hem+.024,w(.19)*hipFit,.126,0,-.009],[hem+.035,w(.191)*hipFit,.129,0,-.008]],shade(outer,.87),C.cloth,0,16,false,{q:tq});
+   if(fullness===0)tube(0,0,[[hem+.003,w(.178)*hipFit,.116,0,-.012],[hem+.024,w(.19)*hipFit,.126,0,-.009],[hem+.035,w(.191)*hipFit,.129,0,-.008]],shade(outer,.87),C.cloth,0,16,false,{q:tq});
    if(hood){const c=shade(outer,.952);frontQuad([-.108,.913],[.108,.913],[.108,.965],[-.108,.965],c,.008);frontQuad([-.108,.964],[.108,.964],[.057,1.055],[-.057,1.055],c,.008);for(const s of [-1,1])line([[s*.106,.965],[s*.058,1.054]],seam,C.cloth,0,.005);}
    if(sport){for(const s of [-1,1])line([[s*.07,1.421],[s*.116,1.35],[s*.164,1.293],[s*.186,1.26]],lining,C.cloth,0,.006);}
   }else{

@@ -3,7 +3,7 @@
 // material-boundary edges, not screenshots or approximate overlay depths.
 const assert=require('node:assert/strict');
 global.window=global;
-for(const m of ['faculty','world','character-profiles','character-head','character-body','renderer'])require('../dist/'+m+'.js');
+for(const m of ['faculty','world','character-profiles','face-material','character-head','character-body','renderer'])require('../dist/'+m+'.js');
 const studyIds=['student-k','tamara','teacher-kappa'];
 const actors=SchoolWorld.npcs, details=[.52,.83,1.34];
 assert.equal(actors.length,33);

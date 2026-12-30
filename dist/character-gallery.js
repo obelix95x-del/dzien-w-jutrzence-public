@@ -1,10 +1,20 @@
 /* Fictional NPC studio: same mesh renderer as the main game, independent of game saves. */
 (function(){
 "use strict";
+// One pure camera contract for the live gallery and frame-envelope tests.
+// Only the two intentionally fuller body profiles need extra distance; all
+// ordinary builds retain exactly the existing portrait/full-body camera.
+function cameraForProfile(profile,shot){
+ const portrait=shot==="portrait",h=Number.isFinite(profile?.height)&&profile.height>0?profile.height:1.72;
+ const build=Number.isFinite(profile?.build)?Math.min(1.38,Math.max(.84,profile.build)):1,extra=Math.max(0,build-1.18);
+ return {x:0,y:portrait?h*.90:h*.52,z:portrait?-(.68+extra*.45):-Math.max(1.98,h*1.25)-extra*.8,yaw:0,pitch:0,floor:0};
+}
+window.SchoolGalleryCamera=Object.freeze({forProfile:cameraForProfile});
+if(typeof document==="undefined")return;
 const d=document, $=id=>d.getElementById(id);
 const trigger=$("character-gallery-btn"),dialog=$("character-gallery");
 if(!trigger||!dialog||!window.SchoolRenderer||!window.SchoolWorld)return;
-const select=$("gallery-person"),angle=$("gallery-angle"),zoom=$("gallery-zoom"),stage=$("gallery-stage"),role=$("gallery-role"),error=$("gallery-error"),light=$("gallery-light"),walk=$("gallery-walk");
+const select=$("gallery-person"),angle=$("gallery-angle"),angleValue=$("gallery-angle-value"),zoom=$("gallery-zoom"),stage=$("gallery-stage"),role=$("gallery-role"),error=$("gallery-error"),light=$("gallery-light"),walk=$("gallery-walk");
 const actors=window.SchoolWorld.npcs.map(p=>({...p,x:0,z:0,y:0,yaw:Math.PI,waypoints:[],floor:0,galleryPreview:true}));
 for(let i=0;i<actors.length;i++){const p=actors[i],o=d.createElement("option");o.value=String(i);o.textContent=p.id?.startsWith("apel-uczen-")?"Uczeń w grze "+p.id.slice(-1):(p.name||p.staffName||"Postać "+(i+1));select.appendChild(o);}
 // A quiet museum set, shared across every pose and built once per page load.
@@ -26,7 +36,19 @@ function studio(){
  return {boxes,npcs:actors,rooms:[],signs:[],floorZones:[]};
 }
 const preview=studio();
-let r=null,canvas=null,raf=0,pending=false,observer=null,dirty=true,unavailable=false,last=0,walking=false,walkStart=0,drag=null;
+let r=null,canvas=null,raf=0,pending=false,observer=null,dirty=true,unavailable=false,last=0,walking=false,walkStart=0,drag=null,clockOffset=0,clockPausedAt=null;
+// Keep studio animation time monotonic on the visible page only. A hidden
+// page or missing context must not jump the explicitly requested walk phase.
+function reconcileClock(now=performance.now()){
+ if(d.hidden||unavailable){if(clockPausedAt===null)clockPausedAt=now;}
+ else if(clockPausedAt!==null){clockOffset+=Math.max(0,now-clockPausedAt);clockPausedAt=null;}
+}
+function studioTime(now){return now-clockOffset-(clockPausedAt===null?0:Math.max(0,now-clockPausedAt));}
+function updateAngle(){const value=Number(angle.value);if(!Number.isFinite(value))return;
+ if(angleValue)angleValue.textContent=value+"°";angle.setAttribute("aria-valuetext",value+" stopni");}
+function angleChanged(){updateAngle();invalidate();}
+function abortDrag(){const id=drag?.id;drag=null;if(id!==undefined&&stage.hasPointerCapture?.(id))try{stage.releasePointerCapture(id);}catch{}}
+
 function schedule(){
  if(r&&dialog.open&&!pending&&!d.hidden&&!unavailable){
   pending=true;raf=requestAnimationFrame(frame);
@@ -39,14 +61,14 @@ function frame(now){
  if(!r||!dialog.open||d.hidden)return;
  if(dirty||(walking&&now-last>=50)){
   const p=actors[Number(select.value)]||actors[0];
-  const portrait=zoom.value==="portrait", h=window.SchoolCharacterProfiles?.get(p)?.height||1.72, camera={x:0,y:portrait?h*.90:h*.52,z:portrait?-0.68:-Math.max(1.98,h*1.25),yaw:0,pitch:0,floor:0};
+  const camera=cameraForProfile(window.SchoolCharacterProfiles?.get(p),zoom.value);
   try{
-   const pose=[{...p,yaw:Math.PI+Number(angle.value)*Math.PI/180,walkPhase:walking?(now-walkStart)*.006:0,walkBlend:walking?.88:0}];
-   const outcome=typeof r.renderFrame==="function"?r.renderFrame(camera,pose,now/1000):(r.render(camera,pose,now/1000),"drawn");
+   const time=studioTime(now),pose=[{...p,yaw:Math.PI+Number(angle.value)*Math.PI/180,walkPhase:walking?Math.max(0,time-walkStart)*.006:0,walkBlend:walking?.88:0}];
+   const outcome=typeof r.renderFrame==="function"?r.renderFrame(camera,pose,time/1000):(r.render(camera,pose,time/1000),"drawn");
    if(outcome==="drawn"){last=now;dirty=false;error.hidden=true;}
    else if(outcome==="deferred"){dirty=true;schedule();return;}
    else{
-    dirty=true;unavailable=true;error.hidden=false;
+    dirty=true;unavailable=true;reconcileClock(now);error.hidden=false;
     error.textContent="Podgląd 3D chwilowo niedostępny. Możesz zmienić ustawienia lub zamknąć galerię.";
     return;
    }
@@ -54,38 +76,51 @@ function frame(now){
  }
  if(walking)schedule();
 }
-function stop(){if(raf)cancelAnimationFrame(raf);raf=0;pending=false;observer?.disconnect();observer=null;r?.dispose?.();r=null;canvas?.remove();canvas=null;drag=null;walking=false;unavailable=false;if(walk){walk.setAttribute("aria-pressed","false");walk.textContent="Pokaż chód";}}
+function stop(){if(raf)cancelAnimationFrame(raf);raf=0;pending=false;observer?.disconnect();observer=null;abortDrag();r?.dispose?.();r=null;canvas?.remove();canvas=null;walking=false;unavailable=false;clockOffset=0;clockPausedAt=null;if(walk){walk.setAttribute("aria-pressed","false");walk.textContent="Pokaż chód";}}
 function open(){
  if(dialog.open)return;
  dialog.showModal();mount();
 }
 function mount(){
- error.hidden=true;changed();
- canvas=d.createElement("canvas");canvas.setAttribute("aria-label","Podgląd trójwymiarowej postaci");stage.replaceChildren(canvas);
+ error.hidden=true;clockOffset=0;clockPausedAt=null;reconcileClock();updateAngle();changed();
+ canvas=d.createElement("canvas");canvas.setAttribute("aria-label","Podgląd trójwymiarowej postaci");stage.appendChild(canvas);
  try{r=SchoolRenderer.create(canvas,preview);canvas.addEventListener("webglcontextlost",()=>{
-  dirty=true;unavailable=true;if(pending)cancelAnimationFrame(raf);pending=false;raf=0;
+  dirty=true;unavailable=true;reconcileClock();abortDrag();if(pending)cancelAnimationFrame(raf);pending=false;raf=0;
   error.hidden=false;error.textContent="Podgląd 3D chwilowo niedostępny.";
  });
  canvas.addEventListener("webglcontextrestored",()=>{
-  unavailable=false;if(walking)walkStart=performance.now();invalidate();
+  unavailable=false;reconcileClock();invalidate();
  });r.setQuality?.("high");r.setDaylight?.(light?.value||"10:30");r.setReducedMotion?.(true);r.resize();dirty=true;observer=typeof ResizeObserver==="function"?new ResizeObserver(()=>{r?.resize();invalidate();}):null;observer?.observe(stage);invalidate();}
  catch(e){stop();error.hidden=false;error.textContent="Podgląd 3D jest niedostępny w tej przeglądarce. Możesz nadal korzystać z gry.";}
 }
 trigger.addEventListener("click",open);
 $("gallery-close").addEventListener("click",()=>dialog.close());
 dialog.addEventListener("close",()=>{stop();trigger.focus({preventScroll:true});});
-select.addEventListener("change",changed);angle.addEventListener("input",invalidate);zoom.addEventListener("change",invalidate);
+select.addEventListener("change",changed);angle.addEventListener("input",angleChanged);zoom.addEventListener("change",invalidate);
 light?.addEventListener("change",()=>{r?.setDaylight?.(light.value);invalidate();});
-walk?.addEventListener("click",()=>{walking=!walking;walkStart=performance.now();walk.setAttribute("aria-pressed",String(walking));walk.textContent=walking?"Zatrzymaj chód":"Pokaż chód";r?.setReducedMotion?.(!walking);invalidate();});
-stage.addEventListener("pointerdown",e=>{if(e.button!==undefined&&e.button!==0)return;drag={id:e.pointerId,x:e.clientX,angle:Number(angle.value)};stage.setPointerCapture?.(e.pointerId);});
-stage.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;let a=drag.angle+(e.clientX-drag.x)*.8;a=((a+180)%360+360)%360-180;angle.value=String(Math.round(a/5)*5);invalidate();});
+walk?.addEventListener("click",()=>{walking=!walking;walkStart=studioTime(performance.now());walk.setAttribute("aria-pressed",String(walking));walk.textContent=walking?"Zatrzymaj chód":"Pokaż chód";r?.setReducedMotion?.(!walking);invalidate();});
+stage.addEventListener("pointerdown",e=>{
+ if(drag||e.isPrimary===false||(e.button!==undefined&&e.button!==0)||error.contains?.(e.target))return;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY??0,angle:Number(angle.value),horizontal:e.pointerType!=="touch"};
+ try{stage.setPointerCapture?.(e.pointerId);}catch{drag=null;}
+});
+stage.addEventListener("pointermove",e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const dx=e.clientX-drag.x,dy=(e.clientY??0)-drag.y;if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
+ // A vertical touch gesture scrolls the dialog; only a deliberate horizontal
+ // gesture rotates the model. A second pointer never replaces the first.
+ if(!drag.horizontal){if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
+  if(Math.abs(dy)>Math.abs(dx)){abortDrag();return;}drag.horizontal=true;}
+ let a=drag.angle+dx*.8;a=((a+180)%360+360)%360-180;angle.value=String(Math.round(a/5)*5);angleChanged();
+});
 const finishDrag=e=>{if(drag?.id===e.pointerId)drag=null;};
 stage.addEventListener("pointerup",finishDrag);stage.addEventListener("pointercancel",finishDrag);
-$("gallery-reset").addEventListener("click",()=>{angle.value=0;invalidate();});
+$("gallery-reset").addEventListener("click",()=>{angle.value=0;angleChanged();});
 stage.addEventListener("lostpointercapture",finishDrag);
 d.addEventListener?.("visibilitychange",()=>{
+ if(!r)return;reconcileClock();
  if(!d.hidden){invalidate();return;}
- if(pending)cancelAnimationFrame(raf);
+ abortDrag();if(pending)cancelAnimationFrame(raf);
  pending=false;raf=0;
 });
 window.addEventListener("pagehide",stop);

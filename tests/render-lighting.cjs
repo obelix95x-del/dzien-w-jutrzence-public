@@ -38,17 +38,18 @@ global.window=global;for(const f of ['faculty','world'])require('../dist/'+f+'.j
 const authored=SchoolRenderer.inspectLighting(SchoolWorld);
 // Physical rendering overlaps the two stories in XZ. Classification must be
 // unchanged by the accepted chart projection, not borrow lights/walls from
-// the other story. The stair chart is intentionally its own neutral field.
+// the other story. The stair chart owns the relocated existing fixture.
 const physical={...SchoolWorld,boxes:SchoolWorld.boxes.map(SchoolWorld.physical),
  rooms:SchoolWorld.rooms.map(SchoolWorld.physical),signs:SchoolWorld.signs.map(SchoolWorld.physical)};
 assert.deepEqual(SchoolRenderer.inspectLighting(physical),authored);
 const counts=floor=>{const rows=authored.filter(q=>q.floor===floor);return [rows.length,
  rows.filter(q=>q.interior).length,rows.reduce((n,q)=>n+q.lamps,0),rows.reduce((n,q)=>n+q.windows,0)];};
 assert.equal(authored.length,29);
-assert.deepEqual(counts(0),[15,11,25,24]); // 10 interior rooms and ground hall
+assert.deepEqual(counts(0),[15,11,24,24]); // 10 interior rooms and ground hall
 assert.deepEqual(counts(1),[13,13,21,19]); // newly continuous upper campus
-assert.deepEqual(counts(2),[1,0,0,0]);    // independent stair field
-assert.deepEqual(authored.filter(q=>!q.interior).map(q=>q.id).sort(),['aleja-wschod','aleja-zachod','dziedziniec','ogrod-zaciszny','schody-chodzone']);
+assert.deepEqual(counts(2),[1,1,1,0]);    // independent interior stair field
+assert.deepEqual(authored.filter(q=>!q.interior).map(q=>q.id).sort(),['aleja-wschod','aleja-zachod','dziedziniec','ogrod-zaciszny']);
 assert.deepEqual(authored.find(q=>q.id==='pietro-fizyka'),{floor:1,id:'pietro-fizyka',interior:true,lamps:2,windows:9});
+assert.deepEqual(authored.find(q=>q.id==='schody-chodzone'),{floor:2,id:'schody-chodzone',interior:true,lamps:1,windows:0});
 assert.deepEqual(authored.find(q=>q.id==='mechanika'),{floor:0,id:'mechanika',interior:true,lamps:2,windows:8});
-console.log('33/60 stacked actual world light classification: 24 interior, 5 neutral/exterior, 46 luminous fixtures, 43 floor-local windows; exact physical projection parity.');
+console.log('33/60 stacked actual world light classification: 25 interior, 4 exterior, 46 luminous fixtures, 43 floor-local windows; exact physical projection parity.');

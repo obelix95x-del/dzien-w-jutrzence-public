@@ -2,14 +2,20 @@
  * Geometry may be valid even when hair/skin covers a pupil or eyewear swallows
  * the eyes. Sample the true production triangles with a small z-buffer. Unlike
  * a beauty-render hash, this is insensitive to lighting, room and camera UI.
- * Set SCHOOL_DIST to compare an archived build. Using no textures/dependencies.
+ * Set SCHOOL_DIST only to compare an archived build. Current runs load the embedded atlas; no external textures/dependencies.
  */
 'use strict';
 const assert=require('node:assert/strict');
-const path=require('node:path');
+const path=require('node:path'),fs=require('node:fs');
 global.window=global;
-const dist=process.env.SCHOOL_DIST||path.join(__dirname,'../dist');
-for(const f of ['faculty','world','character-profiles','character-head','character-body','renderer'])require(path.resolve(dist,f+'.js'));
+const historical=!!process.env.SCHOOL_DIST,dist=process.env.SCHOOL_DIST||path.join(__dirname,'../dist');
+for(const f of ['faculty','world','character-profiles','face-material','character-head','character-body','renderer']){
+ const file=path.resolve(dist,f+'.js');
+ // Archived pre-atlas distributions are an explicitly requested historical
+ // comparison only. The default current entry must load the actual atlas.
+ if(f==='face-material'&&historical&&!fs.existsSync(file)){console.log('Historical SCHOOL_DIST comparison without face material.');continue;}
+ require(file);
+}
 const W=200,H=240, left=-.16,bottom=1.425,xscale=W/.32,yscale=H/.385;
 const SKIN=24,HAIR=25,EYE=22;
 function photo(mesh, yaw=0){

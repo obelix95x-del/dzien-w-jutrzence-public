@@ -172,11 +172,21 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
         const status=render.call(this,camera,people,time);
         if(status==='drawn'){
           __qaWorldFrames.drawn++;
-          __qaWorldFrames.latest={standing:camera.renderStanding,expected,stacked:SchoolWorld.stair?.stacked===true,stats:g.renderer.getRenderStats()?.actors??null};
+          const stacked=SchoolWorld.stair?.stacked===true,stair=SchoolWorld.stair,floor=camera.floor;
+          const zone=SchoolWorld.floorZones.find(q=>q.id===floor),physical=stacked?SchoolWorld.physical(camera):camera;
+          // Independent live stance expectation: the current startup campus
+          // has exact known projection, but the stair and buffered seam are
+          // explicitly unproven. Do not query renderer proofEnabled to decide.
+          const outsideShaft=!stacked||Math.abs(physical.x-stair.lowerX)>stair.width*.5+1||physical.z<stair.entryZ-1||physical.z>stair.exitZ+1;
+          const stableChart=!!(zone&&(floor===0||floor===1)&&camera.x>=zone.minX&&camera.x<=zone.maxX&&camera.z>=zone.minZ&&camera.z<=zone.maxZ&&camera.y-zone.y>=1.40&&camera.y-zone.y<=1.90);
+          const expectedProof=camera.renderStanding===true&&(!stacked||stableChart&&outsideShaft);
+          __qaWorldFrames.latest={standing:camera.renderStanding,expected,stacked,expectedProof,floor,raw:{...camera},physical:{...physical},outsideShaft,
+            population:people.length,expectedInput:stacked?people.length:people.filter(actor=>actor.floor===floor).length,stats:g.renderer.getRenderStats()?.actors??null};
         }
         return status;
       };
     });
+    assert(await page.evaluate(()=>typeof window.SchoolProjectedVisibility?.create==='function'),'Selected projected proof module must load in the actual game entry');
     if (deep && !touch) await startWithoutFirstFrame(page);
     else await click(id('start-btn'));
     await id('hud').waitFor({state:'visible'});
@@ -185,9 +195,9 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
     async function acceptedStanding(standing,after=0){
       await page.waitForFunction(({standing,after})=>{
         const log=window.__qaWorldFrames,frame=log?.latest;
-        return log?.drawn>after&&frame?.standing===standing&&frame.expected===standing&&frame.stats?.proofEnabled===(standing&&!frame.stacked);
+        return log?.drawn>after&&frame?.standing===standing&&frame.expected===standing&&!!frame.stats;
       },{standing,after},{timeout:60000,polling:100});
-      const result=await page.evaluate(()=>({...__qaWorldFrames.latest,sequence:__qaWorldFrames.drawn,population:SchoolGame.player.npcs.length,expectedInput:SchoolWorld.stair?.stacked?SchoolGame.player.npcs.length:SchoolGame.player.npcs.filter(actor=>actor.floor===SchoolGame.player.getFloor()).length}));
+      const result=await page.evaluate(()=>({...__qaWorldFrames.latest,sequence:__qaWorldFrames.drawn}));
       const a=result.stats,parts=['invalid','broadSkipped','frustumSkipped','wallSkipped','drawn'];
       for(const field of ['input',...parts])assert(Number.isInteger(a[field])&&a[field]>=0,`${name}: invalid actor counter ${field}`);
       assert(a.input>0&&a.input<=result.population,'Actor stats must represent actual game population');
@@ -195,11 +205,12 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
       if(result.stacked)assert.equal(a.input,result.population,'All occupied physical charts share the same visible actor scene');
       assert.equal(a.input,parts.reduce((sum,key)=>sum+a[key],0),'Actor counter conservation');
       assert.equal(a.invalid,0,'Authored campus actors must have valid coordinates');
-      assert.equal(a.proofEnabled,standing&&!result.stacked,'Visibility proof must fail open on stacked or nonstanding cameras');
-      if(result.stacked||!standing)assert.equal(a.frustumSkipped+a.wallSkipped,0,'Unproven visibility must not skip actors');
+      assert.equal(a.proofEnabled,result.expectedProof,'Visibility proof must match explicit stable standing chart and shaft exclusion');
+      if(!result.expectedProof)assert.equal(a.frustumSkipped+a.wallSkipped,0,'Unproven visibility must not skip actors');
       return result;
     }
     let standing=await acceptedStanding(true);
+    assert.equal(standing.stats.proofEnabled,true,'Actual initial upright spawn outside the shaft must exercise projected proof');
     console.log(`${name}: accepted standing actor input=${standing.stats.input}, broad=${standing.stats.broadSkipped}, frustum=${standing.stats.frustumSkipped}, wall=${standing.stats.wallSkipped}, drawn=${standing.stats.drawn}`);
     await snapshot(page, name+'-world');
     if (deep) {
@@ -214,7 +225,7 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
       }finally{if(touch)await crouch.tap();else await page.keyboard.up('c');}
       await acceptedStanding(true,standing.sequence);
       assert.deepEqual(await page.evaluate(()=>SchoolGame.player.getPose()),before,'Standing resume changed safe pose');
-      console.log(`${name}: ${standing.stacked?'actual crouch/standing metadata changes, stacked wall proof stays safely disabled':'actual crouch disables new proof, standing resumes it'}, safe pose unchanged`);
+      console.log(`${name}: actual crouch disables conservative proof, standing resumes outside shaft; safe pose unchanged`);
       await require("./ui-journal-flow.cjs")({page,touch});
       await click(id('menu-btn')); await id('journal-tabs').waitFor({state:'visible'});
       await click(id('tab-settings'));
@@ -287,7 +298,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       });
       return context;
     }
-    if(!['posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics','stacked'].includes(selected)){
+    if(!['posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics','stacked','schedule-continuity','gallery-accessibility'].includes(selected)){
     lastCase='canvas-save-conflict';
     const ctx=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
     const b=await ctx.newPage(), a=await ctx.newPage();
@@ -357,7 +368,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     }
     // Incoming-v17.1 posture controls: separate fresh profiles keep prior
     // learning and synthetic denial clocks/storage from leaking into tests.
-    if(!['direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics','stacked'].includes(selected))for(const touch of [false,true]){
+    if(!['direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics','stacked','schedule-continuity','gallery-accessibility'].includes(selected))for(const touch of [false,true]){
       lastCase=touch?'canvas-posture-touch':'canvas-posture-keyboard';
       const posture=await observedContext({viewport:touch?{width:390,height:844}:{width:960,height:640},
         isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL'});
@@ -419,7 +430,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
         finally{await context.close();}
       }
     }
-    if(!selected||['activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics','stacked'].includes(selected)){
+    if(!selected||['activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics','stacked','schedule-continuity','gallery-accessibility'].includes(selected)){
       // All additional core scenarios share one isolation and observation
       // contract instead of duplicating browser lifecycle boilerplate.
       async function runCase({name,entry,touch=false,viewport,acceptDownloads=false,setupContext,setupPage,flow,after}){
@@ -456,8 +467,8 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     bundleHash=readBundleHash(file);
     await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
     const selected = process.env.QA_CASE;
-    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture','direct','compact','activity','recovery','homework','timeline','navigation','baked-navigation','graphics','stacked',...(includeAudio?['audio']:[])].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
-    if(!['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics','stacked'].includes(selected)) {
+    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture','direct','compact','activity','recovery','homework','timeline','navigation','baked-navigation','graphics','stacked','schedule-continuity','gallery-accessibility',...(includeAudio?['audio']:[])].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
+    if(!['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics','stacked','schedule-continuity','gallery-accessibility'].includes(selected)) {
       browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
         args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});
       console.log(`Chromium ${browser.version()}`);
@@ -467,6 +478,6 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       if(!selected||selected==='webgl1-file') await testEntry(browser,'webgl1-file',pathToFileURL(path.join(dist,'index.html')).href,false,false,'webgl1');
       await browser.close(); browser=null;
     }
-    if(!selected||['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics','stacked'].includes(selected)) await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{selected,standaloneUrl:pathToFileURL(file).href});
+    if(!selected||['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics','stacked','schedule-continuity','gallery-accessibility'].includes(selected)) await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{selected,standaloneUrl:pathToFileURL(file).href});
   } finally {if(browser)await browser.close(); if(server.listening)await new Promise(ok=>server.close(ok)); fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(err=>{failureArtifacts.report({scenario:'browser-setup',bundleSha256:bundleHash},err);console.error(err);process.exitCode=1;});

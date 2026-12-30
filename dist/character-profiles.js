@@ -10,7 +10,7 @@ const eyePalette=['#617277','#646649','#584234','#708086','#796b45','#474b48','#
 // [height, build, head shape, hair style, skin index, hair index, iris index, glasses, wardrobe, shirt, outerwear, trousers, footwear, highlight, accessory, optional formal tie]
 // These creative assignments are intentionally independent of an actual person's appearance.
 const cast={
- 'student-k':[1.64,1.17,'round','crop',0,2,4,false,'hoodie','#e1e4dc','#6e8498','#394d5c','#d6d3cb','#7a9d92','bag'],
+ 'student-k':[1.64,1.36,'round','crop',0,2,4,false,'hoodie','#e1e4dc','#6e8498','#394d5c','#d6d3cb','#7a9d92','bag'],
 
  'canteen-worker':[1.78,1.10,'square','short',0,6,2,false,'shirt','#eee7d7','#dfded3','#4d5b5e','#4a4b45','#7d9c8b','none'],
  'cleaner-one':[1.63,1.02,'round','tied',3,4,0,false,'polo','#72988b','#62887d','#455257','#53615a','#b8c5a5','none'],
@@ -28,7 +28,7 @@ const cast={
  'rozmowa-radosz':[1.82,1.12,'square','buzz',4,0,5,false,'sports','#9db1b0','#365c65','#3e4955','#718487','#c7cfc2','watch'],
  'rozmowa-melania':[1.68,1.08,'round','wavy',5,6,4,true,'cardigan','#e9dbbd','#946f5d','#4b5956','#604e44','#bdad83','book'],
  'pietro-mila':[1.59,.94,'narrow','tied',6,9,3,false,'hoodie','#e0dfd0','#80925d','#545950','#ebe1cd','#b1b694','bag'],
- 'teacher-alfa':[1.81,1.13,'square','sidepart',0,7,0,true,'blazer','#f2f1e8','#24344b','#24344b','#654837','#b8a27a','clipboard','#71303e'],
+ 'teacher-alfa':[1.81,1.38,'square','sidepart',0,7,0,true,'blazer','#f2f1e8','#24344b','#24344b','#654837','#b8a27a','clipboard','#71303e'],
  'teacher-theta':[1.65,.98,'round','bob',3,3,1,false,'cardigan','#ede3d0','#997961','#4a5050','#645043','#c1a989','book'],
  'teacher-iota':[1.72,1.01,'oval','tied',1,4,2,true,'sweater','#e8ddca','#5c827c','#4a5058','#53483f','#b9a471','watch'],
  'teacher-kappa':[1.70,1.05,'narrow','long',6,5,6,false,'cardigan','#e6dfca','#61775b','#4c5156','#594b3d','#b59861','book'],
@@ -116,6 +116,10 @@ function get(npc={},index=0){
   hairPhase:Math.round(rand(55)*Math.PI*2*1000)/1000,
   hairVolume:ratio(56,1,.20),
   frameShape:['round','soft-square','oval'][Math.floor(rand(57)*3)],
+  // Incoming facial refinements use disjoint deterministic salts. Preserve
+  // established study4 hair/eyewear/mouth/pose traits and their old salts.
+  eyeSpacing:ratio(60,1,.065),noseBridge:ratio(61,1,.14),noseProjection:ratio(62,1,.13),
+  chinProjection:ratio(63,1,.15),lipFullness:ratio(64,1,.18),browFullness:ratio(65,1,.18),
   ...(portraitStudies[id]?{portraitStudy:portraitStudies[id]}:{})
  });
  // Avoid an unbounded cache if this is called by another client with arbitrary IDs.

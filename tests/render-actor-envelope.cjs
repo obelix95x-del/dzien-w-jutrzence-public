@@ -4,7 +4,7 @@
 // two rotation displacement bounds. Update this guard whenever the authored
 // cast, rig or assembly code changes; unknown profiles remain uncullable.
 const assert=require('node:assert/strict');
-global.window=global;for(const f of ['faculty','world','character-profiles','character-head','character-body','renderer','render-visibility'])require('../dist/'+f+'.js');
+global.window=global;for(const f of ['faculty','world','character-profiles','face-material','character-head','character-body','renderer','render-visibility'])require('../dist/'+f+'.js');
 const cap=SchoolRenderVisibility.ENVELOPE;
 let extrema={r:0,bottom:Infinity,top:-Infinity},headDisplacement=0,meshes=0;
 for(const [i,p] of SchoolWorld.npcs.entries())for(const lod of [.52,.83,1.34]){

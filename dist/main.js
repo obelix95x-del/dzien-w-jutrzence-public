@@ -212,7 +212,9 @@ const journal=SchoolJournal.create({
 });
 function showMenu(initial="today"){
  if(!screen.running)return;
- learning.clear();showModal("menu");journal.mount(initial);
+ learning.clear();showModal("menu");
+ // Synchronize the canonical lesson and roaming actors before Atlas snapshots their live floors.
+ updateHUD();journal.mount(initial);
 }
 function stopReading(){try{window.speechSynthesis?.cancel();}catch{}}
 function readLessonText(str){

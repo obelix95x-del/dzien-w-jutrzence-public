@@ -1,0 +1,258 @@
+{
+  "version": 2,
+  "day": 2,
+  "period": 4,
+  "phase": "lesson",
+  "xp": 108,
+  "grades": [
+    {
+      "day": 1,
+      "period": 0,
+      "subject": "math",
+      "lessonId": "math-cena",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    },
+    {
+      "day": 1,
+      "period": 1,
+      "subject": "polish",
+      "lessonId": "polish-narrator",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    },
+    {
+      "day": 1,
+      "period": 2,
+      "subject": "physics",
+      "lessonId": "physics-wozek",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    },
+    {
+      "day": 1,
+      "period": 3,
+      "subject": "english",
+      "lessonId": "english-reporter",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    },
+    {
+      "day": 1,
+      "period": 4,
+      "subject": "pe",
+      "lessonId": "pe-tempo",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    },
+    {
+      "day": 2,
+      "period": 0,
+      "subject": "english",
+      "lessonId": "english-reporter",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    },
+    {
+      "day": 2,
+      "period": 1,
+      "subject": "chemistry",
+      "lessonId": "chemistry-roztwor",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    },
+    {
+      "day": 2,
+      "period": 2,
+      "subject": "math",
+      "lessonId": "math-cena",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    },
+    {
+      "day": 2,
+      "period": 3,
+      "subject": "history",
+      "lessonId": "history-wiek",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    }
+  ],
+  "completed": {
+    "1|math|math-cena": true,
+    "1|polish|polish-narrator": true,
+    "1|physics|physics-wozek": true,
+    "1|english|english-reporter": true,
+    "1|pe|pe-tempo": true,
+    "2|english|english-reporter": true,
+    "2|chemistry|chemistry-roztwor": true,
+    "2|math|math-cena": true,
+    "2|history|history-wiek": true
+  },
+  "activities": {},
+  "attendance": {
+    "1|0": true,
+    "1|1": true,
+    "1|2": true,
+    "1|3": true,
+    "1|4": true,
+    "2|0": true,
+    "2|1": true,
+    "2|2": true,
+    "2|3": true
+  },
+  "breakActivities": {},
+  "breakVisits": {},
+  "npcVisits": {},
+  "homework": {
+    "hw-1-1": {
+      "id": "hw-1-1",
+      "subject": "math",
+      "lessonId": "math-cena",
+      "day": 1,
+      "period": 0,
+      "done": false
+    },
+    "hw-1-2": {
+      "id": "hw-1-2",
+      "subject": "polish",
+      "lessonId": "polish-narrator",
+      "day": 1,
+      "period": 1,
+      "done": false
+    },
+    "hw-1-3": {
+      "id": "hw-1-3",
+      "subject": "physics",
+      "lessonId": "physics-wozek",
+      "day": 1,
+      "period": 2,
+      "done": false
+    },
+    "hw-1-4": {
+      "id": "hw-1-4",
+      "subject": "english",
+      "lessonId": "english-reporter",
+      "day": 1,
+      "period": 3,
+      "done": false
+    },
+    "hw-1-5": {
+      "id": "hw-1-5",
+      "subject": "pe",
+      "lessonId": "pe-tempo",
+      "day": 1,
+      "period": 4,
+      "done": false
+    },
+    "hw-2-1": {
+      "id": "hw-2-1",
+      "subject": "english",
+      "lessonId": "english-reporter",
+      "day": 2,
+      "period": 0,
+      "done": false
+    },
+    "hw-2-2": {
+      "id": "hw-2-2",
+      "subject": "chemistry",
+      "lessonId": "chemistry-roztwor",
+      "day": 2,
+      "period": 1,
+      "done": false
+    },
+    "hw-2-3": {
+      "id": "hw-2-3",
+      "subject": "math",
+      "lessonId": "math-cena",
+      "day": 2,
+      "period": 2,
+      "done": false
+    },
+    "hw-2-4": {
+      "id": "hw-2-4",
+      "subject": "history",
+      "lessonId": "history-wiek",
+      "day": 2,
+      "period": 3,
+      "done": false
+    }
+  },
+  "reviewEvidence": {
+    "math|math-cena": {
+      "subject": "math",
+      "lessonId": "math-cena",
+      "source": "lesson",
+      "day": 2,
+      "correct": 1,
+      "total": 3
+    },
+    "polish|polish-narrator": {
+      "subject": "polish",
+      "lessonId": "polish-narrator",
+      "source": "lesson",
+      "day": 1,
+      "correct": 1,
+      "total": 3
+    },
+    "physics|physics-wozek": {
+      "subject": "physics",
+      "lessonId": "physics-wozek",
+      "source": "lesson",
+      "day": 1,
+      "correct": 1,
+      "total": 3
+    },
+    "english|english-reporter": {
+      "subject": "english",
+      "lessonId": "english-reporter",
+      "source": "lesson",
+      "day": 2,
+      "correct": 1,
+      "total": 3
+    },
+    "pe|pe-tempo": {
+      "subject": "pe",
+      "lessonId": "pe-tempo",
+      "source": "lesson",
+      "day": 1,
+      "correct": 1,
+      "total": 3
+    },
+    "chemistry|chemistry-roztwor": {
+      "subject": "chemistry",
+      "lessonId": "chemistry-roztwor",
+      "source": "lesson",
+      "day": 2,
+      "correct": 1,
+      "total": 3
+    },
+    "history|history-wiek": {
+      "subject": "history",
+      "lessonId": "history-wiek",
+      "source": "lesson",
+      "day": 2,
+      "correct": 1,
+      "total": 3
+    }
+  },
+  "mode": "school"
+}

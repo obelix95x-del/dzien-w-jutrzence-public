@@ -3,7 +3,7 @@
 // their supporting side, a relaxed arm is separate and both feet stay planted.
 const assert=require('node:assert/strict');
 global.window=global;
-for(const name of ['faculty','world','character-profiles','character-head','character-body','renderer'])require('../dist/'+name);
+for(const name of ['faculty','world','character-profiles','face-material','character-head','character-body','renderer'])require('../dist/'+name);
 for(const id of ['maks','tamara','kalina']){
  const person=SchoolWorld.npcs.find(p=>p.id===id);assert(person);
  const handDepths=[];
@@ -35,7 +35,7 @@ for(const id of ['canteen-worker','cleaner-one','cleaner-two','student-k']){
  if(student){
   const station=SchoolWorld.interactables.find(s=>s.id===id);
   assert(station?.npcId===id&&station.dialogue?.[0]?.choices.length===2);
-  assert.equal(first.build,1.17);
+  assert.equal(first.build,1.36);
   let prev=0;
   for(const detail of [.52,.83,1.34]){
    const m=SchoolRenderer.inspectCharacterMesh(p,detail,0);

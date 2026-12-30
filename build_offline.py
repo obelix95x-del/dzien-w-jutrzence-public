@@ -92,7 +92,7 @@ class Bundler(HTMLParser):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version', default='v23')
+    parser.add_argument('--version', default='v24')
     parser.add_argument('--output', type=Path, help='Output HTML file (outside dist/)')
     args = parser.parse_args()
     if not re.fullmatch(r'v[0-9]+(?:[.-][0-9]+)?', args.version):

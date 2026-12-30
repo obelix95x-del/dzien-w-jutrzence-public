@@ -100,6 +100,16 @@ async function runExtraFlows({selected,root,tmp,url,standaloneUrl,runCase,includ
   await runCase({name:'stacked-atlas-touch-offline',entry:standaloneUrl,touch:true,flow:atlas});
   await runCase({name:'stacked-manual-stairs-offline',entry:standaloneUrl,flow:manual,viewport:{width:720,height:540}});
  }
+ if(!selected||selected==='schedule-continuity'){
+  const flow=require('./ui-schedule-atlas-continuity-flow.cjs');
+  const fixtureText=fs.readFileSync(path.join(root,'tests','fixtures','active-art-v24.json'),'utf8');
+  await runCase({name:'schedule-atlas-continuity-http',entry:url,flow:args=>flow({...args,fixtureText})});
+ }
+ if(!selected||selected==='gallery-accessibility'){
+  const flow=require('./ui-gallery-accessibility-flow.cjs');
+  await runCase({name:'gallery-accessibility-desktop-http',entry:url,flow});
+  await runCase({name:'gallery-accessibility-touch-offline',entry:standaloneUrl,touch:true,flow});
+ }
  if(includeAudio&&(!selected||selected==='audio')){
   const {observeAudio,runAudioFlow}=require('./ui-audio-flow.cjs');
   await runCase({name:'trusted-audio-offline',entry:standaloneUrl,setupPage:observeAudio,flow:runAudioFlow});

@@ -42,4 +42,16 @@ for(const group of [['history','civics','religion'],['it','technology'],['art','
  }).sort((a,b)=>a.z-b.z);
  for(let j=1;j<tags.length;j++)assert(tags[j].z-tags[j-1].z-(tags[j].width+tags[j-1].width)/2>=.099,'upper subject labels overlap');
 }
+// Reused shaft lamp is mounted to the actual upper ceiling, not the
+// removed ground ceiling. No physics collision or new fixture was added.
+assert.equal(w.boxes.filter(b=>b.floor===0&&b.kind==='light'&&Math.abs(b.x)<.001&&b.z===37.8).length,0);
+const shaftLights=w.boxes.filter(b=>b.floor===2&&b.kind==='light');assert.equal(shaftLights.length,2);
+const [housing,diffuser]=[...shaftLights].sort((a,b)=>b.y-a.y);
+assert(housing.x===st.stairX&&diffuser.x===st.stairX&&housing.z===37.8&&diffuser.z===37.8&&housing.color==='#c4c0ac'&&diffuser.color==='#fff5cd');
+assert.deepEqual([housing.w,housing.h,housing.d,diffuser.w,diffuser.h,diffuser.d],[1.7,.1,.35,1.55,.04,.24]);
+const upperRoof=w.boxes.find(b=>b.floor===1&&b.kind==='roof'&&Math.abs(b.x-st.upperX)<b.w/2&&Math.abs(b.z-housing.z)<b.d/2&&Math.abs((b.y-b.h/2)-(housing.y+housing.h/2))<eps);
+assert(upperRoof,'shaft lamp must attach to actual ceiling');
+assert(Math.abs((housing.y-housing.h/2)-(diffuser.y+diffuser.h/2))<eps,'diffuser floats below housing');
+assert(diffuser.y-diffuser.h/2-st.rise>3.4,'stair lamp obstructs traversal headroom');
+assert.equal(w.rooms.find(r=>r.id==='schody-chodzone')?.lighting,'interior');
 console.log(JSON.stringify({floors:w.floorZones.length,classes:[5,5],treads:treads.length,transferredMarkers:6,rooms:w.rooms.length,actors:w.npcs.length,stations:w.interactables.length,seats:w.seats.length,colliders:w.colliders.length}));

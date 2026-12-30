@@ -27,8 +27,8 @@ assert.equal(styles[0],"style.css","shared design tokens before component overri
 assert.equal(scripts.at(-1),"main.js","composition root last");
 const before=(a,b)=>{assert.ok(scripts.includes(a)&&scripts.includes(b),`missing ${a} or ${b}`);assert.ok(scripts.indexOf(a)<scripts.indexOf(b),`${a} must precede ${b}`);};
 for(const [a,b] of [
- ["faculty.js","world.js"],["character-profiles.js","character-head.js"],["character-profiles.js","character-body.js"],
- ["character-head.js","character-body.js"],["character-body.js","renderer.js"],["renderer.js","character-gallery.js"],
+ ["faculty.js","world.js"],["character-profiles.js","face-material.js"],["face-material.js","character-head.js"],["character-profiles.js","character-head.js"],["character-profiles.js","character-body.js"],
+ ["character-head.js","character-body.js"],["character-body.js","renderer.js"],["render-visibility.js","render-projection-proof.js"],["render-projection-proof.js","renderer.js"],["renderer.js","character-gallery.js"],
  ["world.js","player.js"],["movement-core.js","navigation-geometry.js"],["navigation-geometry.js","navigation-baked.js"],["navigation-baked.js","navigation-planner.js"],["navigation-planner.js","player.js"],["quiz-session.js","ui-learning.js"],["ui-core.js","ui-save-recovery.js"],["ui-save-recovery.js","ui-journal.js"],["activities.js","ui-activities.js"],["pe-physics.js","ui-activities.js"],["ui-activities.js","main.js"],["lessons.js","classroom.js"],["lessons.js","sim.js"],["classroom-clock.js","sim.js"],
  ["sim-domain.js","sim-codec.js"],["sim-domain.js","sim-selectors.js"],["sim-domain.js","sim.js"],
  ["sim-codec.js","sim.js"],["sim-storage.js","sim.js"],["sim-selectors.js","sim.js"],["sim.js","main.js"],["audio.js","main.js"],["pe-physics.js","main.js"],["activities.js","main.js"]

@@ -132,7 +132,7 @@ for(const mode of ['webgl2','oes','manual']) {
 // in the gallery menu. Gallery previews deliberately omit floating badges.
 {
   global.window=global;
-  for(const name of ['faculty','world','character-profiles','character-head','character-body'])require('../dist/'+name+'.js');
+  for(const name of ['faculty','world','character-profiles','face-material','character-head','character-body'])require('../dist/'+name+'.js');
   const staff=SchoolWorld.npcs.filter(p=>p.staffName),support=staff.filter(p=>p.kind==='adult'),newStudent=SchoolWorld.npcs.find(p=>p.id==='student-k');
   assert.equal(SchoolWorld.npcs.length,33);assert.equal(staff.length,16);assert.equal(support.length,3);
   assert(newStudent?.fictional&&newStudent.kind==='student'&&!SchoolCharacterProfiles.get(newStudent).adult&&!newStudent.staffName);
@@ -312,5 +312,34 @@ function rasterCanvas(w=180,h=128){let image;const canvas={width:w,height:h,clie
  f.gl.getShaderParameter=()=>{if(firstShader){firstShader=false;return false;}return true;};f.gl.getShaderInfoLog=()=> 'injected shader failure for fallback contract';
  global.document={createElement(type){assert.equal(type,'canvas');const c=rasterCanvas();scratch.push(c);return c.canvas;}};
  try{const r=SchoolRenderer.create(f.canvas,s.world);assert.equal(r.mode,'Canvas 3D');const statics=s.world.boxes.length+s.world.rooms.length+s.world.signs.length;assert.equal(s.calls.length,statics);assert.equal(r.renderFrame(s.camera,s.people,0),'drawn');assert.equal(s.calls.length,statics+4,'fallback remapped physical coordinates');assert(scratch.some(c=>c.read()?.data.length>0),'fallback never rasterized');r.dispose();assert.equal(f.handles.size,0);console.log(JSON.stringify({stackedGLCpuFallback:{projectedPerDraw:4,scratchRasters:scratch.filter(c=>c.read()).length,handles:0}}));}finally{delete global.document;}
+}
+// Later optional projected-basis proof is absent from the existing v23
+// compatibility fixtures above. Exercise strict eligibility explicitly here.
+{
+ require('../dist/render-projection-proof.js');
+ const s=stackedFixture(),world=s.world;world.stair={stacked:true,lowerX:0,upperX:43,stairX:72,entryZ:14,exitZ:19,startZ:14.3,endZ:18.7,width:2.86,rise:3.9,steps:24};
+ world.boxes=[{kind:'wall',x:0,y:1.5,z:3,w:5,h:3,d:.2,color:'#ddd',floor:0},{kind:'wall',x:43,y:5.4,z:3,w:5,h:3,d:.2,color:'#bbb',floor:1}];world.rooms=[];world.signs=[];
+ const student=SchoolWorld.npcs.find(x=>x.id==='student-k'),teacher=SchoolWorld.npcs.find(x=>x.kind==='teacher'),adult=SchoolWorld.npcs.find(x=>x.kind==='adult');
+ const lower={...student,x:0,y:undefined,z:6,floor:0,walkBlend:0},upper={...teacher,x:43,y:undefined,z:6,floor:1,walkBlend:0},visible={...adult,x:2,y:0,z:1.2,floor:0,walkBlend:0},unknown={...student,id:'unknown-projected-fixture',x:.1,y:0,z:7,floor:0,walkBlend:0};
+ const people=[lower,upper,visible,unknown];world.npcs=people;const cam={x:0,y:1.65,z:0,pitch:0,yaw:0,floor:0,renderStanding:true};
+ const f=fixture('webgl2'),r=SchoolRenderer.create(f.canvas,world),baseMaps=s.calls.length;assert.equal(baseMaps,2);
+ const stats=()=>r.getRenderStats().actors,positions=()=>f.stats.projectedActors.map(a=>a.position),levelProof=(expected)=>{const a=stats();assert.equal(a.proofEnabled,expected);assert.equal(a.input,a.invalid+a.broadSkipped+a.frustumSkipped+a.wallSkipped+a.drawn);if(!expected)assert(a.frustumSkipped===0&&a.wallSkipped===0);return a;};
+ assert.equal(r.renderFrame(cam,people,0),'drawn');const low=levelProof(true);assert.deepEqual(low,{proofEnabled:true,input:4,invalid:0,broadSkipped:0,frustumSkipped:0,wallSkipped:1,drawn:3});assert.deepEqual(positions(),[[0,3.9,6],[2,0,1.2],[.1,0,7]]);
+ assert.equal(s.calls.length,baseMaps+5);assert.equal(r.renderFrame({...cam,renderStanding:false},people,1),'deferred');assert.equal(s.calls.length,baseMaps+5);assert.deepEqual(stats(),low);
+ const upperCam={...cam,x:43,y:5.55,floor:1};f.finish();f.stats.projectedActors.length=0;assert.equal(r.renderFrame(upperCam,people,1),'drawn');const high=levelProof(true);assert.deepEqual(high,{proofEnabled:true,input:4,invalid:0,broadSkipped:0,frustumSkipped:1,wallSkipped:1,drawn:2});
+ // A nearby ground-level figure is entirely below the upper camera frustum;
+ // the farther ground actor still has an intersecting bound and remains.
+ const scale=Math.max(.75,Math.min(1.12,SchoolCharacterProfiles.get(visible).height/1.76));assert(!SchoolRenderVisibility.frustumVisible(SchoolRenderVisibility.actorBounds(visible,scale,0),SchoolRenderVisibility.cameraPlanes({...upperCam,x:0},f.canvas.width/f.canvas.height)));
+ assert.deepEqual(positions(),[[0,0,6],[.1,0,7]]);
+ const allDraw=(view,actors=people)=>{f.stats.projectedActors.length=0;r.render(view,actors,2);return positions();};
+ for(const c of [{...cam,renderStanding:false},{...cam,y:1.62,renderStanding:false},{...cam,y:1.77,renderStanding:false},{...cam,pose:'jumping'},{...cam,floor:undefined},{...cam,x:72,y:3.6,z:16,floor:2},{...cam,z:14.1},{...upperCam,z:19}]){allDraw(c);levelProof(false);}
+ for(const actor of [{...lower,pose:'jumping'},{...lower,floor:undefined},{...lower,y:.20},{...lower,galleryPreview:true}]){const drawn=allDraw(cam,[actor]);levelProof(true);assert.equal(drawn.length,1,'uncertain actor omitted');}
+ // After context recreation the original static mapping/proxies are reused.
+ let before=s.calls.length;f.handles.clear();f.events.get('webglcontextlost')({preventDefault(){}});assert.equal(r.renderFrame(cam,people,0),'unavailable');assert.equal(s.calls.length,before);f.events.get('webglcontextrestored')();f.stats.projectedActors.length=0;assert.equal(r.renderFrame(cam,people,0),'drawn');assert.deepEqual(levelProof(true),low);assert.equal(s.calls.length,before+5);r.dispose();assert.equal(f.handles.size,0);
+ const badWorld={...world,physical:p=>{const q=s.physical(p);return p.kind==='wall'&&p.floor===1?{...q,w:q.w+.03}:q;}};
+ const f2=fixture('webgl2'),bad=SchoolRenderer.create(f2.canvas,badWorld);bad.render(cam,people,0);assert.equal(bad.getRenderStats().actors.proofEnabled,false);assert.equal(bad.getRenderStats().actors.drawn,4);bad.dispose();assert.equal(f2.handles.size,0);
+ const badCameraWorld={...world,physical:p=>{const q=s.physical(p);return p.renderStanding===true?{...q,x:q.x+.02}:q;}};
+ const f3=fixture('webgl2'),badCamera=SchoolRenderer.create(f3.canvas,badCameraWorld);badCamera.render(cam,people,0);assert.equal(badCamera.getRenderStats().actors.proofEnabled,false);assert.equal(badCamera.getRenderStats().actors.drawn,4);badCamera.dispose();assert.equal(f3.handles.size,0);
+ console.log(JSON.stringify({projectedCulling:{lower:low,upper:high,eligibleMapCalls:5,unknownTransform:'fail-open',shaft:'fail-open',unknownActors:'kept',restore:'pass',disposed:[f.handles.size,f2.handles.size,f3.handles.size]}}));
 }
 console.log('Renderer lifecycle: native VAO, OES and manual layouts passed; lazy foliage, shadow bake, context restore and disposal.');

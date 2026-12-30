@@ -1059,6 +1059,12 @@ function cutRect(list,filter,x0,x1,z0,z1){for(let i=list.length-1;i>=0;i--){cons
 // Open the ceiling and the upper floor slab above the fully internal stair flight.
 cutRect(boxes,o=>o.floor===0&&o.kind==='roof'&&o.y<4,-1.47,1.47,stair.entryZ,stair.exitZ);
 cutRect(boxes,o=>o.floor===1&&o.kind==='floor'&&o.y<4.10,43-1.47,43+1.47,stair.entryZ,stair.endZ);
+// The ground hall lamp formerly hung inside this newly opened stair shaft.
+// Reuse both visual pieces at the actual upper roof underside (7.55 m),
+// owned by the stair chart for local interior light. No route/collider change.
+for(const piece of boxes.filter(o=>o.floor===0&&o.kind==='light'&&o.x===0&&o.z===37.8&&(o.y===3.55||o.y===3.48))){
+ Object.assign(piece,{x:stair.stairX,y:piece.y===3.55?7.50:7.43,floor:2});
+}
 // Exterior appearance only: a fictional green-cream facade, muted vertical
 // accents, dark pitched left roof and taller flat right block. The invented interior,
 // walkable areas, access, stairwell and collision system are kept exactly as in v22.
@@ -1114,7 +1120,7 @@ for(let i=0;i<stair.steps;i++){const dz=(stair.endZ-stair.startZ)/stair.steps,z=
 for(const [a,c,y] of [[stair.entryZ,stair.startZ,0],[stair.endZ,stair.exitZ,stair.rise]])b(72,y-.035,(a+c)/2,2.84,.07,c-a,'#e0d6bf','floor');
 for(const side of [-1,1])block(72+side*1.42,(stair.entryZ+stair.exitZ)/2,.12,stair.exitZ-stair.entryZ);
 for(let i=nB;i<boxes.length;i++)boxes[i].floor=2;for(let i=nC;i<colliders.length;i++)colliders[i].floor=2;for(let i=nS;i<signs.length;i++)signs[i].floor=2;
-room('schody-chodzone','Klatka schodowa w grze',72,(stair.entryZ+stair.exitZ)/2,stair.width,stair.exitZ-stair.entryZ);rooms.at(-1).floor=2;
+room('schody-chodzone','Klatka schodowa w grze',72,(stair.entryZ+stair.exitZ)/2,stair.width,stair.exitZ-stair.entryZ);rooms.at(-1).floor=2;rooms.at(-1).lighting='interior';
 // Block ground-floor entry to the raised stair from the sides/rear, and protect the upper opening.
 // A player crossing the entrance plane walks onto the first tread before meeting these boxes.
 block(0,(stair.startZ+.03+stair.exitZ)/2,2.88,stair.exitZ-stair.startZ-.03);colliders.at(-1).floor=0;

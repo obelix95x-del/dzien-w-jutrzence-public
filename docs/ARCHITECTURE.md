@@ -1,4 +1,4 @@
-# Architektura gry — v23
+# Architektura gry — v24
 
 ## Założenia
 
@@ -74,6 +74,11 @@ Decyzja: zachowujemy synchroniczny Web Storage oraz jedną aktywną kartę na po
 
 ### Trzy logiczne strefy, jeden widok przestrzenny
 
-Nowa nakładana geometria pięter zachowuje oddzielne obszary logiczne do kolizji (`floor0`, `floor1`, `stair2`) i zapis dotychczasowych x/z. Przejście przez rzeczywistą klatkę schodową dzieli ruch na sprawdzone odcinki na granicach stref; odwzorowanie fizyczne zachowuje ciągły ruch i wysokość. Siatki deterministyczne dla trzech stref są generowane ponownie po zmianie semantycznych colliderów. Renderer projektuje klony statycznych brył/znaków/pomieszczeń oraz kamerę/aktorów w tę samą przestrzeń dokładnie raz przy przyjętej klatce. W układzie nakładających się kondygnacji dodatkowy dowód zasłony i ryzykowne odrzucanie CPU pozostają wyłączone, dopóki nie zweryfikujemy oddzielnej podstawy; znaczniki, światła i położenie fizyczne sprawdzamy per strefa. Pamięć GPU i bramki renderu zachowane.
+Nowa nakładana geometria pięter zachowuje oddzielne obszary logiczne do kolizji (`floor0`, `floor1`, `stair2`) i zapis dotychczasowych x/z. Przejście przez rzeczywistą klatkę schodową dzieli ruch na sprawdzone odcinki na granicach stref; odwzorowanie fizyczne zachowuje ciągły ruch i wysokość. Siatki deterministyczne dla trzech stref są generowane ponownie po zmianie semantycznych colliderów. Renderer projektuje klony statycznych brył/znaków/pomieszczeń oraz kamerę/aktorów w tę samą przestrzeń dokładnie raz przy przyjętej klatce. W układzie nakładających się kondygnacji dodatkowy dowód zasłony w GPU jest jawnie ograniczony do zweryfikowanej podstawy fizycznej, stojącej kamery na zajętej kondygnacji poza marginesem otworu. Niezgodność projekcji, nieznane profile, położenie lub szew powodują fail-open, bez zmiany znaczników i świateł. Odrzucanie kafli CPU pozostaje wyłączone w układzie piętrowym. Pamięć GPU i bramki renderu zachowane.
 
 Projektant fikcyjnego wyposażenia (`dist/projektant.html`) jest oddzielnym samodzielnym narzędziem HTML. Ma własny format i lokalny klucz, niezależny od dziennika gry, ze zgodną filozofią ochrony surowego zapisu i jawnym przywracaniem. Nie zmieniamy świata gry na podstawie pliku projektanta. Pakiet wydania może zawierać dodatkowy, osobno hashowany plik projektanta, nie jest on zagnieżdżany w main HTML.
+
+
+### Materiał skóry i galeria (v24)
+
+Osadzony moduł `face-material.js` jest wyłącznie statycznym neutralnym materiałem fikcyjnej głowy, bez danych osobowych, sieci ani rozszerzenia historycznego formatu zapisu. Klasyczne skrypty ładują profil, materiał, głowę i ciało w jawnej kolejności z jednego wejścia; builder offline nie ma osobnego sztywnego spisu. Galeria korzysta z tej samej siatki i czystej funkcji kadrowania `SchoolGalleryCamera.forProfile`, a jej zegar ruchu nie nalicza czasu podczas ukrycia lub utraconego kontekstu. Synchronizacja postaci przed montowaniem Atlasu nie jest transakcją zapisu, zachowuje jednorazowe nagrody i pozycję gracza.

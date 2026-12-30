@@ -8,7 +8,7 @@ const fs=require('node:fs'),path=require('node:path');
 const crypto=require('node:crypto'),{performance}=require('node:perf_hooks');
 global.window=global;
 const dist=path.resolve(__dirname,'../dist');
-for(const file of ['faculty.js','world.js','character-profiles.js','character-head.js','character-body.js','renderer.js']){
+for(const file of ['faculty.js','world.js','character-profiles.js','face-material.js','character-head.js','character-body.js','renderer.js','character-gallery.js']){
   require(path.join(dist,file));
 }
 const W=SchoolWorld,R=SchoolRenderer;
@@ -147,9 +147,9 @@ gallery.setQuality('high');gallery.setReducedMotion(true);gallery.setDaylight('1
 let galleryFrames=0;
 for(const [i,npc] of npcs.entries()){
   const actor={...npc,x:0,y:0,z:0,yaw:Math.PI,floor:0,galleryPreview:true};
-  const h=SchoolCharacterProfiles.get(actor).height;
+  const profile=SchoolCharacterProfiles.get(actor);
   for(const portrait of [false,true]){
-    const gc={x:0,y:portrait?h*.90:h*.52,z:portrait?-.68:-Math.max(1.98,h*1.25),yaw:0,pitch:0,floor:0};
+    const gc=SchoolGalleryCamera.forProfile(profile,portrait?'portrait':'full');
     gallery.render(gc,[],0);const bg=galleryCanvas.read();
     gallery.render(gc,[actor],0);const im=galleryCanvas.read(),bounds=diffPixels(im,bg);
     const proportion=bounds.count/(im.width*im.height);
@@ -165,8 +165,7 @@ for(const [i,npc] of npcs.entries()){
 // This catches a no-op walk toggle that a simple test rotating the actor can miss.
 const warmFrameMs=[];
 const walkActor={...npcs[0],x:0,y:0,z:0,floor:0,galleryPreview:true,yaw:Math.PI+.69};
-const wh=SchoolCharacterProfiles.get(walkActor).height;
-const walkCamera={x:0,y:wh*.52,z:-Math.max(1.98,wh*1.25),yaw:0,pitch:0,floor:0};
+const walkCamera=SchoolGalleryCamera.forProfile(SchoolCharacterProfiles.get(walkActor),'full');
 gallery.setReducedMotion(false);
 for(let i=0;i<16;i++){
   const t=performance.now();
@@ -183,8 +182,7 @@ const portraitCases=[0,Math.floor(npcs.length/2),npcs.length-1];
 let contrastedProfiles=0;
 for(const i of portraitCases){
   const person={...npcs[i],x:0,y:0,z:0,floor:0,galleryPreview:true,walkPhase:0,walkBlend:0};
-  const h=SchoolCharacterProfiles.get(person).height;
-  const pc={x:0,y:h*.90,z:-.68,yaw:0,pitch:0,floor:0};
+  const pc=SchoolGalleryCamera.forProfile(SchoolCharacterProfiles.get(person),'portrait');
   gallery.setReducedMotion(true);gallery.render(pc,[{...person,yaw:Math.PI}],0);const a=galleryCanvas.read();
   gallery.render(pc,[{...person,yaw:Math.PI+65*Math.PI/180}],0);const b=galleryCanvas.read();
   const delta=diffPixels(a,b);assert(delta.count>a.width*a.height*.008,`Gallery ${person.id}: profile angle produced negligible visual change`);
@@ -200,8 +198,7 @@ for(const [w,h,layout] of [[288,360,'desktop'],[350,280,'mobile']]){
   rr.setQuality('high');rr.setReducedMotion(true);rr.setDaylight('10:30');
   for(const i of [0,Math.floor(npcs.length/2),npcs.length-1]){
     const person={...npcs[i],x:0,y:0,z:0,floor:0,galleryPreview:true,yaw:Math.PI+.56};
-    const height=SchoolCharacterProfiles.get(person).height;
-    const c={x:0,y:height*.90,z:-.68,yaw:0,pitch:0,floor:0};
+    const c=SchoolGalleryCamera.forProfile(SchoolCharacterProfiles.get(person),'portrait');
     rr.render(c,[],0);const bg=cc.read();rr.render(c,[person],0);const im=cc.read(),bb=diffPixels(im,bg);
     assert(bb.ymin>0&&bb.ymin<im.height*.48,`${layout}: cropped crown or excessive headroom`);
     const top=bb.ymin+Math.floor(im.height*.10); // face band, not sleeves of the portrait crop
@@ -217,9 +214,10 @@ for(const [w,h,layout] of [[288,360,'desktop'],[350,280,'mobile']]){
 }
 
 const html=fs.readFileSync(path.join(dist,'index.html'),'utf8');
-for(const name of ['character-profiles.js','character-head.js','character-body.js']){
+for(const name of ['character-profiles.js','face-material.js','character-head.js','character-body.js']){
   assert(html.includes(name),`game entry point does not load ${name}`);
   assert(html.indexOf(name)<html.indexOf('renderer.js'),`script order wrong for ${name}`);
 }
+assert(html.indexOf('character-profiles.js')<html.indexOf('face-material.js')&&html.indexOf('face-material.js')<html.indexOf('character-head.js'),'face material must load before head');
 const budget=levels.map(d=>{const group=counts.filter(x=>x.detail===d);return{detail:d,minVertices:Math.min(...group.map(x=>x.vertices)),maxVertices:Math.max(...group.map(x=>x.vertices)),medianVertices:median(group.map(x=>x.vertices)),medianGeometryMs:+median(group.map(x=>x.ms)).toFixed(2)};});
 console.log(JSON.stringify({profiles:npcs.length,teacherShapes:teacherShapes.size,distinctSilhouettes:shapeKeys.size,distinctHeadShapes:headShapes.size,stableMeshes:mid.size,triangleBudget:budget,normalExt:normalExt.map(rounded),cpuDistinctRenders:renderHashes.size,galleryFrames,responsivePortraits,cpuMedianMs:+median(frameTimes).toFixed(2),warmFrames: warmFrameMs.length,warmRasterMedianMs:+median(warmFrameMs).toFixed(2),warmRasterP90Ms:+warmFrameMs.slice().sort((a,b)=>a-b)[Math.floor(warmFrameMs.length*.9)].toFixed(2),walkChangedPixels:walkDelta.count,contrastedProfiles,renderedProfiles:profileResults,renderStats,peakBounds},null,2));

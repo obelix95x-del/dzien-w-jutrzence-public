@@ -233,9 +233,9 @@
   // Fine markings vanish before they become subpixel at the portrait camera resolution.
   float nearGrain=(1.-smoothstep(.85,1.9,dist))*step(.5,uQuality);
   if(skin>.5){
-   power=18.;weight=.040;rim=.024;
+   power=30.;weight=.023;rim=.016;
    result+=dye*vec3(.045,.013,-.009)*(1.-key)*(.32+.68*edge);
-   if(nearGrain>.001){float softGrain=sin(dot(vLocal,vec3(167.,131.,141.)))*sin(dot(vLocal,vec3(-143.,177.,103.)));result*=1.+.008*nearGrain*softGrain;}
+   if(nearGrain>.001){float softGrain=sin(dot(vLocal,vec3(167.,131.,141.)))*sin(dot(vLocal,vec3(-143.,177.,103.)));result*=1.+.013*nearGrain*softGrain;}
   }else if(k>24.5&&k<25.5){
    power=16.;weight=.030;rim=.034;
    float tangent=abs(H.y-n.y*dot(n,H)),ribbon=1.-smoothstep(.12,.77,tangent);
@@ -379,8 +379,9 @@
  // The public camera/person API remains in the logical world chart. Project
  // render-only data exactly once; never rewrite collision/route/save objects.
  const map=typeof world.physical==='function'?world.physical:null,multiLevel=!!(map||world.stair);
- if(map)world={...world,boxes:(world.boxes||[]).map(map),signs:(world.signs||[]).map(map),rooms:(world.rooms||[]).map(map)};
- function mappedPeople(people){return people.map(p=>{const q=map(p);return Number.isFinite(q.y)?q:{...q,y:floorY(world,floorAt(world,q))};});}
+ let projectedProof=map?global.SchoolProjectedVisibility?.create(world)||null:null;
+ if(map)world={...world,boxes:(world.boxes||[]).map(b=>{const q=map(b);if(projectedProof&&!projectedProof.staticBox(b,q))projectedProof=null;return q;}),signs:(world.signs||[]).map(map),rooms:(world.rooms||[]).map(map)};
+ function mappedPeople(people,proofActors=null){return people.map(p=>{const q=map(p),view=Number.isFinite(q.y)?q:{...q,y:floorY(world,floorAt(world,q))};if(proofActors&&projectedProof.actor(p,view))proofActors.add(view);return view;});}
  function validCamera(c){return c&&[c.x,c.y,c.z,c.yaw].every(Number.isFinite);}
  function wrapCpu(api){if(!map)return api;const render=api.render,renderFrame=api.renderFrame;
   api.render=(c,people=[],time=0)=>{if(validCamera(c))return render(map(c),mappedPeople(people),time);};
@@ -390,7 +391,7 @@
  // Keep conservative culling opt-in, with the old actor draw path intact
  // for legacy meshes or script-free tests and nonstanding camera states.
  const vis=global.SchoolRenderVisibility,knownActorIds=new Set(global.SchoolCharacterProfiles?.knownIds||[]);
- if(vis&&!multiLevel)for(const g of groups)g.actorWalls=g.boxes.map(vis.wallBox).filter(Boolean);
+ if(vis&&(!multiLevel||projectedProof))for(const g of groups)g.actorWalls=g.boxes.map(vis.wallBox).filter(Boolean);
  const prefs=preferences(),windows=windowSources(world),lighting=createSceneLighting(world,windows);const selectNearby=nearestEight();let poolDay=-1,pools=[],poolData=new Float32Array(32);const settings={alpha:false,antialias:true,depth:true,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false};try{gl=canvas.getContext('webgl2',settings);}catch(e){}if(!gl){version=1;try{gl=canvas.getContext('webgl',settings)||canvas.getContext('experimental-webgl',settings);}catch(e){}}
  function resize(scale=prefs.profile().gpuScale){const q=prefs.profile(),safe=(n,d)=>Number.isFinite(Number(n))&&Number(n)>0?Number(n):d;const dr=clamp(safe(global.devicePixelRatio,1),.75,q.dpr),w=safe(canvas.clientWidth,safe(global.innerWidth,800)),h=safe(canvas.clientHeight,safe(global.innerHeight,480));let r=Math.min(dr*scale,Math.sqrt(q.pixels/(w*h)),4096/w,4096/h);if(gl&&limits){r=Math.min(r,limits[0]/w,limits[1]/h);}let W=Math.max(2,Math.floor(w*r)),H=Math.max(2,Math.floor(h*r));if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}}
  let limits=null;if(gl){try{let v=gl.getParameter(gl.MAX_VIEWPORT_DIMS);if(v&&Number(v[0])>0&&Number(v[1])>0)limits=v;}catch(e){}}
@@ -498,7 +499,7 @@
  while(characterBuffers.size&&(characterBuffers.size>=75||characterBytes+bytes>40*1024*1024)){const [k,v]=characterBuffers.entries().next().value;characterBuffers.delete(k);characterBytes-=v.bytes;dropMesh(v.mesh);}
  row={mesh:uploadMesh(packed),profile:model.profile,bytes,scale:model.scale};characterBuffers.set(key,row);characterBytes+=bytes;return row;}
  function free(){if(!gl||lost)return;for(const buf of bindings.keys())forgetBindings(buf);for(let b of res)gl.deleteBuffer(b);for(let t of textures)gl.deleteTexture(t);for(let f of framebuf)gl.deleteFramebuffer(f);for(let r of renderbuf)gl.deleteRenderbuffer(r);for(let p of programs)gl.deleteProgram(p);}
- function glDraw(c,people=[],time=0){if(disposed||lost||failed||!c||![c.x,c.y,c.z,c.yaw].every(Number.isFinite))return;selectedProgram=null;if(fallback){fallback.render(c,people,time);return;}const q=prefs.profile(),reduced=prefs.getReducedMotion(),day=prefs.daylight(),floor=floorAt(world,c),baseY=floorY(world,floor);people=people.filter(p=>floorVisible(world,c,floorAt(world,p),floor));if(day.min!==poolDay){poolDay=day.min;pools=lightPools(windows,day);}resize();gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.78,.86,.92,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);use(sy,[['aPos',2,0]],skyBuf,2);camera(sy,c);gl.uniform2f(sy.u.uSky,day.alt,day.warm);gl.uniform3f(sy.u.uSkyLowShift,day.low[0]-.84,day.low[1]-.90,day.low[2]-.935);gl.uniform3f(sy.u.uSkyTopShift,day.top[0]-.40,day.top[1]-.66,day.top[2]-.85);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);selectProgram(main.p);camera(main,c);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadow.tex);gl.uniform1i(main.u.uShadow,0);gl.uniform4fv(main.u.uShadowRect,shadowRect);gl.uniform1f(main.u.uShadowOn,shadow.ok?1:0);
+ function glDraw(c,people=[],time=0,proofActors=null){if(disposed||lost||failed||!c||![c.x,c.y,c.z,c.yaw].every(Number.isFinite))return;selectedProgram=null;if(fallback){fallback.render(c,people,time);return;}const q=prefs.profile(),reduced=prefs.getReducedMotion(),day=prefs.daylight(),floor=floorAt(world,c),baseY=floorY(world,floor);people=people.filter(p=>floorVisible(world,c,floorAt(world,p),floor));if(day.min!==poolDay){poolDay=day.min;pools=lightPools(windows,day);}resize();gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.78,.86,.92,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);use(sy,[['aPos',2,0]],skyBuf,2);camera(sy,c);gl.uniform2f(sy.u.uSky,day.alt,day.warm);gl.uniform3f(sy.u.uSkyLowShift,day.low[0]-.84,day.low[1]-.90,day.low[2]-.935);gl.uniform3f(sy.u.uSkyTopShift,day.top[0]-.40,day.top[1]-.66,day.top[2]-.85);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);selectProgram(main.p);camera(main,c);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadow.tex);gl.uniform1i(main.u.uShadow,0);gl.uniform4fv(main.u.uShadowRect,shadowRect);gl.uniform1f(main.u.uShadowOn,shadow.ok?1:0);
   gl.uniform3fv(main.u.uHorizon,day.low);gl.uniform2f(main.u.uRoomDay,day.alt,day.warm);gl.uniform1f(main.u.uRoomLighting,lighting?.enabled?1:0);gl.uniform1f(main.u.uPixelCone,2*Math.tan(fov*.5)/canvas.height);
   gl.uniform1f(main.u.uQuality,q.level);gl.uniform4f(main.u.uDaylight,day.tint[0],day.tint[1],day.tint[2],1);gl.uniform1f(main.u.uPoolStrength,q.level>0?day.poolStrength:0);gl.uniform4f(main.u.uPerson,0,0,0,0);
   // Every physical level has its own existing room/contact field and feet.
@@ -515,8 +516,8 @@
    gl.activeTexture(gl.TEXTURE1);const contact=contactTexture(id);gl.bindTexture(gl.TEXTURE_2D,contact.tex);gl.uniform1i(main.u.uContacts,1);gl.uniform4fv(main.u.uContactRect,contact.rect);gl.uniform1f(main.u.uBaseY,floorY(world,id));
    gl.uniform4fv(main.u['uPools[0]'],row.pools);gl.uniform2fv(main.u['uFeet[0]'],row.feet);gl.activeTexture(gl.TEXTURE0);
   }
-  bindLevel(floor);const asp=canvas.width/canvas.height,actorView=multiLevel?null:vis?.cameraPlanes(c,asp,fov,near,far),
-  useProof=!!(!multiLevel&&vis?.standingEye(actorView,baseY)&&global.SchoolCharacterHead?.build&&global.SchoolCharacterBody?.build),
+  bindLevel(floor);const asp=canvas.width/canvas.height,actorView=multiLevel&&!proofActors?null:vis?.cameraPlanes(c,asp,fov,near,far),
+  useProof=!!((!multiLevel||proofActors)&&vis?.standingEye(actorView,baseY)&&global.SchoolCharacterHead?.build&&global.SchoolCharacterBody?.build),
   actorWalls=[],actorStats={proofEnabled:useProof,input:people.length,invalid:0,broadSkipped:0,frustumSkipped:0,wallSkipped:0,drawn:0};
  for(let row of gpuGroups)if(floorVisible(world,c,row.g.floor,floor)&&visible(row.g,c,asp)){
    bindLevel(row.g.floor);
@@ -529,8 +530,8 @@
      leaves=row.variants[level]=uploadMesh(indexTriangleData(data));}
     drawMesh(main,layout,leaves);
    }}let now=typeof performance!=='undefined'?performance.now():Date.now();for(let i=0;i<people.length;i++){const p=people[i];if(!Number.isFinite(p.x)||!Number.isFinite(p.z)){actorStats.invalid++;continue;}const id=p.id||i;const index=profileIndex(p,i),old=motionState(lastP.get(id)||{x:p.x,z:p.z,ph:index*2.7,a:0,stamp:now},p,now,reduced);lastP.set(id,old);if(!visible({x:p.x,z:p.z,r:1.18},c,asp)){actorStats.broadSkipped++;continue;}const char=appearance(p,i);
-  if(useProof&&char&&knownActorIds.has(char.id)){
-   const bounds=vis.actorBounds(p,personScale(p,i,char),baseY);
+  if(useProof&&char&&knownActorIds.has(char.id)&&(!multiLevel||proofActors.has(p))){
+   const bounds=vis.actorBounds(p,personScale(p,i,char),floorY(world,floorAt(world,p)));
    if(bounds&&!vis.frustumVisible(bounds,actorView)){actorStats.frustumSkipped++;continue;}
    if(bounds&&vis.coveredBy(bounds,actorView,actorWalls)){actorStats.wallSkipped++;continue;}
   }
@@ -546,7 +547,7 @@
   if(!disposed&&!lost&&!failed&&!pacer?.holdsFrame())resize(fallback?prefs.profile().cpuScale:prefs.profile().gpuScale);
  }
  function canDraw(c){return !disposed&&!lost&&!failed&&validCamera(c);}
- function drawAccepted(c,people=[],time=0){const view=map?map(c):c;if(!validCamera(view))return false;glDraw(view,map?mappedPeople(people):people,time);return true;}
+ function drawAccepted(c,people=[],time=0){const view=map?map(c):c;if(!validCamera(view))return false;const proofActors=map&&!fallback&&projectedProof?.camera(c,view)?new Set():null;glDraw(view,map?mappedPeople(people,proofActors):people,time,proofActors);return true;}
  function forceDraw(c,people,time){
   if(!canDraw(c))return;
   if(drawAccepted(c,people,time)&&pacer?.live)pacer.after(true);
@@ -594,7 +595,7 @@
    let r=v[6],g=v[7],b=v[8];if(kind===20){r*=coat[0];g*=coat[1];b*=coat[2];}else if(kind===21){r*=.78+.22*coat[2];g*=.78+.22*coat[1];b*=.78+.22*coat[0];}
    let rr=r*((light+.028*key-.021*fill+.028*bounce)*a+.045*warm),gg=g*((light+.004*key-.003*fill+.014*bounce)*a+.013*warm),bb=b*((light-.025*key+.036*fill-.008*bounce)*a-.009*warm);
    if(level>0){const nh=clamp(n[0]*H[0]+n[1]*H[1]+n[2]*H[2],0,1);
-    let pw=23,wt=.028,rim=.026;if(skin){pw=18;wt=.04;rim=.024;}else if(kind===25){pw=16;wt=.030;rim=.034;const t=clamp((Math.abs(H[1]-n[1]*nh)-.12)/.65,0,1),rib=1-t*t*(3-2*t),gl=rib*rib*nh*nh*key;rr+=.064*gl;gg+=.053*gl;bb+=.043*gl;}else if(kind===27){pw=9;wt=.009;rim=.014;const nap=edge*edge*(.32+.68*fill);rr+=.027*nap;gg+=.026*nap;bb+=.025*nap;}else if(kind===26){pw=52;wt=.145;rim=.06;}else if(kind===22){pw=59;wt=.11;rim=.028;}else if(kind===28){pw=22;wt=.041;rim=.02;}
+    let pw=23,wt=.028,rim=.026;if(skin){pw=30;wt=.023;rim=.016;}else if(kind===25){pw=16;wt=.030;rim=.034;const t=clamp((Math.abs(H[1]-n[1]*nh)-.12)/.65,0,1),rib=1-t*t*(3-2*t),gl=rib*rib*nh*nh*key;rr+=.064*gl;gg+=.053*gl;bb+=.043*gl;}else if(kind===27){pw=9;wt=.009;rim=.014;const nap=edge*edge*(.32+.68*fill);rr+=.027*nap;gg+=.026*nap;bb+=.025*nap;}else if(kind===26){pw=52;wt=.145;rim=.06;}else if(kind===22){pw=59;wt=.11;rim=.028;}else if(kind===28){pw=22;wt=.041;rim=.02;}
     const sp=wt*Math.pow(nh,pw),fr=rim*edge*edge*(.23+.77*fill);rr+=sp+.84*fr;gg+=.945*sp+.91*fr;bb+=.873*sp+fr;}
    out[3]=rr*336*exposure;out[4]=gg*336*exposure;out[5]=bb*336*exposure;return out;
   }

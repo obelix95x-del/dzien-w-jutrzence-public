@@ -1,7 +1,7 @@
 'use strict';
 // V18 isolated head-idle proof, no DOM or source asset loading.
 const assert=require('node:assert/strict');
-global.window=global;for(const mod of ['faculty','world','character-profiles','character-head','character-body','renderer'])require('../dist/'+mod+'.js');
+global.window=global;for(const mod of ['faculty','world','character-profiles','face-material','character-head','character-body','renderer'])require('../dist/'+mod+'.js');
 const R=SchoolRenderer;
 for(const t of [NaN,Infinity,-Infinity])assert.deepEqual(R.inspectHeadPose(t,0,0,false),[0,0]);
 let samples=0;

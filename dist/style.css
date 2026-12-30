@@ -1540,21 +1540,29 @@ form.teacher-help-card input[type=search]:focus-visible{outline:2px solid #09789
 .character-gallery{border:1px solid #d6dfd9;border-radius:20px;padding:clamp(16px,3vw,30px);width:min(920px,94vw);max-height:92dvh;background:#f8faf8;color:#213b35;box-shadow:0 24px 80px #102e2a55;overflow:auto}
 .character-gallery::backdrop{background:#102a2aab;backdrop-filter:blur(4px)}
 .gallery-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.gallery-head h2{margin:.25rem 0 .45rem;font-size:clamp(23px,3vw,32px)}
-.gallery-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
-.gallery-stage{aspect-ratio:4/5;min-height:240px;max-height:56dvh;position:relative;background:linear-gradient(#c5d5ce,#e7ece8);border:1px solid #b9ccc2;border-radius:14px;overflow:hidden}
+.gallery-head h2{margin:.25rem 0 .45rem;font-size:clamp(1.44rem,3vw,2rem);overflow-wrap:anywhere}
+/* Fit two useful columns when both can show controls at the chosen text
+   scale. The full-width stage keeps vertical projection size while no longer
+   leaving a portrait-width strip and an empty first grid column. */
+.gallery-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:20px;align-items:start}
+.gallery-stage{width:100%;aspect-ratio:4/5;min-height:min(240px,56dvh);max-height:56dvh;position:relative;background:linear-gradient(#c5d5ce,#e7ece8);border:1px solid #b9ccc2;border-radius:14px;overflow:hidden}
 .gallery-stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
 .gallery-controls{display:grid;gap:14px}
-.gallery-controls label{display:grid;gap:6px;font-weight:650;font-size:14px}
-.gallery-controls select{width:100%;padding:11px 9px;border:1px solid #aebfb5;border-radius:8px;color:#213b35;background:white;font-size:16px}
-.gallery-controls input[type=range]{width:100%;accent-color:#286b59}
-.gallery-note,#gallery-role{color:#425b51;font-size:14px;line-height:1.55}
+.gallery-controls label{display:grid;gap:6px;font-weight:650;font-size:.875rem;min-width:0;overflow-wrap:anywhere}
+.gallery-controls select{width:100%;min-width:0;min-height:44px;padding:11px 9px;border:1px solid #aebfb5;border-radius:8px;color:#213b35;background:white;font-size:1rem;font-weight:500}
+.gallery-controls input[type=range]{width:100%;height:44px;min-height:44px;margin:0;accent-color:#286b59}
+.gallery-controls :is(select,input):focus-visible{outline:2px solid #09789a;outline-offset:3px}
+.gallery-angle-label{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+#gallery-angle-value{font-variant-numeric:tabular-nums;color:#425b51}
+#gallery-error{position:absolute;z-index:1;inset:auto 10px 10px;margin:0;max-height:calc(100% - 20px);overflow:auto;padding:10px 12px;border:1px solid #8eaaa0;border-radius:8px;background:#f8faf8;color:#213b35;font-size:.875rem;line-height:1.45;overflow-wrap:anywhere}
+.gallery-note,#gallery-role{color:#425b51;font-size:.875rem;line-height:1.55;overflow-wrap:anywhere}
 #gallery-role{border-left:3px solid #519784;padding-left:9px}
-@media(max-width:600px){.gallery-layout{grid-template-columns:1fr;gap:12px}.gallery-stage{aspect-ratio:5/4;max-height:43dvh}.gallery-controls{gap:9px}.character-gallery{padding:14px;max-height:94dvh}}
-.gallery-stage{touch-action:pan-y;cursor:grab}
+@media(max-width:600px){.gallery-layout{grid-template-columns:minmax(0,1fr);gap:12px}.gallery-stage{aspect-ratio:5/4;min-height:min(200px,43dvh);max-height:43dvh}.gallery-controls{gap:9px}.character-gallery{padding:14px;max-height:94dvh}}
+@media(max-width:370px){.character-gallery{width:calc(100vw - 12px);max-width:calc(100vw - 12px);padding:10px}.gallery-controls select{padding-inline:6px}}
+.gallery-stage{touch-action:pan-y pinch-zoom;cursor:grab}
 .gallery-stage:active{cursor:grabbing}
 .gallery-actions{display:flex;gap:8px;flex-wrap:wrap}
-.gallery-actions button{flex:1}
+.gallery-actions button{flex:1 1 min(140px,100%);min-width:0;min-height:44px;font-size:1rem;white-space:normal;overflow-wrap:anywhere}
 #gallery-walk[aria-pressed="true"]{background:#dcece4;border-color:#50947c}
 
 /* The field guide: a forest-green cover opens onto a light, paper-like journal. */
