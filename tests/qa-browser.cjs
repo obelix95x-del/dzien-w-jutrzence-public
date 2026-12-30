@@ -26,17 +26,68 @@ const server = http.createServer((req, res) => {
 async function snapshot(page, name) {
   if (shots) await page.screenshot({path: path.join(shots, `${name}.png`), timeout: 30000});
 }
+// Prove that discrete keyboard input is available as soon as the HUD appears,
+// even if the browser has not yet scheduled the first world animation frame.
+// This models a timing race exposed by the v15 hosted CI, rather than hiding it
+// with a retry of the M shortcut. The actual user key is sent by Playwright.
+async function startWithoutFirstFrame(page) {
+  await page.evaluate(() => {
+    const request = window.requestAnimationFrame, cancel = window.cancelAnimationFrame;
+    let pending = null, captured = false, cancelled = false;
+    const token = 2 ** 30;
+    window.requestAnimationFrame = function (callback) {
+      if (!captured) { captured = true; pending = callback; return token; }
+      return request.call(window, callback);
+    };
+    window.cancelAnimationFrame = function (id) {
+      if (id === token) { cancelled = true; pending = null; return; }
+      return cancel.call(window, id);
+    };
+    window.__qaStartupFrame = {
+      get captured() { return captured; },
+      release() {
+        window.requestAnimationFrame = request; window.cancelAnimationFrame = cancel;
+        if (pending && !cancelled) request.call(window, pending);
+        delete window.__qaStartupFrame;
+      },
+    };
+  });
+  try {
+    await page.locator('#start-btn').click();
+    await page.locator('#hud').waitFor({state:'visible'});
+    assert(await page.evaluate(()=>window.__qaStartupFrame?.captured), 'Fixture must hold a real animation callback');
+    await page.locator('#game').focus();
+    await page.keyboard.press('m');
+    await page.locator('#sheet-atlas').waitFor({state:'visible', timeout:5000});
+  } finally { await page.evaluate(()=>window.__qaStartupFrame?.release()); }
+  await page.locator('#close-menu').click();
+  await page.locator('#menu-modal').waitFor({state:'hidden'});
+  console.log('Keyboard startup: single M opens Atlas while first animation frame is held');
+}
 async function testEntry(browser, name, url, touch, deep) {
   const ctx = await browser.newContext({viewport: touch ? {width: 390, height: 844} : {width: 960, height: 640},
     isMobile: touch, hasTouch: touch, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: 'pl-PL'});
   const page = await ctx.newPage();
   page.setDefaultTimeout(45000);
+  // Software GPU queues can take longer to drain on navigation under load.
+  // Keep the 5s deterministic startup and normal 45s control assertions.
+  page.setDefaultNavigationTimeout(120000);
   const errors = [], external = [], requests = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('requestfailed', req => errors.push(`Failed: ${req.url()} (${req.failure()?.errorText})`));
   page.on('response', r => {if (r.status() >= 400) errors.push(`HTTP ${r.status()}: ${r.url()}`);});
   page.on('request', req => requests.push(req.url()));
+  // Observe durable simulation writes without replacing storage semantics.
+  await page.addInitScript(()=>{
+    const write=Storage.prototype.setItem;
+    window.__qaSaveWrites=[];
+    Storage.prototype.setItem=function(key,value){
+      const result=write.call(this,key,value);
+      if(key==='szkola-jutrzenka.sim.v2') window.__qaSaveWrites.push(String(value));
+      return result;
+    };
+  });
   await ctx.route('**/*', route => {
     const u = new URL(route.request().url());
     if ((u.protocol === 'file:' && url.startsWith('file:')) ||
@@ -65,7 +116,9 @@ async function testEntry(browser, name, url, touch, deep) {
     await snapshot(page, name+'-gallery');
     await click(id('gallery-close')); await id('character-gallery').waitFor({state:'hidden'});
     assert.equal(await page.evaluate(()=>document.activeElement?.id),'character-gallery-btn');
-    await click(id('start-btn')); await id('hud').waitFor({state:'visible'});
+    if (deep && !touch) await startWithoutFirstFrame(page);
+    else await click(id('start-btn'));
+    await id('hud').waitFor({state:'visible'});
     await page.waitForFunction(()=>SchoolGame.running && SchoolGame.renderer.mode);
     assert.equal(await id('touch-pad').isVisible(),touch);
     await snapshot(page, name+'-world');
@@ -81,6 +134,7 @@ async function testEntry(browser, name, url, touch, deep) {
       await click(id('interact-btn')); await id('lesson-picker').waitFor({state:'visible'});
       await click(id('lesson-picker').locator('button').first());
       await click(page.getByRole('button',{name:'Szybki test',exact:true}));
+      await page.evaluate(()=>window.__qaSaveWrites.length=0);
       let questions = 0;
       do {
         assert(questions++ < 10, 'Quiz did not terminate');
@@ -90,13 +144,20 @@ async function testEntry(browser, name, url, touch, deep) {
         await click(id('answer-actions').locator('button'));
       } while (await id('answers').count());
       assert(questions>=3); await id('finish-actions').waitFor({state:'visible'});
+      const writes=await page.evaluate(()=>window.__qaSaveWrites.map(JSON.parse));
+      assert.equal(writes.length,1,'Scheduled lesson must commit grade and schedule together once');
+      assert.equal(writes[0].phase,'break');
+      assert.equal(writes[0].attendance['1|0'],true);
+      assert.equal(writes[0].grades.length,1);
+      assert.equal(Object.keys(writes[0].homework).length,1);
+      assert.equal(writes[0].xp,12);
       await click(id('finish-actions').getByRole('button',{name:'Dziennik'}));
       await assertFit(); await snapshot(page,name+'-journal');
       const stats = () => page.evaluate(() => {const s=SchoolGame.sim.getStats();return [s.completedCount,s.xp,s.grades.length];});
       const saved = await stats(); assert(saved[0] > 0 && saved[1] > 0 && saved[2] > 0, 'Lesson was not recorded');
       await page.reload(); await ready(); await id('continue-btn').waitFor({state:'visible'});
       await click(id('continue-btn')); assert.deepEqual(await stats(),saved,'Progress changed after resuming');
-      console.log(`${name}: ${mode}, ${questions} quiz questions, save/resume ${saved.join('/')}`);
+      console.log(`${name}: ${mode}, ${questions} quiz questions + 1 atomic save, save/resume ${saved.join('/')}`);
     } else console.log(`${name}: ${mode}, boot, gallery, play`);
     assert.deepEqual(external, [], 'External resource requests'); assert.deepEqual(errors, [], 'Browser errors');
     console.log(`${name}: ${requests.length} requests (including reloads), ${external.length} external, ${errors.length} errors`);
@@ -143,6 +204,19 @@ async function testConflictAndFallback(url) {
     await b.locator('#continue-btn').click(); assert.equal(await b.evaluate(()=>SchoolGame.sim.state.mode),'free');
     assert.deepEqual(errors,[]);
     console.log('Canvas fallback: two real tabs, stale write blocked, warning visible, progress and pose preserved on reload.');
+    await ctx.close();
+    // Virtual-time lesson scenario requires a fresh context: installed fake
+    // clock is deliberately isolated from all ordinary gameplay timing tests.
+    const learningContext=await browser.newContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
+    const lesson=await learningContext.newPage();
+    lesson.on('pageerror', e=>errors.push(String(e)));
+    lesson.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+    await lesson.goto(url);
+    await lesson.waitForFunction(()=>window.SchoolGame?.sim);
+    assert.match(await lesson.evaluate(()=>SchoolGame.renderer.mode),/^Canvas/);
+    await require('./ui-learning-flow.cjs')({page:lesson,touch:false});
+    assert.deepEqual(errors,[]);
+    await learningContext.close();
   } finally {await browser.close();}
 }
 (async()=>{

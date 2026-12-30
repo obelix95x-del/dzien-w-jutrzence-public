@@ -1655,3 +1655,19 @@ form.teacher-help-card input[type=search]:focus-visible{outline:2px solid #09789
  .welcome .plate-actions button:focus-visible{outline-color:#11655c}
 }
 .lesson-save-status{flex:0 1 auto;max-height:24vh;overflow:auto;margin:0;padding:7px 13px;font-size:.81rem}
+@media(max-height:500px) and (min-width:651px){
+ .welcome .intro-grid{align-items:center;gap:22px;padding:8px 0}
+ .welcome-copy .kicker{margin:0 0 4px}
+ .welcome .welcome-copy h1{font-size:clamp(2rem,7.5vh,3.8rem);line-height:1.04;margin-bottom:4px}
+ .welcome .welcome-copy h1 span{display:inline}
+ .welcome .welcome-copy .lede{font-size:.88rem;line-height:1.35;margin:5px 0 7px}
+ .welcome .session-brief{margin:0 0 7px;padding-block:5px}
+ .welcome .brief-marker{width:30px;height:30px}
+ .welcome .controls-note{margin-top:5px}
+ .welcome .launch-actions{flex-wrap:wrap;gap:4px}
+ .welcome .launch-actions button{min-height:44px;padding:7px 10px}
+ .welcome .school-print{padding:7px}
+ .welcome .school-art{max-height:37vh}
+ .welcome .plate-actions{margin-top:6px;padding-top:5px}
+ .welcome .plate-actions button{min-height:44px}
+}

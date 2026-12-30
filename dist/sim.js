@@ -132,6 +132,127 @@
     }
     return evidence(h.subject,h.lessonId,h.source,h.day,correct,total);
   }
+  /* Domain transitions never perform I/O or depend on the catalogue, browser,
+   * wall clock or randomness. Only changed branches are copied; published state
+   * objects and their records are immutable. The journal's v2 schema is unchanged.
+   */
+  const mapFields=['completed','activities','attendance','breakActivities','breakVisits','npcVisits','homework','reviewEvidence'];
+  function immutableState(n){
+    for(const g of n.grades)Object.freeze(g);
+    Object.freeze(n.grades);
+    for(const key of mapFields){
+      for(const value of Object.values(n[key]))if(value&&typeof value==='object')Object.freeze(value);
+      Object.freeze(n[key]);
+    }
+    return Object.freeze(n);
+  }
+  function draft(state){
+    let touched=false;
+    const next={...state},maps=new Set();
+    function set(key,value){if(next[key]!==value){next[key]=value;touched=true;}}
+    function put(field,key,value){
+      if(own(next[field],key)&&next[field][key]===value)return;
+      if(!maps.has(field)){next[field]=Object.assign(dict(),next[field]);maps.add(field);}
+      next[field][key]=value&&typeof value==='object'?Object.freeze(value):value;
+      touched=true;
+    }
+    function appendGrade(g){set('grades',Object.freeze(next.grades.concat(Object.freeze(g))));}
+    function finish(receipt){
+      for(const field of maps)Object.freeze(next[field]);
+      return {state:touched?Object.freeze(next):state,changed:touched,receipt};
+    }
+    return {set,put,appendGrade,finish,next};
+  }
+  function movePeriod(s,d){
+    if(s.phase==='done')return false;
+    if(s.phase==='lesson')d.set('phase',s.period===4?'done':'break');
+    else{d.set('period',s.period+1);d.set('phase','lesson');}
+    return true;
+  }
+  function transition(s,command){
+    const d=draft(s),input=command.input,kind=command.kind;
+    switch(command.type){
+      case 'record-lesson':
+      case 'finish-lesson':{
+        const advance=command.type==='finish-lesson';
+        const finish=(receipt,advanced=false)=>d.finish(advance?{...receipt,scheduled:advanced,advanced,dayDone:advanced&&d.next.phase==='done'}:receipt);
+        const e=buildEntry(input,s.day,s.period);
+        if(!e)return finish({grade:null,xpEarned:0,newlyCompleted:false,reason:'invalid'});
+        const k=slot(s.day,e.subject,e.lessonId);
+        const attend=s.mode==='school'&&s.phase==='lesson'&&cycle[(s.day-1)%days.length][s.period]===e.subject;
+        const attendanceKey=s.day+'|'+s.period;
+        if(!own(s.completed,k)&&s.phase==='done'&&s.mode==='school'){
+          return finish({grade:e.grade,xpEarned:0,newlyCompleted:false,reason:'day-ended'});
+        }
+        const first=!own(s.completed,k);
+        if(first){
+          d.appendGrade(e);d.put('completed',k,true);d.set('xp',s.xp+e.xpEarned);
+          d.put('reviewEvidence',reviewKey(e.subject,e.lessonId),evidence(e.subject,e.lessonId,'lesson',s.day,e.correct,e.total));
+        }
+        if(attend){
+          d.put('attendance',attendanceKey,true);
+          const id=homeworkId(s.day,s.period);
+          if(!own(s.homework,id))d.put('homework',id,{id,subject:e.subject,lessonId:e.lessonId,day:s.day,period:s.period,done:false});
+        }
+        const receipt=first?{grade:e.grade,xpEarned:e.xpEarned,newlyCompleted:true}:{grade:e.grade,xpEarned:0,newlyCompleted:false,reason:'practice'};
+        return finish(receipt,advance&&attend&&movePeriod(s,d));
+      }
+      case 'complete-homework':{
+        const fail=reason=>d.finish({ok:false,xpEarned:0,newlyCompleted:false,reason});
+        if(!input||typeof input.id!=='string'||!own(s.homework,input.id))return fail('invalid-id');
+        const h=s.homework[input.id],total=integer(input.total,1,10000,0),correct=integer(input.correct,0,total,-1);
+        if(!total||correct<0)return fail('invalid-result');
+        if(h.done)return d.finish({ok:true,xpEarned:0,newlyCompleted:false});
+        d.put('homework',h.id,{...h,done:true,correct,total,completedDay:s.day});
+        d.put('reviewEvidence',reviewKey(h.subject,h.lessonId),evidence(h.subject,h.lessonId,'homework',s.day,correct,total));
+        d.set('xp',s.xp+HOMEWORK_XP);
+        return d.finish({ok:true,xpEarned:HOMEWORK_XP,newlyCompleted:true});
+      }
+      case 'record-review':{
+        const fail=reason=>d.finish({ok:false,reason,xpEarned:0}),e=buildEntry(input,s.day,s.period);
+        if(!e)return fail('invalid-result');
+        const key=reviewKey(e.subject,e.lessonId);
+        if(!own(s.reviewEvidence,key))return fail('unknown-topic');
+        const next=evidence(e.subject,e.lessonId,'practice',s.day,e.correct,e.total);
+        if(!sameEvidence(next,s.reviewEvidence[key]))d.put('reviewEvidence',key,next);
+        return d.finish({ok:true,xpEarned:0,needsReview:e.correct<e.total,accuracy:Math.round(e.correct/e.total*100)});
+      }
+      case 'advance-period':return d.finish(movePeriod(s,d));
+      case 'start-day':
+        if(s.phase==='done'&&s.day<1000000){d.set('day',s.day+1);d.set('period',0);d.set('phase','lesson');}
+        return d.finish(null);
+      case 'set-mode':
+        if(command.mode==='school'||command.mode==='free')d.set('mode',command.mode);
+        return d.finish(d.next.mode);
+      case 'mark-activity':{
+        if(typeof kind!=='string'||!own(activities,kind))return d.finish({xpEarned:0,newlyCompleted:false,message:'Rozejrzyj się po szkole.'});
+        const k=s.day+'|'+kind,newlyCompleted=!own(s.activities,k),duringBreak=s.mode==='school'&&s.phase==='break'&&breakKinds.includes(kind),
+          newBreak=duringBreak&&!own(s.breakActivities,k),breakSlot=s.day+'|'+s.period,newBreakVisit=duringBreak&&!own(s.breakVisits,breakSlot);
+        let newlyVisited=false;
+        if(newlyCompleted){d.put('activities',k,true);d.set('xp',s.xp+2);}
+        if(newBreak)d.put('breakActivities',k,true);
+        if(newBreakVisit)d.put('breakVisits',breakSlot,kind);
+        if(kind==='npc'){
+          const id=typeof command.npcId==='string'?command.npcId:command.npcId?.id;
+          if(validNPC(id)){
+            const vk=s.day+'|'+id;
+            if(!own(s.npcVisits,vk)&&Object.keys(s.npcVisits).filter(x=>x.startsWith(s.day+'|')).length<64){
+              d.put('npcVisits',vk,true);newlyVisited=true;
+            }
+          }
+        }
+        let message=newlyCompleted?activities[kind]:'Dziś ta aktywność jest już w dzienniczku.';
+        if(newBreak)message='Cel przerwy zaliczony. '+activities[kind];
+        else if(newBreakVisit)message='Aktywność tej przerwy zapisana. '+activities[kind];
+        if(kind==='npc'&&newlyVisited&&!newlyCompleted)message='Kolejna szkolna rozmowa zapisana.';
+        const res={xpEarned:newlyCompleted?2:0,newlyCompleted,message};
+        if(kind==='npc')res.newlyVisited=newlyVisited;
+        return d.finish(res);
+      }
+      default:return d.finish({ok:false,reason:'unknown-command'});
+    }
+  }
+
   function clean(raw){
     if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
     const r=raw.state&&typeof raw.state==='object'?raw.state:raw;
@@ -191,27 +312,168 @@
     }
     return n;
   }
-  // Legacy saves may lack optional maps. If a map *is* present and a real
-  // record cannot be reconstructed, keep the original local bytes for recovery.
-  function readLocal(text){
-    const raw=JSON.parse(text),n=clean(raw);
-    if(!n)return null;
-    const r=own(raw,'state')?raw.state:raw;
-    if(!r||Array.isArray(r)||typeof r!=='object'||
-       (raw.version!==undefined&&r.version!==undefined&&raw.version!==r.version))return null;
-    if(own(r,'grades')&&(!Array.isArray(r.grades)||r.grades.length!==n.grades.length))return null;
-    for(const field of ['activities','attendance','breakActivities','breakVisits','npcVisits','homework','reviewEvidence']){
+  /* Portable journal codec. Legacy snapshots may omit evidence introduced
+   * after v1; decode reconstructs only evidenced history and recalculates
+   * derived XP, marks and completed keys. Invalid authoritative records must
+   * not silently become durable defaults during an ordinary local save.
+   */
+  const isRecord=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+  function envelope(raw,requiresVersion){
+    if(!isRecord(raw))return {ok:false,reason:'invalid-state'};
+    const nested=own(raw,'state');if(nested&&!isRecord(raw.state))return {ok:false,reason:'invalid-state'};
+    const r=nested?raw.state:raw;
+    const versions=[raw.version,r.version].filter(v=>v!==undefined);
+    if((requiresVersion&&!versions.length)||versions.some(v=>![1,VERSION].includes(v))||versions.some(v=>v!==versions[0])){
+      return {ok:false,reason:'unsupported-version'};
+    }
+    return {ok:true,r,version:versions[0]};
+  }
+  function validTimeline(r,strict,version){
+    if(!integer(r.day,1,1000000,0))return false;
+    for(const [field,valid] of [
+      ['period',integer(r.period,0,4,-1)>=0],
+      ['phase',['lesson','break','done'].includes(r.phase)],
+      ['mode',['school','free'].includes(r.mode)]
+    ])if((strict||own(r,field))&&!valid)return false;
+    // Early v1 snapshots could rely on the historical normalization of
+    // "break" at the end of day. Do not lose that legacy journal. Explicit
+    // portable imports continue to require a consistent day/period.
+    if(strict||version===VERSION){
+      if(r.phase==='break'&&r.period===4)return false;
+      if(r.phase==='done'&&own(r,'period')&&r.period!==4)return false;
+    }
+    return true;
+  }
+  function validProgressShape(r,strict){
+    if((strict||own(r,'grades'))&&!Array.isArray(r.grades))return false;
+    // Completed and XP are derived; malformed cached values don't affect
+    // local reconstruction. A portable import keeps its original contract.
+    return mapFields.filter(field=>strict||field!=='completed').every(field=>!own(r,field)||isRecord(r[field]));
+  }
+  function preservesEvidence(r,n,strict){
+    if(Array.isArray(r.grades)&&r.grades.length!==n.grades.length)return false;
+    for(const field of mapFields.slice(1)){
       if(!own(r,field))continue;
-      if(!r[field]||typeof r[field]!=='object'||Array.isArray(r[field]))return null;
-      for(const k of Object.keys(r[field])){
-        if(!own(n[field],k)||(field==='reviewEvidence'&&!sameEvidence(r[field][k],n[field][k])))return null;
+      if(strict&&Object.keys(n[field]).length!==Object.keys(r[field]).length)return false;
+      for(const key of Object.keys(r[field])){
+        if(!own(n[field],key)||(field==='reviewEvidence'&&!sameEvidence(r[field][key],n[field][key])))return false;
       }
     }
-    return n;
+    return true;
+  }
+  function readLocal(text){
+    const raw=JSON.parse(text),decoded=envelope(raw,false);
+    if(!decoded.ok||!validTimeline(decoded.r,false,decoded.version)||!validProgressShape(decoded.r,false))return null;
+    const n=clean(raw);
+    return n&&preservesEvidence(decoded.r,n,false)?n:null;
+  }
+  function decodeImport(json){
+    const fail=reason=>({ok:false,reason});
+    if(typeof json!=='string'||!json.length||json.length>10000000)return fail('invalid-file');
+    let raw;try{raw=JSON.parse(json);}catch(_){return fail('invalid-json');}
+    const decoded=envelope(raw,true);if(!decoded.ok)return decoded;
+    const {r,version}=decoded;
+    if(!validTimeline(r,true,version)||integer(r.xp,0,Number.MAX_SAFE_INTEGER,-1)<0||!validProgressShape(r,true))return fail('invalid-state');
+    let n;try{n=clean(raw);}catch(_){return fail('invalid-state');}
+    if(!n||!preservesEvidence(r,n,true))return fail('invalid-progress');
+    return {ok:true,state:immutableState(n)};
+  }
+  /* Exact byte storage port. No JSON or game rules enter this layer. */
+  function localSlot(storage){
+    // The local slot is shared by tabs. Never replace a newer-format save, or
+    // a snapshot changed since this instance read it. This is optimistic (the
+    // synchronous Storage API has no compare-and-swap), not a transaction.
+    let observed=null,protectedSave=false,pendingText=null,persistence="empty";
+    const readSlot=key=>storage.getItem(key)??null;
+    function remember(){return {current:readSlot(KEY),legacy:readSlot(PREV)};}
+    function unchanged(){
+      if(!observed||!storage)return false;
+      const snapshot=remember();
+      // A store may commit before reporting an exception, or a read-back
+      // may temporarily fail. Adopt ONLY the exact candidate we last wrote.
+      if(pendingText!==null&&snapshot.current===pendingText){
+        observed.current=pendingText;protectedSave=false;
+      }
+      pendingText=null;
+      return observed.current===snapshot.current&&(observed.current!==null||observed.legacy===snapshot.legacy);
+    }
+    function mayWrite(replaceProtected=false){
+      if(!observed){persistence='unavailable';return false;}
+      if(!unchanged()){persistence='conflict';return false;}
+      if(protectedSave&&!replaceProtected){persistence='protected';return false;}
+      return true;
+    }
+    function write(serialize,replaceProtected=false){
+      try{
+        if(!mayWrite(replaceProtected))return false;
+        const text=serialize();
+        if(observed.current!==text){
+          // Serializing an unusually large journal can take time. Recheck
+          // immediately before a changed write to narrow that race window.
+          if(!mayWrite(replaceProtected))return false;
+          pendingText=text;
+          storage.setItem(KEY,text);
+          if(readSlot(KEY)!==text){pendingText=null;persistence='conflict';return false;}
+          observed.current=text;pendingText=null;
+        }
+        protectedSave=false;persistence='saved';return true;
+      }catch(_){persistence='unavailable';return false;}
+    }
+    function clear(){
+      try{
+        if(!mayWrite())return false;
+        // Remove the known legacy copy first, so a failed deletion can never
+        // resurrect older progress on the next launch.
+        if(readSlot(PREV)!==observed.legacy){persistence='conflict';return false;}
+        if(observed.legacy!==null){
+          storage.removeItem(PREV);
+          if(readSlot(PREV)!==null){persistence='conflict';return false;}
+          observed.legacy=null;
+        }
+        if(!unchanged()){persistence='conflict';return false;}
+        if(observed.current!==null){
+          storage.removeItem(KEY);
+          if(readSlot(KEY)!==null){persistence='conflict';return false;}
+          observed.current=null;
+        }
+        persistence='empty';return true;
+      }catch(_){persistence='unavailable';}
+      return false;
+    }
+    function read(){
+      try{
+        observed=remember();protectedSave=false;pendingText=null;
+        const legacy=observed.current===null,text=legacy?observed.legacy:observed.current;
+        persistence=text===null?'empty':'saved';
+        return {ok:true,legacy,text};
+      }catch(_){observed=null;persistence='unavailable';return {ok:false};}
+    }
+    function protect(){protectedSave=true;persistence='protected';}
+    function checkImport(replaceProtected){
+      // A file can be imported for the current session when persistence is
+      // unavailable. A verified conflicting/protected slot requires consent
+      // or reloading, not a silently widened permission to overwrite it.
+      if(!observed)return true;
+      try{return mayWrite(replaceProtected);}catch(_){persistence='unavailable';return true;}
+    }
+    return {get status(){return persistence;},read,protect,write,clear,checkImport};
   }
   function create(storage){
     if(storage===undefined){try{storage=root.localStorage;}catch(_){storage=null;}}
-    let s=fresh(), persistence='empty';
+    const store=localSlot(storage);
+    let s=immutableState(fresh()),cachedState=null,cachedText='';
+    // State identity is the revision. Polling save() still reads the slot
+    // but no longer serializes the whole growing journal when nothing changed.
+    function compactSnapshot(){
+      if(cachedState!==s){cachedText=JSON.stringify(s);cachedState=s;}
+      return cachedText;
+    }
+    function dispatch(command,ensurePersist=false){
+      const changed=transition(s,command);
+      if(changed.changed)s=changed.state;
+      if(changed.changed||ensurePersist)save();
+      return changed.receipt;
+    }
     function getSchedule(day=s.day){const index=(integer(day,1,1000000,s.day)-1)%5;return cycle[index].map((subject,i)=>({subject,title:labels[subject],time:starts[i],end:ends[i],period:i}));}
     function current(){
       if(s.phase==='done')return null;
@@ -259,94 +521,31 @@
       if(c&&ids.includes(c.subject))return {phase:'teaching',activeSubject:c.subject,label:'Aktywna lekcja w grze: '+c.title+'.'};
       return {phase:'available',activeSubject:null,label:c?'W planie gry jest teraz inna lekcja: '+c.title+'.':'Brak aktywnej lekcji w grze.'};
     }
-    // The local slot is shared by tabs. Never replace a newer-format save, or
-    // a snapshot changed since this instance read it. This is optimistic (the
-    // synchronous Storage API has no compare-and-swap), not a transaction.
-    let observed=null, protectedSave=false,pendingText=null;
-    const readSlot=key=>storage.getItem(key)??null;
-    function remember(){return {current:readSlot(KEY),legacy:readSlot(PREV)};}
-    function unchanged(){
-      if(!observed||!storage)return false;
-      const snapshot=remember();
-      // A store may commit before reporting an exception, or a read-back
-      // may temporarily fail. Adopt ONLY the exact candidate we last wrote.
-      if(pendingText!==null&&snapshot.current===pendingText){
-        observed.current=pendingText;protectedSave=false;
-      }
-      pendingText=null;
-      return observed.current===snapshot.current&&(observed.current!==null||observed.legacy===snapshot.legacy);
-    }
-    function mayWrite(replaceProtected=false){
-      if(!observed){persistence='unavailable';return false;}
-      if(!unchanged()){persistence='conflict';return false;}
-      if(protectedSave&&!replaceProtected){persistence='protected';return false;}
-      return true;
-    }
-    function persist(replaceProtected=false){
-      try{
-        if(!mayWrite(replaceProtected))return false;
-        const text=JSON.stringify(s);
-        if(observed.current!==text){
-          pendingText=text;
-          storage.setItem(KEY,text);
-          if(readSlot(KEY)!==text){pendingText=null;persistence='conflict';return false;}
-          observed.current=text;pendingText=null;
-        }
-        protectedSave=false;persistence='saved';return true;
-      }catch(_){persistence='unavailable';return false;}
-    }
-    function save(){return persist(false);}
+    function save(){return store.write(compactSnapshot);}
     function load(){
-      try{
-        observed=remember();protectedSave=false;pendingText=null;
-        const legacy=observed.current===null,text=legacy?observed.legacy:observed.current;
-        if(text===null){s=fresh();persistence='empty';return false;}
-        // Preserve the original bytes instead of silently falling through to
-        // an older key and replacing unreadable progress on the next pagehide.
-        let n=null;try{n=readLocal(text);}catch(_){}
-        if(!n){protectedSave=true;persistence='protected';return false;}
-        s=n;persistence='saved';
-        // Keep the existing v1 backup during migration. Only an explicit reset
-        // removes it; failure to save the migrated v2 never destroys the v1.
-        if(legacy)save();
-        return true;
-      }catch(_){observed=null;persistence='unavailable';return false;}
+      const fetched=store.read();if(!fetched.ok)return false;
+      if(fetched.text===null){s=immutableState(fresh());return false;}
+      // Preserve the original bytes instead of silently falling through to
+      // an older key and replacing unreadable progress on the next pagehide.
+      let n=null;try{n=readLocal(fetched.text);}catch(_){}
+      if(!n){store.protect();return false;}
+      s=immutableState(n);
+      // Keep existing v1 backup during migration; never destroy on failure.
+      if(fetched.legacy)save();
+      return true;
     }
     // A portable backup carries game progress only, never settings, host paths,
     // device data or caller data. The caller must ask before replacing progress.
     function exportSave(){
-      const n=clean(s);return n?JSON.stringify(n,null,2):'';
+      return JSON.stringify(s,null,2);
     }
     function importSave(json,options={}){
-      const fail=reason=>({ok:false,reason});
-      if(typeof json!=='string'||!json.length||json.length>10000000)return fail('invalid-file');
-      let raw;try{raw=JSON.parse(json);}catch(_){return fail('invalid-json');}
-      const object=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
-      if(!object(raw))return fail('invalid-state');
-      const nested=own(raw,'state');if(nested&&!object(raw.state))return fail('invalid-state');
-      const r=nested?raw.state:raw;
-      const versions=[raw.version,r.version].filter(v=>v!==undefined);
-      if(!versions.length||versions.some(v=>![1,VERSION].includes(v))||versions.some(v=>v!==versions[0]))return fail('unsupported-version');
-      if(!integer(r.day,1,1000000,0)||integer(r.period,0,4,-1)<0||!['lesson','break','done'].includes(r.phase)||
-        (r.phase==='break'&&r.period===4)||(r.phase==='done'&&r.period!==4)||!['school','free'].includes(r.mode)||
-        integer(r.xp,0,Number.MAX_SAFE_INTEGER,-1)<0||!Array.isArray(r.grades))return fail('invalid-state');
-      const maps=['completed','activities','attendance','breakActivities','breakVisits','npcVisits','homework','reviewEvidence'];
-      for(const field of maps)if(own(r,field)&&!object(r[field]))return fail('invalid-state');
-      let n;try{n=clean(raw);}catch(_){return fail('invalid-state');}
-      if(!n||n.grades.length!==r.grades.length)return fail('invalid-progress');
-      // Don't silently strip malformed imported activity/goal records. Rebuild XP
-      // and lesson completion keys from validated entries to prevent duplicate credit.
-      for(const field of maps.slice(1))if(r[field]&&Object.keys(n[field]).length!==Object.keys(r[field]).length)return fail('invalid-progress');
-      if(r.reviewEvidence)for(const k of Object.keys(r.reviewEvidence)){
-        if(!sameEvidence(r.reviewEvidence[k],n.reviewEvidence[k]))return fail('invalid-progress');
-      }
-      // Confirmed replacement is scoped to the exact snapshot read at load.
-      // It never wins over an intervening write by another tab.
-      try{
-        if(observed&&!mayWrite(options?.replaceProtected===true))return fail(persistence);
-      }catch(_){persistence='unavailable';}
-      s=n;
-      const persisted=persist(options?.replaceProtected===true);
+      const decoded=decodeImport(json);
+      if(!decoded.ok)return decoded;
+      const replaceProtected=options?.replaceProtected===true;
+      if(!store.checkImport(replaceProtected))return {ok:false,reason:store.status};
+      s=decoded.state;
+      const persisted=store.write(compactSnapshot,replaceProtected);
       return {ok:true,persisted,day:s.day,period:s.period,phase:s.phase};
     }
     function getDailyGoals(day=s.day){
@@ -395,25 +594,7 @@
       const rows=Object.values(s.homework);
       return rows.filter(h=>day===undefined||h.day===day).sort((a,b)=>a.day-b.day||a.period-b.period).map(h=>({...h}));
     }
-    function assignHomework(e){
-      const id=homeworkId(s.day,s.period);
-      if(own(s.homework,id))return false;
-      s.homework[id]={id,subject:e.subject,lessonId:e.lessonId,day:s.day,period:s.period,done:false};
-      return true;
-    }
-    function completeHomework(input){
-      const fail=reason=>({ok:false,xpEarned:0,newlyCompleted:false,reason});
-      if(!input||typeof input.id!=='string'||!own(s.homework,input.id))return fail('invalid-id');
-      const h=s.homework[input.id],total=integer(input.total,1,10000,0),correct=integer(input.correct,0,total,-1);
-      if(!total||correct<0)return fail('invalid-result');
-      if(h.done)return {ok:true,xpEarned:0,newlyCompleted:false};
-      // A voluntary attempt earns a little experience, even if every answer was
-      // incorrect. No numerical grade, time limit, due date or missed-work penalty.
-      Object.assign(h,{done:true,correct,total,completedDay:s.day});
-      s.reviewEvidence[reviewKey(h.subject,h.lessonId)]=evidence(h.subject,h.lessonId,'homework',s.day,correct,total);
-      s.xp+=HOMEWORK_XP;save();
-      return {ok:true,xpEarned:HOMEWORK_XP,newlyCompleted:true};
-    }
+    function completeHomework(input){return dispatch({type:'complete-homework',input});}
     function reviewCandidates(){
       // Old content versions may have retired topics. Don't make unusable links
       // when the lesson catalogue is available (tests may use a standalone sim).
@@ -429,17 +610,7 @@
           return {...e,id:reviewKey(e.subject,e.lessonId),accuracy:Math.round(e.correct/e.total*100),reason};
         });
     }
-    function recordReview(input){
-      const fail=reason=>({ok:false,reason,xpEarned:0});
-      const e=buildEntry(input,s.day,s.period);
-      if(!e)return fail('invalid-result');
-      const key=reviewKey(e.subject,e.lessonId);
-      if(!own(s.reviewEvidence,key))return fail('unknown-topic');
-      // Deliberately do not issue marks, XP, attendance or homework here.
-      const next=evidence(e.subject,e.lessonId,'practice',s.day,e.correct,e.total);
-      if(!sameEvidence(next,s.reviewEvidence[key])){s.reviewEvidence[key]=next;save();}
-      return {ok:true,xpEarned:0,needsReview:e.correct<e.total,accuracy:Math.round(e.correct/e.total*100)};
-    }
+    function recordReview(input){return dispatch({type:'record-review',input});}
     // Pure report: current catalogue coverage is separate from historical grades.
     // The best result is one actual full lesson, not a combination of mini quizzes.
     function getSubjectProgress(){
@@ -485,86 +656,20 @@
       const grades=s.grades.map(g=>({...g}));const n=grades.length,homework=getHomework();
       return {day:s.day,dayName:days[(s.day-1)%5],period:s.period,phase:s.phase,xp:s.xp,grades,completedCount:n,
         average:n?Math.round(grades.reduce((a,g)=>a+g.grade,0)*100/n)/100:null,
-        achievements:getAchievements(),dailyGoals:getDailyGoals(),activitiesCount:Object.keys(s.activities).length,homeworkPending:homework.filter(h=>!h.done).length,homeworkCompleted:homework.filter(h=>h.done).length,reviewCount:reviewCandidates().length,persistence};
+        achievements:getAchievements(),dailyGoals:getDailyGoals(),activitiesCount:Object.keys(s.activities).length,homeworkPending:homework.filter(h=>!h.done).length,homeworkCompleted:homework.filter(h=>h.done).length,reviewCount:reviewCandidates().length,persistence:store.status};
     }
-    function recordLesson(input){
-      const e=buildEntry(input,s.day,s.period);
-      if(!e)return {grade:null,xpEarned:0,newlyCompleted:false,reason:'invalid'};
-      const k=slot(s.day,e.subject,e.lessonId);
-      const attend=s.mode==='school'&&s.phase==='lesson'&&current()?.subject===e.subject;
-      const attendanceKey=s.day+'|'+s.period,newAttendance=attend&&!own(s.attendance,attendanceKey);
-      if(own(s.completed,k)){
-        // A free-time practice may precede the scheduled lesson. Count attendance,
-        // but never add a duplicate grade or award extra XP.
-        if(newAttendance)s.attendance[attendanceKey]=true;
-        const assigned=attend&&assignHomework(e);
-        if(newAttendance||assigned)save();
-        return {grade:e.grade,xpEarned:0,newlyCompleted:false,reason:'practice'};
-      }
-      if(s.phase==='done'&&s.mode==='school')return {grade:e.grade,xpEarned:0,newlyCompleted:false,reason:'day-ended'};
-      s.grades.push(e);s.completed[k]=true;s.xp+=e.xpEarned;
-      s.reviewEvidence[reviewKey(e.subject,e.lessonId)]=evidence(e.subject,e.lessonId,'lesson',s.day,e.correct,e.total);
-      if(newAttendance)s.attendance[attendanceKey]=true;
-      if(attend)assignHomework(e);
-      save();
-      return {grade:e.grade,xpEarned:e.xpEarned,newlyCompleted:true};
-    }
-    function nextPeriod(){
-      if(s.phase==='done')return null;
-      if(s.phase==='lesson'){s.phase=s.period===4?'done':'break';}
-      else {s.period++;s.phase='lesson';}
-      save();return current();
-    }
-    function startDay(){if(s.phase==='done'&&s.day<1000000){s.day++;s.period=0;s.phase='lesson';}save();return current();}
-    function setMode(mode){if(mode==='school'||mode==='free'){s.mode=mode;save();}return s.mode;}
-    function markActivity(kind,npcId){
-      if(typeof kind!=='string'||!own(activities,kind))return {xpEarned:0,newlyCompleted:false,message:'Rozejrzyj się po szkole.'};
-      const k=s.day+'|'+kind,newlyCompleted=!own(s.activities,k),duringBreak=s.mode==='school'&&s.phase==='break'&&breakKinds.includes(kind),
-        newBreak=duringBreak&&!own(s.breakActivities,k),breakSlot=s.day+'|'+s.period,newBreakVisit=duringBreak&&!own(s.breakVisits,breakSlot);
-      let newlyVisited=false;
-      if(newlyCompleted){s.activities[k]=true;s.xp+=2;}
-      if(newBreak)s.breakActivities[k]=true;
-      if(newBreakVisit)s.breakVisits[breakSlot]=kind;
-      if(kind==='npc'){
-        const id=typeof npcId==='string'?npcId:npcId?.id;
-        if(validNPC(id)){
-          const vk=s.day+'|'+id;
-          if(!own(s.npcVisits,vk)&&Object.keys(s.npcVisits).filter(x=>x.startsWith(s.day+'|')).length<64){s.npcVisits[vk]=true;newlyVisited=true;}
-        }
-      }
-      if(newlyCompleted||newBreak||newBreakVisit||newlyVisited)save();
-      let message=newlyCompleted?activities[kind]:'Dziś ta aktywność jest już w dzienniczku.';
-      if(newBreak)message='Cel przerwy zaliczony. '+activities[kind];
-      else if(newBreakVisit)message='Aktywność tej przerwy zapisana. '+activities[kind];
-      if(kind==='npc'&&newlyVisited&&!newlyCompleted)message='Kolejna szkolna rozmowa zapisana.';
-      const res={xpEarned:newlyCompleted?2:0,newlyCompleted,message};
-      if(kind==='npc')res.newlyVisited=newlyVisited;
-      return res;
-    }
-    function reset(){
-      try{
-        if(!mayWrite())return current();
-        // Remove the known legacy copy first, so a failed deletion can never
-        // resurrect older progress on the next launch.
-        if(readSlot(PREV)!==observed.legacy){persistence='conflict';return current();}
-        if(observed.legacy!==null){
-          storage.removeItem(PREV);
-          if(readSlot(PREV)!==null){persistence='conflict';return current();}
-          observed.legacy=null;
-        }
-        if(!unchanged()){persistence='conflict';return current();}
-        if(observed.current!==null){
-          storage.removeItem(KEY);
-          if(readSlot(KEY)!==null){persistence='conflict';return current();}
-          observed.current=null;
-        }
-        s=fresh();persistence='empty';
-      }catch(_){persistence='unavailable';}
-      return current();
-    }
+    function recordLesson(input){return dispatch({type:'record-lesson',input});}
+    // Scheduled completion is one state transition and one persistence attempt.
+    // The legacy recordLesson API deliberately does not advance the timetable.
+    function finishLesson(input){return dispatch({type:'finish-lesson',input});}
+    function nextPeriod(){dispatch({type:'advance-period'});return current();}
+    function startDay(){dispatch({type:'start-day'},true);return current();}
+    function setMode(mode){return dispatch({type:'set-mode',mode},mode==='school'||mode==='free');}
+    function markActivity(kind,npcId){return dispatch({type:'mark-activity',kind,npcId});}
+    function reset(){if(store.clear())s=immutableState(fresh());return current();}
     load();
-    return {get state(){return s;},get persistence(){return persistence;},current,getSchedule,getStats,getAchievements,getDailyGoals,getWeekReport,getHomework,completeHomework,getReviewList,recordReview,getTeacherActivity,getSubjectProgress,getDayEvents,getDaySummary,
-      save,load,exportSave,importSave,reset,startDay,nextPeriod,setMode,recordLesson,answer:recordLesson,markActivity};
+    return {get state(){return s;},get persistence(){return store.status;},current,getSchedule,getStats,getAchievements,getDailyGoals,getWeekReport,getHomework,completeHomework,getReviewList,recordReview,getTeacherActivity,getSubjectProgress,getDayEvents,getDaySummary,
+      save,load,exportSave,importSave,reset,startDay,nextPeriod,setMode,recordLesson,finishLesson,answer:recordLesson,markActivity};
   }
   root.SchoolSim=Object.freeze({create,version:VERSION,storageKey:KEY});
 })(typeof window!=='undefined'?window:globalThis);

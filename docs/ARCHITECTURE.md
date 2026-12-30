@@ -1,4 +1,4 @@
-# Architektura gry — v15
+# Architektura gry — v16
 
 ## Założenia
 
@@ -14,11 +14,19 @@
 | Katalog edukacyjny | `faculty.js`, `lessons.js`, `classroom.js`, `teacher-help.js` | Stabilne klucze i wartości, brak mutacji danych katalogowych w trakcie gry. Pomoc wyszukuje wyłącznie autorski bank, nie generuje odpowiedzi. |
 | Symulacja | `sim.js`, `classroom-clock.js`, `activities.js`, `pe-physics.js` | Postęp, nagrody, lokalny zapis, warsztaty i czas. Logika możliwa do uruchomienia w testach bez renderera. |
 | Świat i modele | `world.js`, `character-profiles.js`, `character-head.js`, `character-body.js` | Geometria fikcyjnego świata, kolizje i stabilne profile postaci. |
-| Sterowanie i grafika | `player.js`, `renderer.js`, `character-gallery.js`, `audio.js` | Przetwarzanie wejścia, kamera, animacja i renderowanie; zasoby GPU i audio zarządzane w swoim cyklu życia. |
-| Interfejs | `index.html`, `style.css`, `main.js` | Polski interfejs, orkiestracja ekranów, dziennik, interakcje i przekazywanie zdarzeń do symulacji. |
+| Sterowanie i grafika | `movement-core.js`, `player.js`, `art-assets.js`, `renderer.js`, `character-gallery.js`, `audio.js` | Przetwarzanie wejścia, kamera, animacja i renderowanie; zasoby GPU i audio zarządzane w swoim cyklu życia. |
+| Interfejs | `index.html`, `style.css`, `ui-core.js`, `ui-shell.js`, `ui-journal.js/css`, `ui-learning.js/css`, `main.js` | Polski interfejs, orkiestracja ekranów, dziennik, interakcje i przekazywanie zdarzeń do symulacji. |
 | Narzędzia | `build_offline.py`, `scripts/`, `tests/`, `.github/workflows/` | Powtarzalny pakiet offline, automatyczne testy jednostkowe i przeglądarkowe. |
 
 Moduły pozostają klasycznymi skryptami ładowanymi w jawnej kolejności w HTML ze względu na wymaganie uruchomienia bez serwera: moduły ES ładowane z `file://` są blokowane w części przeglądarek. Nawet przy dalszej migracji do ESM należy generować klasyczny samodzielny pakiet lub utrzymać działającą ścieżkę offline. Samo przeniesienie kodu do frameworka nie jest poprawą jakości. WebGL 2 z kompatybilnością WebGL 1 i awaryjnym renderowaniem CPU oraz izolowane testy mają większą wartość niż zmiana silnika bez pomiarów.
+
+## Kontrakty v16
+
+- `main.js` inicjalizuje zależności i przekazuje je do widoków; `ui-shell` steruje widokiem, fokusem i pompą klatek, a `ui-journal` / `ui-learning` obsługują własne ekrany. Test `architecture-contract.cjs` sprawdza kompletność klasycznych modułów i stylów na wejściu.
+- Symulacja korzysta z niezmiennego stanu, jednego przejścia domenowego `finishLesson` i portu zapisu. Stara metoda `recordLesson` pozostaje zgodna. Tożsamość stanu jest rewizją pamięci podręcznej serializacji, niezależną od wykrywania innych kart.
+- `movement-core` oferuje czyste funkcje matematyczne i ograniczony zegar kroków; sterownik próbuje wejścia raz na klatkę i aktualizuje symulację w stałych krokach.
+- `art-assets` emituje ograniczone, oryginalne profile geometrii przez wspólny kontrakt obu rendererów, bez nadawania kolizji; GPU używa indeksów 16-bit. CPU fallback zachowuje zgodność.
+- Ścisłe typy publicznych interfejsów katalogu w `types/catalog.d.ts`; `npm run check:types` sprawdza cztery moduły bez generowania kodu. TypeScript jest wyłącznie zależnością deweloperską.
 
 ## Zapis i prywatność
 

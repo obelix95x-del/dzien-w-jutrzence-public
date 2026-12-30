@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "types": [],
+    "forceConsistentCasingInFileNames": true
+  },
+  "files": [
+    "dist/lessons.js",
+    "dist/teacher-help.js",
+    "dist/faculty.js",
+    "dist/classroom.js",
+    "types/catalog.d.ts"
+  ]
+}

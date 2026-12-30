@@ -15,11 +15,20 @@ module.exports = async function journalFlow({page, touch}) {
   const floorSubset = await visible().count();
   assert.ok(floorSubset > 0 && floorSubset < all);
   assert.deepEqual(await visible().evaluateAll(rows => [...new Set(rows.map(r => r.dataset.floor))]), ["1"]);
+  await ui("room-category").selectOption("learn");
+  const learningRows=await visible().count();
+  assert.ok(learningRows > 0 && learningRows <= floorSubset);
+  assert.deepEqual(await visible().evaluateAll(rows => [...new Set(rows.map(r => r.dataset.category))]), ["learn"]);
   await ui("room-filter").fill("xxxxxxxxxxxx");
   assert.equal(await visible().count(), 0);
   assert.match(await ui("room-count").innerText(), /Brak pasujących miejsc/);
   await click(ui("room-clear"));
   assert.equal(await visible().count(), all);
+  assert.equal(await ui("room-category").inputValue(),"");
+  const travel=ui("atlas-fast-travel");
+  await travel.check();assert.ok(await page.locator(".atlas-travel:visible").count()>0);
+  await travel.uncheck();assert.equal(await page.locator(".atlas-travel:visible").count(),0);
+
   await ui("room-filter").fill("matematyka");
   assert.ok(await visible().count() > 0 && await visible().count() < all);
   const checkSheet = async key => {

@@ -1,15 +1,18 @@
 /* Jutrzenka — first-person walker. Positive z is forward; velocities are in m/s. */
 (function (global) {
   'use strict';
-  const PI = Math.PI, TAU = 2*PI, R = .27, EYE = 1.65, SEAT_EYE=1.24, NAV_R=R+.045;
-  const walkingSpeed = 3.45, runningSpeed = 5.55;
-  const clamp = (x,l,h) => Math.min(h,Math.max(l,x));
-  const num = (x,d=0) => Number.isFinite(x) ? x : d;
-  const wrap = a => Math.atan2(Math.sin(a),Math.cos(a));
+  const core=global.SchoolMovementCore||(typeof module==='object'&&module.exports?require('./movement-core.js'):null);
+  if(!core)throw new Error('Movement core must load before player.js');
+  const {profile,clamp,num,wrap}=core;
+  const TAU=2*Math.PI,R=profile.capsuleRadius,EYE=profile.eyeHeight,
+    SEAT_EYE=profile.seatHeight,NAV_R=R+profile.navigationSkin,walkingSpeed=profile.walkSpeed;
   const movement = new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
   function create(canvas,world,options={}) {
     const doc = canvas.ownerDocument || document, win = doc.defaultView || global;
     const listeners = [], keys = new Set(), contacts = new Map(), added = [];
+    const clock=core.createStepClock(),npcTicks=profile.timeHz/profile.npcHz;
+    let npcDivider=0;
+    function resetClock(){clock.reset();npcDivider=0;}
     let vx=0,vz=0,targetYaw=0,targetPitch=0,live=false,dead=false,stickX=0,stickY=0;
     let drag=null, stickId=null, sprintId=null, sprintTouch=false,stickKnob=null, locked=false,ignoreUnlock=false, pauseAt=-Infinity,sprintLatched=false;
     let focusActive=true,padIdentity=null,padConnected=false,padReady=false,padMask=0,padSprintLatched=false,inputSource='keyboard',localLookAt=-Infinity;
@@ -53,14 +56,13 @@
     function baseY(x,z){return num(zoneAt(x,z)?.y,0);}
     function sameZone(x,z,tx,tz){if(!floorZones.length)return true;const a=zoneAt(x,z);return !!a&&a===zoneAt(tx,tz);}
     function syncHeight(){
-      const reduced=reducedMotion(),fraction=Math.max(0,jumpTime)/.62;
-      const lift=(reduced?.12:.36)*4*fraction*(1-fraction);
+      const reduced=reducedMotion(),lift=core.jumpHeight(jumpTime,reduced);
       camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:EYE+(reduced?0:viewOffset)+lift);
     }
     // A small virtual camera hop. Horizontal capsule/obstacles stay unchanged; no jumping over walls.
     function startJump(){if(!allow()||jumpTime>=0)return false;jumpTime=0;return true;}
     function clearJump(){jumpTime=-1;}
-    function stepJump(dt){if(jumpTime<0)return;jumpTime+=dt;if(jumpTime>=.62)clearJump();}
+    function stepJump(dt){if(jumpTime<0)return;jumpTime+=dt;if(jumpTime>=profile.jumpSeconds)clearJump();}
     function stairLink(item){
       if(!floorZones.length||!item?.id)return null;
       const p=(world.interactables||[]).find(q=>q.id===item.id&&q.kind==='stairs');if(!p||!p.targetId||![p.targetX,p.targetZ,p.targetYaw].every(Number.isFinite))return null;
@@ -99,7 +101,7 @@
     const motionChanged=e=>{systemReduced=!!e.matches;if(reducedMotion())resetViewMotion();syncHeight();};
     if(motionQuery?.addEventListener)listen(motionQuery,'change',motionChanged);else if(motionQuery?.addListener){motionQuery.addListener(motionChanged);listeners.push(()=>motionQuery.removeListener(motionChanged));}
     function stickCenter(){stickX=stickY=0;if(stickKnob)stickKnob.style.transform='translate(0px,0px)';}
-    function clear(){stopAssist();clearJump();resetViewMotion();syncHeight();disarmPad();keys.clear();contacts.clear();stickCenter();stickId=null;sprintId=null;drag=null;sprintTouch=sprintLatched=false;vx=vz=0;targetYaw=camera.yaw;targetPitch=camera.pitch;}
+    function clear(){resetClock();stopAssist();clearJump();resetViewMotion();syncHeight();disarmPad();keys.clear();contacts.clear();stickCenter();stickId=null;sprintId=null;drag=null;sprintTouch=sprintLatched=false;vx=vz=0;targetYaw=camera.yaw;targetPitch=camera.pitch;}
     const allow=()=>!dead&&live&&!lessonSeat&&!doc.hidden&&focusActive&&(!options.canInput||options.canInput());
     const now=()=>win.performance?win.performance.now():Date.now();
     function pause(){if(!allow())return;const t=now();if(t-pauseAt<250)return;pauseAt=t;clear();if(options.onPause)options.onPause();}
@@ -474,7 +476,12 @@
         if(blend===0&&p.walkBlend<.002)p.walkBlend=0;
       }
       if(w.route.length<2){w.speedNow=0;gait(0);continue;}
-      if(p.kind==='teacher'&&sameZone(p.x,p.z,camera.x,camera.z)&&Math.hypot(p.x-camera.x,p.z-camera.z)<.95&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
+      // A selected teacher must remain available when guidance declares arrival.
+      // Keep the existing close-range social pause for everyone else; selection
+      // extends it only to that teacher's actual visible interaction radius.
+      const isTarget=navTarget?.kind==='teacher'&&(navTarget.npcId||navTarget.id)===p.id;
+      const pauseRadius=isTarget?Math.max(.95,num(navTarget.radius,1.45)+.03):.95;
+      if(p.kind==='teacher'&&sameZone(p.x,p.z,camera.x,camera.z)&&Math.hypot(p.x-camera.x,p.z-camera.z)<pauseRadius&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
         w.speedNow=0;if(Math.hypot(p.x-camera.x,p.z-camera.z)>.14)turn(Math.atan2(camera.x-p.x,camera.z-p.z),2.6);gait(0);continue;
       }
       if(w.wait>0){w.wait=Math.max(0,w.wait-dt);w.speedNow=0;gait(0);continue;}
@@ -553,39 +560,67 @@
       if(assistStall>1.1){routeMemo=null;stopAssist();options.onToast?.('Zatrzymano prowadzenie przy przeszkodzie. Zrób krok samodzielnie.');}
       return true;
     }
-    function update(dt,active=true){if(dead)return;const t=clamp(num(dt),0,.1);const prev=live;live=!!active;
-      if(lessonSeat){const resumed=live&&!doc.hidden&&focusActive&&(!options.canInput||options.canInput());if(!resumed)lessonSeat.sawPause=true;
+    function update(dt,active=true){
+      if(dead)return;
+      const prev=live;live=!!active;
+      if(lessonSeat){
+        const resumed=live&&!doc.hidden&&focusActive&&(!options.canInput||options.canInput());
+        if(!resumed)lessonSeat.sawPause=true;
         if(resumed&&(lessonSeat.sawPause||now()-lessonSeat.started>500))leaveLessonSeat();
-        if(lessonSeat){syncHeight();return;}}
+        if(lessonSeat){resetClock();syncHeight();return;}
+      }
       syncHeight();
-      if(!allow()){if(prev){clear();unlock();}else{disarmPad();clearJump();resetViewMotion();syncHeight();}return;}stepJump(t);syncHeight();stepNPCs(t);
-      const g= pollGamepad((assistSource!==null&&assistSource!=='gamepad')||keys.size>0||contacts.size>0||stickId!==null||sprintTouch||!!drag||now()-localLookAt<130);
-      if(g?.pause){unlock();pause();return;}if(g?.jump){stopAssist();startJump();}
+      if(!allow()){
+        if(prev){clear();unlock();}
+        else{resetClock();disarmPad();clearJump();resetViewMotion();syncHeight();}
+        return;
+      }
+
+      // Poll the controller and consume one-shot button edges exactly once per
+      // outer frame. Substeps reuse this action state, not the browser API.
+      const g=pollGamepad((assistSource!==null&&assistSource!=='gamepad')||
+        keys.size>0||contacts.size>0||stickId!==null||sprintTouch||!!drag||now()-localLookAt<130);
+      if(g?.pause){unlock();pause();return;}
+      if(g?.jump){stopAssist();startJump();}
       if(g?.interact){stopAssist();const selected=interact();if(selected||!allow())return;}
       const padManual=!!(g&&(g.lateral||g.forward||g.lx||g.ly||g.sprint));
       if(!g?.assist){assistPadBlocked=false;if(assistSource==='gamepad')stopAssist();}
       if(padManual){if(g?.assist)assistPadBlocked=true;stopAssist();}
       else if(g?.assistPressed&&!assistPadBlocked){startAssist('gamepad');}
-      if(assistSource&&walkAssisted(t))return;
       if(!allow())return;
+
+      // Sample held keyboard/touch controls once. All authoritative walking,
+      // turning, jumping and guided motion use a bounded, fixed 120Hz clock.
+      // NPCs have their own 60Hz cadence, independent of render refresh.
       const down=k=>keys.has(k)?1:0,press=new Set(contacts.values()),has=k=>press.has(k)?1:0;
-      const yawKey=down('ArrowRight')-down('ArrowLeft');targetYaw=wrap(targetYaw+(yawKey*1.98+(g?.lx||0)*2.65*settings.sensitivity)*t);targetPitch=clamp(targetPitch-(g?.ly||0)*1.95*settings.sensitivity*(settings.invertY?-1:1)*t,-1.03,1.08);
-      camera.yaw=wrap(camera.yaw+wrap(targetYaw-camera.yaw)*(1-Math.exp(-30*t)));camera.pitch+=(targetPitch-camera.pitch)*(1-Math.exp(-30*t));
-      let lateral=down('KeyD')-down('KeyA')+has('right')-has('left')+stickX+(g?.lateral||0),forward=(down('KeyW')||down('ArrowUp'))-(down('KeyS')||down('ArrowDown'))+has('forward')-has('back')+stickY+(g?.forward||0);
-      const mag=Math.max(1,Math.hypot(lateral,forward));lateral/=mag;forward/=mag;
-      const speed=(g?.sprint||(settings.sprintToggle?sprintLatched:down('ShiftLeft')||down('ShiftRight')||sprintTouch||has('sprint')))?runningSpeed:walkingSpeed, s=Math.sin(camera.yaw),c=Math.cos(camera.yaw);
-      // Integrate an exponential response analytically, so low-FPS walking does not
-      // accelerate or drift farther than high-FPS walking. Gentler starts, snappy braking
-      // when the controls are released, and faster response on deliberate reversals.
-      const wantX=(lateral*c+forward*s)*speed,wantZ=(forward*c-lateral*s)*speed,moving=Math.abs(lateral)+Math.abs(forward)>1e-6;
-      const response=!moving?42:(vx*wantX+vz*wantZ<-.03||Math.hypot(vx,vz)>Math.hypot(wantX,wantZ)+.15)?18:11.5;
-      const decay=Math.exp(-response*t),integral=-Math.expm1(-response*t)/response,dx=wantX*t+(vx-wantX)*integral,dz=wantZ*t+(vz-wantZ)*integral;
-      vx=wantX+(vx-wantX)*decay;vz=wantZ+(vz-wantZ)*decay;if(!moving&&Math.hypot(vx,vz)<.035)vx=vz=0;
-      const px=camera.x,pz=camera.z;slide(dx,dz);updateViewMotion(t,Math.hypot(camera.x-px,camera.z-pz));
+      const turnRate=(down('ArrowRight')-down('ArrowLeft'))*1.98+(g?.lx||0)*2.65*settings.sensitivity;
+      const pitchRate=-(g?.ly||0)*1.95*settings.sensitivity*(settings.invertY?-1:1);
+      const lateral=down('KeyD')-down('KeyA')+has('right')-has('left')+stickX+(g?.lateral||0);
+      const forward=(down('KeyW')||down('ArrowUp'))-(down('KeyS')||down('ArrowDown'))+has('forward')-has('back')+stickY+(g?.forward||0);
+      const sprint=!!(g?.sprint||(settings.sprintToggle?sprintLatched:down('ShiftLeft')||down('ShiftRight')||sprintTouch||has('sprint')));
+      clock.advance(dt,t=>{
+        if(!allow())return false;
+        stepJump(t);
+        if(++npcDivider>=npcTicks){npcDivider=0;stepNPCs(npcTicks*t);}
+        if(assistSource&&walkAssisted(t)){syncHeight();return true;}
+        if(!allow())return false;
+        const aim=core.lookStep(camera.yaw,camera.pitch,targetYaw,targetPitch,turnRate,pitchRate,t);
+        camera.yaw=aim.yaw;camera.pitch=aim.pitch;targetYaw=aim.targetYaw;targetPitch=aim.targetPitch;
+        const move=core.walkStep(vx,vz,camera.yaw,lateral,forward,sprint,t);
+        vx=move.vx;vz=move.vz;
+        const x=camera.x,z=camera.z;
+        if(move.dx||move.dz)slide(move.dx,move.dz);
+        updateViewMotion(t,Math.hypot(camera.x-x,camera.z-z));syncHeight();
+        return true;
+      });
     }
+    // Shell readiness must be synchronous: the very first key after showing
+    // the canvas can precede requestAnimationFrame. Activation never polls an
+    // already held pad or advances the simulation.
+    function setActive(active=true){if(!active){update(0,false);return false;}if(dead)return false;live=true;return allow();}
     function dispose(){if(dead)return;dead=true;clear();unlock();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
     reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
-    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getReducedMotion,setReducedMotion};
+    return {camera,npcs,controls,startJump,update,setActive,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getReducedMotion,setReducedMotion};
   }
   global.SchoolPlayer={create};
 })(window);

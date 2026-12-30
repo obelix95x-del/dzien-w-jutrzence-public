@@ -4,6 +4,10 @@
  */
 (function(root){
 "use strict";
+/** @typedef {[prompt:string,answer:string,aliases:string[]]} HelpRow */
+/** @typedef {{entry:HelpRow,aliases:string[][]}} CompiledHelpRow */
+/** @typedef {{prompts:Map<string,HelpRow|null>,tasks:Map<string,HelpRow|null>,fingerprints:Set<string>,general:CompiledHelpRow[]}} HelpIndex */
+/** @type {Record<string,HelpRow[]>} */
 const rows={
  math:[
   ["Jak uprościć pierwiastki i potęgi bez kalkulatora?",
@@ -183,6 +187,7 @@ const rows={
  ]
 };
 /* Kolejne dwa tematy w każdej pracowni. Pierwsze trzy pozycje i ich hasła pozostają bez zmian. */
+/** @type {Record<string,HelpRow[]>} */
 const expansion={
  math:[
   ["Jak ułożyć układ równań z zadania tekstowego?",
@@ -319,6 +324,7 @@ for(const id of Object.keys(rows))rows[id].push(...expansion[id]);
  * Skrócone hasła tych przypadków rozpoznajemy dosłownie, nie podstawiamy innych
  * danych do gotowego rozwiązania i nie udajemy generowania nowych odpowiedzi.
  */
+/** @type {Record<string,HelpRow[]>} */
 const examples={
  math:[
   ["Zadanie: cena 180 zł spadła o 25%. O ile procent trzeba ją zwiększyć, aby wrócić do 180 zł?",
@@ -450,11 +456,13 @@ const examples={
  ]
 };
 for(const id of Object.keys(rows))rows[id].push(...examples[id]);
+/** @param {unknown} value */
 function normalize(value){
  return String(value??"").slice(0,2048).toLowerCase()
    .normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l")
    .replace(/[^a-z0-9]+/g," ").trim();
 }
+/** @param {unknown} value @param {string} subjectId */
 function normalizeCase(value,subjectId){
  // W konkretnym zadaniu znaki działań, przecinek dziesiętny i zapis alleli
  // albo symboli chemicznych mogą zmienić odpowiedź. Nie gubimy ich.
@@ -464,6 +472,7 @@ function normalizeCase(value,subjectId){
  if(subjectId!=="biology"&&subjectId!=="chemistry")n=n.toLowerCase();
  return n;
 }
+/** @param {unknown} value @param {string} subjectId */
 function caseFingerprint(value,subjectId){
  // Wyłącznie filtr odrzucający: jeśli ktoś zmienił liczbę, znak działania,
  // allel lub symbol we wzorcowym poleceniu, nie podajemy jego starego wyniku.
@@ -471,10 +480,13 @@ function caseFingerprint(value,subjectId){
  return normalizeCase(value,subjectId).toLowerCase()
    .replace(/[+-]?\d+(?:[.,]\d+)?/g,"#").replace(/[+-]/g,"~");
 }
+/** @param {HelpRow} entry @returns {TeacherHelpEntry} */
 function pair(entry){return {prompt:entry[0],answer:entry[1]}}
+/** @param {string} subjectId */
 function get(subjectId){
  return Object.prototype.hasOwnProperty.call(rows,subjectId)?rows[subjectId].map(pair):[];
 }
+/** @param {string[]} tokens @param {string[]} parts */
 function matchAlias(tokens,parts){
  if(!parts.length||parts.length>tokens.length)return false;
  for(let i=0;i<=tokens.length-parts.length;i++){
@@ -484,10 +496,17 @@ function matchAlias(tokens,parts){
 }
 // Compile the small curated bank once, without changing its wording or
 // guessing answers. Exact task matching must preserve signs, case and values.
+/** @type {Map<string,HelpIndex>} */
 const index=new Map();
 for(const id of Object.keys(rows)){
  const general=rows[id].slice(0,rows[id].length-examples[id].length);
- const prompts=new Map(), tasks=new Map(), fingerprints=new Set();
+ /** @type {Map<string,HelpRow|null>} */
+ const prompts=new Map();
+ /** @type {Map<string,HelpRow|null>} */
+ const tasks=new Map();
+ /** @type {Set<string>} */
+ const fingerprints=new Set();
+ /** @param {Map<string,HelpRow|null>} map @param {string} key @param {HelpRow} entry */
  const register=(map,key,entry)=>{
   if(!map.has(key))map.set(key,entry);
   else if(map.get(key)!==entry)map.set(key,null);
@@ -503,6 +522,7 @@ for(const id of Object.keys(rows)){
    entry, aliases:entry[2].map(alias=>normalize(alias).split(" ").filter(Boolean))
  }))});
 }
+/** @param {string} subjectId @param {unknown} query */
 function match(subjectId,query){
  // Do not truncate a task, since the discarded suffix might alter its answer.
  if(typeof query!=="string"||query.length>2048)return null;

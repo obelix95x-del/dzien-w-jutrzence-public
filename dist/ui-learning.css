@@ -1,0 +1,28 @@
+/* Learning-specific components. Keep the quiz and timed classroom controls
+   reachable on small screens without hiding the substantive material. */
+.lesson-mode-choice{
+ background:#e9f0e2;border:1px solid #bccdb9;border-radius:10px;padding:12px;
+ margin:8px 0 12px;min-width:0;
+}
+.lesson-mode-choice .eyebrow{margin:0 0 6px}
+.lesson-mode-choice .lesson-rate{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:7px;align-items:center;
+ min-width:0;width:100%;margin:0;padding:0;border:0;background:transparent;font-size:.86rem;
+ font-weight:650
+}
+.lesson-mode-choice .lesson-rate select{min-width:0;max-width:100%;width:100%;min-height:44px}
+.lesson-mode-choice #theory-actions{gap:7px;margin:9px 0 0;align-items:stretch}
+.lesson-mode-choice #theory-actions>button{margin:0;min-width:0;flex:1 1 30%;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+#lesson-content{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#lesson-content :is(h2,h3)[tabindex="-1"]:focus-visible{outline:2px solid #09789a;outline-offset:3px}
+#classroom-body:focus-visible{outline:2px solid #09789a;outline-offset:3px}
+.classroom-notes textarea{min-width:0;max-width:100%;width:100%;resize:vertical}
+@media(max-width:650px){
+ .lesson-mode-choice{padding:9px}
+ .lesson-mode-choice .lesson-rate{grid-template-columns:minmax(0,1fr);gap:3px}
+ .lesson-mode-choice #theory-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}
+ .lesson-mode-choice #theory-actions>button{padding:8px 6px;font-size:.83rem}
+ .lesson-mode-choice #theory-actions>button:last-child{grid-column:1/-1}
+ #lesson-content h2{margin-block:8px}
+}
+@media(forced-colors:active){.lesson-mode-choice{border:1px solid CanvasText;background:Canvas;color:CanvasText}}

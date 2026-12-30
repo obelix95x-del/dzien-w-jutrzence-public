@@ -7,24 +7,24 @@ require('../dist/renderer.js');
 function fixture(mode) {
   const handles = new Map(), events = new Map(), stats = { uploads: [], pointers: 0, draws: [], fields: [] };
   let id = 0, deletes = 0, bytes = 0;
-  let activeBuffer;
+  let activeBuffer,activeVAO=null;const elements=new Map(),storage=new Map();
   const make = kind => { const h = {kind, id: ++id}; handles.set(h, kind); return h; };
   const drop = (kind,h) => {
     assert.equal(handles.get(h), kind, 'deleted an invalid '+kind);
-    handles.delete(h); deletes++;
+    handles.delete(h); deletes++;storage.delete(h);if(kind==='VertexArray')elements.delete(h);
   };
   const gl = {
     MAX_VIEWPORT_DIMS: 1, MAX_TEXTURE_SIZE: 2, MAX_RENDERBUFFER_SIZE: 3,
-    FRAMEBUFFER_COMPLETE: 4, getParameter(n) { return n===1?[4096,4096]:2048; },
+    FRAMEBUFFER_COMPLETE: 4, ARRAY_BUFFER: 5,ELEMENT_ARRAY_BUFFER: 6, UNSIGNED_SHORT: 7, getParameter(n) { return n===1?[4096,4096]:2048; },
     getShaderParameter:()=>true, getProgramParameter:()=>true,
     checkFramebufferStatus:()=>4,
     getAttribLocation:(_,n)=>['aPos','aUV','aNormal','aColor','aKind','aAO','aBone'].indexOf(n),
     getUniformLocation:(_,n)=>n, vertexAttribPointer(){ stats.pointers++; },
-    bindBuffer(_,b){ activeBuffer=b; },
-    bufferData(_,data){assert(handles.has(activeBuffer));bytes+=data.byteLength;stats.uploads.push(data.byteLength);},
+    bindBuffer(target,b){if(target===6){elements.set(activeVAO,b);}else activeBuffer=b;},
+    bufferData(target,data){const b=target===6?elements.get(activeVAO):activeBuffer;assert(handles.has(b));bytes+=data.byteLength;stats.uploads.push(data.byteLength);storage.set(b,data);},
     getExtension(n){
       if(n!=='OES_vertex_array_object'||mode!=='oes')return null;
-      return { createVertexArrayOES:()=>make('VertexArray'), deleteVertexArrayOES:h=>drop('VertexArray',h),bindVertexArrayOES(){} };
+      return { createVertexArrayOES:()=>make('VertexArray'), deleteVertexArrayOES:h=>drop('VertexArray',h),bindVertexArrayOES(v){activeVAO=v;} };
     }
   };
   for (const kind of ['Shader','Program','Texture','Buffer','Framebuffer','Renderbuffer',...(mode==='webgl2'?['VertexArray']:[])]) {
@@ -35,7 +35,13 @@ function fixture(mode) {
     'bindTexture','texImage2D','texParameteri','bindFramebuffer','framebufferTexture2D','bindRenderbuffer','framebufferRenderbuffer',
     'renderbufferStorage','enable','disable','clearColor','clear','viewport','depthFunc','enableVertexAttribArray','disableVertexAttribArray',
     'activeTexture','drawArrays','uniform1f','uniform2f','uniform3f','uniform4f','uniform1i','uniform4fv','uniform2fv','uniform3fv','pixelStorei'])gl[name]=()=>{};
+  if(mode==='webgl2')gl.bindVertexArray=v=>{activeVAO=v;};
   gl.drawArrays=(_,start,count)=>stats.draws.push(count);
+  gl.drawElements=(_,count,type,offset)=>{
+   assert.equal(type,7);assert.equal(offset,0);const data=storage.get(elements.get(activeVAO));
+   assert(data instanceof Uint16Array&&count<=data.length,'draw has wrong or stale element buffer');
+   stats.draws.push(count);
+  };
   gl.texImage2D=(target,level,internal,w,h,border,format,type,data)=>{if(data instanceof Uint8Array)stats.fields.push({w,h,data});};
   gl.uniform2fv=(name,v)=>{if(name==='uFeet[0]')stats.feet=Array.from(v);};
   const canvas = {
@@ -69,9 +75,12 @@ for(const mode of ['webgl2','oes','manual']) {
   const before=f.stats.uploads.length;
   r.setQuality('high');r.render(camera);r.setQuality('eco');r.render(camera);
   // Only 20x11 and 8x5 leaf grids. The 36 static wall vertices never duplicate.
-  assert.deepEqual(f.stats.uploads.slice(before),[20*11*6*12*4,8*5*6*12*4]);
+  const uploads=f.stats.uploads.slice(before);
+  assert.equal(uploads.length,4);
+  assert(uploads[0]+uploads[1]<20*11*6*12*4&&uploads[2]+uploads[3]<8*5*6*12*4);
+  assert.equal(uploads[1],20*11*6*2);assert.equal(uploads[3],8*5*6*2);
   r.render(camera);r.setQuality('high');r.render(camera);
-  assert.equal(f.stats.uploads.length,before+2);
+  assert.equal(f.stats.uploads.length,before+4);
   // The driver invalidates every old handle on loss. No GL calls should try to
   // delete them, submit another frame, or use these handles on restoration.
   const prev=f.deletes,bytes=f.bytes; f.handles.clear();let cancelled=false;
@@ -89,5 +98,21 @@ for(const mode of ['webgl2','oes','manual']) {
   f.stats.draws.length=0; r.render({x:0,y:1.55,z:0,pitch:0,yaw:0});
   assert(f.stats.draws.includes(36),'rotated tile culled while its roof edge is visible');
   r.dispose();
+}
+// A valid authored bevel shares the indexed world path; invalid parameters
+// still produce a plain box rather than partial or missing geometry.
+{
+  require('../dist/art-assets.js');
+  const f=fixture('webgl2');
+  const room={boxes:[{kind:'furniture',x:0,y:1,z:4,w:1,h:.4,d:1,color:'#aaa',shape:'bevel',bevel:.10}],npcs:[]};
+  const r=SchoolRenderer.create(f.canvas,room);
+  f.stats.draws.length=0;r.render({x:0,y:1.55,z:0,pitch:0,yaw:0});
+  assert(f.stats.draws.includes(44*3),'authored shape did not reach indexed renderer');
+  r.dispose();
+  const refused=fixture('webgl2');room.boxes[0].bevel=.22;
+  const fallback=SchoolRenderer.create(refused.canvas,room);
+  refused.stats.draws.length=0;fallback.render({x:0,y:1.55,z:0,pitch:0,yaw:0});
+  assert(refused.stats.draws.includes(36),'invalid shape must draw the original box');
+  fallback.dispose();
 }
 console.log('Renderer lifecycle: native VAO, OES and manual layouts passed; lazy foliage, shadow bake, context restore and disposal.');

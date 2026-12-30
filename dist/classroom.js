@@ -5,7 +5,16 @@
  */
 (function(root){
 "use strict";
+/** @type {Record<string,ClassroomPlan>} */
 const plans=Object.create(null);
+/**
+ * @param {string} id
+ * @param {string[]} objectives
+ * @param {[string,string]} demo
+ * @param {[string,string,string][]} practice
+ * @param {string[]} summary
+ * @param {[string,string]} homework
+ */
 function add(id,objectives,demo,practice,summary,homework){
  if(plans[id])throw new Error("Powtórzony konspekt "+id);
  plans[id]={objectives,demo:{prompt:demo[0],solution:demo[1]},
@@ -394,6 +403,7 @@ add("religion-kalendarz",
  ["Nazwa święta lub okresu mówi o tradycji, nie przesądza o przekonaniach konkretnego człowieka.", "Ramadan jest miesiącem, Adwent okresem przygotowania, a Chanuka i Boże Narodzenie to święta w odpowiednich tradycjach.", "Opisuj zwyczaje faktami, bez oceniania wartości ludzi i ich przekonań."],
  ["Napisz cztery zdania do gazetki szkolnej: po jednym objaśnieniu Adwentu i Ramadanu, jedną różnicę między nimi oraz zdanie o szacunku wobec osób o różnych przekonaniach.", "Przykład: „Adwent to okres przygotowania do Bożego Narodzenia w wielu tradycjach chrześcijańskich. Ramadan jest miesiącem kalendarza islamskiego związanym z postem i refleksją. Należą więc do odmiennych tradycji i mają różne znaczenie. W klasie szanujemy zarówno osoby obchodzące święta religijne, jak i osoby, które ich nie obchodzą”."]);
 
+/** @param {string} subjectId @param {string} lessonId @returns {ClassroomPlan|null} */
 function get(subjectId,lessonId){
  if(typeof subjectId!=="string"||typeof lessonId!=="string"||!lessonId.startsWith(subjectId+"-"))return null;
  const plan=plans[lessonId];

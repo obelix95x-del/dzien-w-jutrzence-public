@@ -1,5 +1,17 @@
 # Zmiany w projekcie
 
+## v16 — fundamenty i referencyjny przekrój, 30 grudnia 2026
+
+- Klasyczne moduły `ui-core`, `ui-shell`, `ui-journal` i `ui-learning` izolują cykl życia, widoki i naukę od kompozycji w `main.js`. Osobne style dziennika i lekcji pozostają obsługiwane w jednym pliku offline.
+- Przebudowany dziennik, grupy ustawień i atlas z kategoriami, lepszy pierwszy ekran przy małym i poziomym widoku. Zachowanie notatek i kursora przy zmianie fazy, logiczne przenoszenie fokusu kolejnego pytania oraz potwierdzenie przerwania.
+- Regresja wykryta przez GitHub CI: skrót M był ignorowany przed pierwszą klatką. Obsługa skrótu i jawna gotowość wejścia niezależne od RAF; deterministyczny test przy zatrzymanym pierwszym RAF.
+- Czyste przejścia domenowe z kopiowaniem tylko zmienionych gałęzi, niezmienny stan, oddzielony kodek i port magazynu. Zaliczenie planowej lekcji, frekwencja, XP, praca domowa i przerwa w jednym zapisie. Cache serializacji usuwa ponowną serializację niezmienionego dużego dziennika, zachowując kontrolę surowych danych.
+- Stały krok 120 Hz gracza i 60 Hz NPC z ograniczeniem nadrabiania czasu, jednokrotnym pobieraniem wejścia pada i resetem na zmianę ekranu. Moduł matematyki ruchu oddzielony od sterownika.
+- Indeksowane bufory GPU z dokładnym zachowaniem atrybutów Float32 i podziałem indeksów UInt16. WebGL 1/2, Canvas fallback i odbudowa zasobów pozostają. Na tej samej scenie bazowej pomiar A/B: ok. 44,9% mniej bajtów statycznych buforów inicjalizacji; 16 porównań obrazów identycznych pikselowo.
+- Referencyjna fikcyjna pracownia z oryginalnym umeblowaniem, głębią ram okiennych, motywami dydaktycznymi i ograniczonym profilem zaokrąglonego brzegu/okrągłych nóg. Bez zmiany identyfikatorów, kolizji, położenia stacji i liczby awatarów.
+- Ścisły checkJs TypeScript 7 dla czterech modułów katalogu, jawne kontrakty typów i test ładowania wszystkich skryptów/stylów. Brak zmian treści i odpowiedzi 46 lekcji względem v15. Profile diagnostyczne rozdzielają czas wysłania poleceń JS od pomiarów programowego GPU; nie stanowią pomiaru sprzętowego FPS.
+- Praca trwa etapami: następne eksperymenty oświetlenia i zachowania NPC pozostają poza tym checkpointem do osobnej weryfikacji.
+
 ## v15 — modernizacja fundamentów, świata i rozgrywki, 30 grudnia 2026
 
 ### Grafika i świat

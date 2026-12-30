@@ -1,13 +1,20 @@
 {
   "name": "dzien-w-jutrzence-public",
   "private": true,
-  "version": "15.0.0",
+  "version": "16.0.0",
   "description": "Samodzielny, fikcyjny symulator szkolny 3D",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node scripts/test.cjs",
     "test:browser": "node tests/qa-browser.cjs",
-    "build:offline": "node scripts/build-offline.cjs"
+    "build:offline": "node scripts/build-offline.cjs",
+    "check:types": "tsc -p tsconfig.json",
+    "profile": "node scripts/qa-profile.cjs"
   },
-  "devDependencies": { "playwright-core": "1.66.1" }
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2"
+  }
 }

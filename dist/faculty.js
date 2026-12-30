@@ -2,7 +2,8 @@
 "use strict";
 // Entirely fictional faculty and subject assignments.
 const source="#";
-const staff=[
+/** @type {[name:string,role:string,subjects:string[]][]} */
+const staffRows=[
   [
     "Dyrektor Alfa",
     "Dyrektor · Informatyka · Technika",
@@ -163,19 +164,25 @@ const staff=[
     "Fikcyjna kadra wspierająca",
     []
   ]
-].map(([name,role,subjects])=>Object.freeze({name,role,subjects:Object.freeze(subjects)}));
-const byName=new Map(), bySubject=new Map();
+];
+const staff=staffRows.map(([name,role,subjects])=>Object.freeze({name,role,subjects:Object.freeze(subjects)}));
+/** @type {Map<string,CatalogFacultyMember>} */
+const byName=new Map();
+/** @type {Map<string,CatalogFacultyMember[]>} */
+const bySubject=new Map();
 for(const member of staff){
  if(byName.has(member.name))throw new Error("Powtórzony awatar kadry: "+member.name);
  byName.set(member.name,member);
  for(const id of member.subjects){
-  if(!bySubject.has(id))bySubject.set(id,[]);
-  bySubject.get(id).push(member);
+  const list=bySubject.get(id)||[];
+  list.push(member);bySubject.set(id,list);
  }
 }
 for(const list of bySubject.values())Object.freeze(list);
 // Return a fresh list for callers, immutable entries and an indexed lookup.
+/** @param {string} id */
 const forSubject=id=>[...(bySubject.get(id)||[])];
+/** @param {string} name */
 const getByName=name=>byName.get(name)||null;
 window.SchoolFaculty=Object.freeze({source,checked:"fikcja",staff:Object.freeze(staff),forSubject,getByName});
 })();

@@ -15,10 +15,10 @@ Otwórz [http://localhost:8000](http://localhost:8000).
 Gra działa również bez sieci w samodzielnym pliku HTML:
 
 ```bash
-python build_offline.py --version v15
+python build_offline.py --version v16
 ```
 
-Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v15.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
+Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v16.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
 
 ## Sterowanie
 
@@ -36,11 +36,12 @@ Gra nie potrzebuje instalacji bibliotek wykonawczych. Node.js 22+ oraz Python 3.
 npm test
 npm ci --ignore-scripts
 npx --no-install playwright-core install --only-shell chromium
+npm run check:types
 npm run test:browser
 ```
 
 Opcjonalnie `CHROME_PATH` wskaże lokalną przeglądarkę Chromium. Szczegóły: [procedura QA](tests/QA.md), [architektura i kompatybilność](docs/ARCHITECTURE.md).
 
-## Wersja 15
+## Wersja 16
 
-Modernizacja renderera, nawigacji, galerii, mechanik edukacyjnych, dziennika, obsługi zapisu i procesu testowania/pakowania. Szczegóły w [historii zmian](CHANGELOG.md).
+Drugi punkt kontrolny reworku: podział interfejsu na moduły, niezmienny stan domenowy i jeden zapis zaliczenia lekcji, stałe kroki symulacji ruchu, indeksowane bufory 3D i referencyjne wnętrze pracowni. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md).

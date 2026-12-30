@@ -1,19 +1,49 @@
 /* Oryginalny bank pracowni. Bez pobierania danych; każda pozycja zawiera uzasadnienie. */
 (function (root) {
 "use strict";
+/**
+ * Pure authored data contract. IDs and answer order are backwards-compatible
+ * persistence keys, not display labels.
+ * @typedef {[prompt:string, correct:string, distractorA:string, distractorB:string, distractorC:string, explanation:string]} QuestionRow
+ * @typedef {[slug:string, title:string, explanation:string, example:string, questions:QuestionRow[]]} LessonRow
+ * @typedef {{id:string,prompt:string,choices:string[],answer:number,why:string}} Question
+ * @typedef {{id:string,title:string,explanation:string,example:string,questions:Question[]}} Lesson
+ * @typedef {{id:string,label:string,icon:string,color:string,summary:string,lessons:Lesson[]}} Subject
+ */
+/** @type {Subject[]} */
 const subjects = [];
+/**
+ * @param {string} subjectId
+ * @param {number} subjectIndex
+ * @param {number} lessonIndex
+ * @param {LessonRow} row
+ * @returns {Lesson}
+ */
+function buildLesson(subjectId,subjectIndex,lessonIndex,[slug,title,explanation,example,qs]){
+ const lessonId=subjectId+'-'+slug;
+ if(!/^[a-z0-9-]+$/.test(lessonId)||!title.trim()||!explanation.trim()||!example.trim()||!qs.length){
+  throw new Error("Nieprawidłowy temat: "+lessonId);
+ }
+ const questions=qs.map(([prompt,correct,a,b,c,why],i)=>{
+  if([prompt,correct,a,b,c,why].some(v=>typeof v!=="string"||!v.trim()))throw new Error("Pusta treść pytania: "+lessonId);
+  const answer=(subjectIndex+2*lessonIndex+3*i)%4, choices=[a,b,c];
+  choices.splice(answer,0,correct);
+  return {id:lessonId+'-q'+(i+1),prompt,choices,answer,why};
+ });
+ return {id:lessonId,title,explanation,example,questions};
+}
+/**
+ * @param {string} id
+ * @param {string} label
+ * @param {string} icon
+ * @param {string} color
+ * @param {string} summary
+ * @param {LessonRow[]} rows
+ */
 function subject(id,label,icon,color,summary,rows){
  const n=subjects.length;
- const lessons=rows.map(([slug,title,explanation,example,qs],l)=>{
-  const lessonId=id+'-'+slug;
-  const questions=qs.map(([prompt,correct,a,b,c,why],i)=>{
-    const answer=(n+2*l+3*i)%4, choices=[a,b,c];
-    choices.splice(answer,0,correct);
-    return {id:lessonId+'-q'+(i+1),prompt,choices,answer,why};
-  });
-  return {id:lessonId,title,explanation,example,questions};
- });
- subjects.push({id,label,icon,color,summary,lessons});
+ if(!/^[a-z0-9-]+$/.test(id)||subjects.some(s=>s.id===id)||!label.trim()||!summary.trim()||!rows.length)throw new Error("Nieprawidłowy przedmiot: "+id);
+ subjects.push({id,label,icon,color,summary,lessons:rows.map((row,l)=>buildLesson(id,n,l,row))});
 }
 subject('math','Matematyka','∑','#365ca8','Otwórz trzy zamki rachunkowe: cenę, wykres i pierwiastek.',[
 ['cena','Metka, która pamięta dwie zmiany','Przyjmij początkową cenę za 100%. Każdą zmianę pomnóż przez jej mnożnik: obniżka o 15% to ×0,85. Gdy cofasz zmianę, dziel przez mnożnik zamiast dodawać ten sam procent.','Cena biletu spadła ze 100 zł do 80 zł. Żeby znów kosztował 100 zł, trzeba dodać 20 zł od podstawy 80 zł: 20/80 = 25%.',[
@@ -154,15 +184,19 @@ subject('civics','Wiedza o społeczeństwie','§','#786047','Podejmij decyzję w
 ['W sondzie klubu szachowego 18 z 20 osób poparło dodatkowy turniej. Który opis jest rzetelny?','Wśród badanych członków klubu 90% poparło pomysł.','90% uczniów całej szkoły poparło pomysł.','Każdy członek klubu poparł pomysł.','Sonda dowodzi, że turniej się odbędzie.','18/20 = 90%, ale badano tylko respondentów w klubie; wynik nie rozstrzyga decyzji szkoły.']]]
 ]);
 /* Kolejna runda: rozszerzenie pracowni. Nie zmieniamy treści ani identyfikatorów wcześniejszych lekcji. */
+/**
+ * @param {string} id
+ * @param {string} slug
+ * @param {string} title
+ * @param {string} explanation
+ * @param {string} example
+ * @param {QuestionRow[]} qs
+ */
 function extend(id,slug,title,explanation,example,qs) {
- const n=subjects.findIndex(s=>s.id===id), sub=subjects[n], l=sub.lessons.length;
- const lessonId=id+'-'+slug;
- const questions=qs.map(([prompt,correct,a,b,c,why],i)=>{
-    const answer=(n+2*l+3*i)%4, choices=[a,b,c];
-    choices.splice(answer,0,correct);
-    return {id:lessonId+'-q'+(i+1),prompt,choices,answer,why};
- });
- sub.lessons.push({id:lessonId,title,explanation,example,questions});
+ const n=subjects.findIndex(s=>s.id===id);
+ if(n<0)throw new Error("Nieznany przedmiot: "+id);
+ const sub=subjects[n];
+ sub.lessons.push(buildLesson(id,n,sub.lessons.length,[slug,title,explanation,example,qs]));
 }
 extend('math','uklad','Dwie niewiadome, jedna odpowiedź',
 'Dobrze wybierz niewiadome i zapisz dwa warunki jako równania. Przy dodawaniu lub odejmowaniu równań eliminuj jedną niewiadomą. Na końcu podstaw wynik do obu warunków i sprawdź, czy odpowiadasz na pytanie.',
@@ -315,7 +349,12 @@ extend('physics','konkurs-zwrot','Piętro mistrzów: zatrzymanie i zmiana zwrotu
 ]);
 // Build immutable, validated indexes once. Stable IDs are the persistence
 // contract; the display order is independent of the lookup mechanism.
-const bySubject=new Map(), byLesson=new Map(), byQuestion=new Map();
+/** @type {Map<string,Subject>} */
+const bySubject=new Map();
+/** @type {Map<string,Lesson>} */
+const byLesson=new Map();
+/** @type {Map<string,Question>} */
+const byQuestion=new Map();
 for(const subject of subjects){
  if(bySubject.has(subject.id))throw new Error("Powtórzony przedmiot: "+subject.id);
  bySubject.set(subject.id,subject);
@@ -324,7 +363,7 @@ for(const subject of subjects){
   byLesson.set(lesson.id,lesson);
   for(const question of lesson.questions){
    if(byQuestion.has(question.id) || !Number.isInteger(question.answer) ||
-      question.answer<0 || question.answer>=question.choices.length ||
+      question.choices.length!==4 || question.answer<0 || question.answer>=question.choices.length ||
       new Set(question.choices).size!==question.choices.length){
     throw new Error("Nieprawidłowe pytanie: "+question.id);
    }
@@ -338,9 +377,13 @@ for(const subject of subjects){
 Object.freeze(subjects);
 root.SchoolLessons = Object.freeze({
  subjects,
+ /** @param {string} id */
  getSubject: id=>bySubject.get(id)||null,
+ /** @param {string} id */
  getById: id=>byLesson.get(id)||null,
+ /** @param {string} id */
  getQuestion: id=>byQuestion.get(id)||null,
+ /** @param {string} subjectId */
  get(subjectId,lessonIndex=0) {
   return Number.isInteger(lessonIndex)&&lessonIndex>=0
     ? bySubject.get(subjectId)?.lessons[lessonIndex]||null : null;

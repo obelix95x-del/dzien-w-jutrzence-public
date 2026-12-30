@@ -44,7 +44,19 @@
  function put(a,p,n,c,m,h,bone){a.push(p[0],p[1],p[2],n[0],n[1],n[2],c[0],c[1],c[2],m,h,bone||0);}
  function foliage(a,b,c,detail=1){const N=detail<1?8:detail>1?20:14,M=detail<1?5:detail>1?11:8,rings=[];const seed=Math.sin(b.x*13.4+b.z*10.6)*121.25;for(let j=0;j<=M;j++){let v=Math.PI*j/M,ring=[];for(let i=0;i<N;i++){const u=Math.PI*2*i/N+(j%2)*.07;let nx=Math.sin(v)*Math.cos(u),ny=Math.cos(v),nz=Math.sin(v)*Math.sin(u),pert=1+.082*Math.sin(u*3+.4+j+seed)*Math.sin(v)+.032*Math.sin(u*7+seed);let p=[b.x+b.w*.51*nx*pert,b.y+b.h*.55*ny*pert,b.z+b.d*.51*nz*pert];ring.push({p,n:[nx,ny,nz],t:.50+.5*ny,col:c.map(v=>clamp(v*(.96+.06*Math.sin(u*3+v*2+seed)),0,1))});}rings.push(ring);}for(let j=1;j<=M;j++)for(let i=0;i<N;i++){let ni=(i+1)%N,q=[rings[j][i],rings[j][ni],rings[j-1][ni],rings[j-1][i]];for(let k of tri){let v=q[k];put(a,v.p,v.n,v.col,9,v.t,0);}}}
  function isFoliage(b,c=rgb(b.color)){return b.kind==='plant'&&b.y>.62&&c[1]>c[0]*1.07&&c[1]>c[2]*1.08;}
- function boxData(a,b,detail=1){const c=rgb(b.color),m=materials[b.kind]||0;if(isFoliage(b,c)){foliage(a,b,c,detail);return;}const p=points(b);for(const [n,face] of faces)for(const i of tri){let k=face[i];put(a,p[k],turnBox(n,b),c,m,(k&2)?1:0,0);}}
+ // The optional art module emits local triangles in the same canonical stream;
+ // geometry, lighting, index buffers and the CPU fallback share that contract.
+ // Invalid or unavailable authored shapes keep the original visual box.
+ function shapeData(a,b,detail=1,c=rgb(b.color)){
+  if(!b.shape||!global.SchoolArtAssets?.emitShape)return false;
+  const start=a.length,m=materials[b.kind]||0;
+  const emitted=global.SchoolArtAssets.emitShape(b,detail,(pos,n,ao)=>{
+   const p=turnBox(pos,b),normal=turnBox(n,b);
+   put(a,[b.x+p[0],b.y+p[1],b.z+p[2]],normal,c,m,ao,0);
+  });
+  if(!emitted)a.length=start;return emitted;
+ }
+ function boxData(a,b,detail=1){const c=rgb(b.color),m=materials[b.kind]||0;if(isFoliage(b,c)){foliage(a,b,c,detail);return;}if(shapeData(a,b,detail,c))return;const p=points(b);for(const [n,face] of faces)for(const i of tri){let k=face[i];put(a,p[k],turnBox(n,b),c,m,(k&2)?1:0,0);}}
  // The draw geometry rotates Z, then X. Project its three half-axes onto
  // world axes for the exact box AABB (eight corners without eight allocations).
  function worldHalfExtents(b){
@@ -95,6 +107,48 @@
    }
   }
   return {w,h,rect:[x0,z0,1/width,1/height],data};
+ }
+ // Exact GPU triangle packing. Identity includes every attribute, including
+ // normal, color, material, AO and bone. The GPU already rounds the source
+ // Float64 values to Float32, so compare those bits (not quantized positions).
+ // Keep triangle order and split only at triangle boundaries to guarantee
+ // Uint16 element indices on both WebGL versions without an extension.
+ function indexTriangleData(values){
+  if(values.length%(stride*3))throw Error('Incomplete triangle geometry');
+  const data=Float32Array.from(values),bits=new Uint32Array(data.buffer),vertexCount=data.length/stride,
+        CAP=65536,parts=[];
+  let pos=0;
+  while(pos<vertexCount){
+   const first=pos,maxN=Math.min(vertexCount-pos,CAP);
+   let hashSize=1;while(hashSize<2*maxN)hashSize<<=1;
+   const table=new Int32Array(hashSize).fill(-1),unique=new Float32Array(maxN*stride),
+         uBits=new Uint32Array(unique.buffer),indices=new Uint16Array(Math.min(vertexCount-pos,3*CAP));
+   const mask=hashSize-1;let used=0,ii=0;
+   // Hash then compare all twelve bits, so collisions cannot merge attributes.
+   function insert(offset){
+    let h=2166136261;
+    for(let j=0;j<stride;j++)h=Math.imul(h^bits[offset+j],16777619);
+    h=Math.imul(h^(h>>>16),0x85ebca6b);let k=(h^(h>>>13))&mask;
+    outer:for(;;){
+     const id=table[k];
+     if(id<0){
+      const id=used++;table[k]=id;
+      for(let j=0;j<stride;j++)uBits[id*stride+j]=bits[offset+j];
+      return id;
+     }
+     for(let j=0;j<stride;j++)if(uBits[id*stride+j]!==bits[offset+j]){k=(k+1)&mask;continue outer;}
+     return id;
+    }
+   }
+   for(;pos<vertexCount;pos+=3){
+    // Leave room for a triangle's worst case of three new vertices; cap
+    // both index count and hash storage even for many repeated triangles.
+    if(used+3>CAP||ii+3>indices.length)break;
+    for(let j=0;j<3;j++)indices[ii++]=insert((pos+j)*stride);
+   }
+   parts.push({first,count:ii,vertices:unique.slice(0,used*stride),indices:indices.slice(0,ii)});
+  }
+  return parts;
  }
  function signData(world){if(world.signs&&world.signs.length)return world.signs.filter(s=>s&&s.text&&Number.isFinite(s.x));let s=[];for(const b of world.boxes||[]){if(!b.text||!(b.kind==='sign'||b.kind==='board'))continue;const nz=b.w>=b.d;for(const t of [-1,1])s.push({x:b.x+(nz?0:t*(b.w/2+.011)),y:b.y,z:b.z+(nz?t*(b.d/2+.011):0),normal:{x:nz?0:t,z:nz?t:0},text:b.text,bg:b.color,width:nz?b.w:b.d,height:b.h,color:'#ffffff',floor:objectFloor(b)});}return s;}
  function visible(g,c,asp){const dx=g.x-c.x,dz=g.z-c.z,sy=Math.sin(c.yaw),cy=Math.cos(c.yaw),ahead=dx*sy+dz*cy,side=Math.abs(dx*cy-dz*sy);if(Math.hypot(dx,dz)>far+g.r)return false;const tan=Math.tan(fov/2)*asp;if(Math.abs(c.pitch||0)>.55)return true;return ahead>=-g.r-2.5&&side<=Math.max(1,ahead)*tan*1.22+g.r*(1+tan)+3;}
@@ -234,7 +288,13 @@
  function createCanvas(canvas,world){const groups=groupWorld(world.boxes||[]),signs=signData(world);let api,gl,version=2;const prefs=preferences(),windows=windowSources(world);const selectNearby=nearestEight();let poolDay=-1,pools=[],poolData=new Float32Array(32);const settings={alpha:false,antialias:true,depth:true,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false};try{gl=canvas.getContext('webgl2',settings);}catch(e){}if(!gl){version=1;try{gl=canvas.getContext('webgl',settings)||canvas.getContext('experimental-webgl',settings);}catch(e){}}
  function resize(scale=prefs.profile().gpuScale){const q=prefs.profile(),safe=(n,d)=>Number.isFinite(Number(n))&&Number(n)>0?Number(n):d;const dr=clamp(safe(global.devicePixelRatio,1),.75,q.dpr),w=safe(canvas.clientWidth,safe(global.innerWidth,800)),h=safe(canvas.clientHeight,safe(global.innerHeight,480));let r=Math.min(dr*scale,Math.sqrt(q.pixels/(w*h)),4096/w,4096/h);if(gl&&limits){r=Math.min(r,limits[0]/w,limits[1]/h);}let W=Math.max(2,Math.floor(w*r)),H=Math.max(2,Math.floor(h*r));if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}}
  let limits=null;if(gl){try{let v=gl.getParameter(gl.MAX_VIEWPORT_DIMS);if(v&&Number(v[0])>0&&Number(v[1])>0)limits=v;}catch(e){}}
- if(!gl)return cpu(canvas,world,groups,signs,()=>resize(prefs.profile().cpuScale),prefs);let res=[],programs=[],textures=[],framebuf=[],renderbuf=[],de=()=>{},lost=false,disposed=false,fallback=null,failed=false;let main,sy,sp,atlas,shadow,shadowRect,skyBuf,gpuGroups,signBuf,markerBuf,characterBuffers=new Map(),lastP=new Map(),feet=new Float32Array(16);function buffer(data){const b=gl.createBuffer();res.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return b;}function program(v,f){let p=mkGL(gl,version,v,f);programs.push(p);return p;}function loc(prog){const a={},u={};for(const name of ['aPos','aUV','aNormal','aColor','aKind','aAO','aBone'])a[name]=gl.getAttribLocation(prog,name);for(const n of ['uEye','uAngles','uLens','uPerson','uMotion','uCoat','uPersonScale','uExpression','uShadow','uShadowRect','uContactRect','uContacts','uHorizon','uBaseY','uPixelCone','uShadowOn','uQuality','uDaylight','uPools[0]','uPoolStrength','uSkyLowShift','uSkyTopShift','uFeet[0]','uRect','uAtlas','uSky'])u[n]=gl.getUniformLocation(prog,n);return {p:prog,a,u};}let enabled=new Set(),vao=null,selectedProgram=null;
+ if(!gl)return cpu(canvas,world,groups,signs,()=>resize(prefs.profile().cpuScale),prefs);let res=[],programs=[],textures=[],framebuf=[],renderbuf=[],de=()=>{},lost=false,disposed=false,fallback=null,failed=false;let main,sy,sp,atlas,shadow,shadowRect,skyBuf,gpuGroups,signBuf,markerBuf,characterBuffers=new Map(),lastP=new Map(),feet=new Float32Array(16);function buffer(data,target=gl.ARRAY_BUFFER){
+  // ELEMENT_ARRAY_BUFFER belongs to the currently bound VAO. Upload new
+  // index data on the default VAO so a previously cached draw stays intact.
+  if(target===gl.ELEMENT_ARRAY_BUFFER&&vao)vao.bind(null);
+  const b=gl.createBuffer();if(!b)throw Error('WebGL buffer unavailable');
+  res.push(b);gl.bindBuffer(target,b);gl.bufferData(target,ArrayBuffer.isView(data)?data:Float32Array.from(data),gl.STATIC_DRAW);return b;
+ }function program(v,f){let p=mkGL(gl,version,v,f);programs.push(p);return p;}function loc(prog){const a={},u={};for(const name of ['aPos','aUV','aNormal','aColor','aKind','aAO','aBone'])a[name]=gl.getAttribLocation(prog,name);for(const n of ['uEye','uAngles','uLens','uPerson','uMotion','uCoat','uPersonScale','uExpression','uShadow','uShadowRect','uContactRect','uContacts','uHorizon','uBaseY','uPixelCone','uShadowOn','uQuality','uDaylight','uPools[0]','uPoolStrength','uSkyLowShift','uSkyTopShift','uFeet[0]','uRect','uAtlas','uSky'])u[n]=gl.getUniformLocation(prog,n);return {p:prog,a,u};}let enabled=new Set(),vao=null,selectedProgram=null;
  function selectProgram(program){if(selectedProgram!==program){gl.useProgram(program);selectedProgram=program;}}
  // Cache immutable attribute layouts on WebGL2 and WebGL1 + OES VAO. A
  // dynamic marker buffer may change size; the captured pointer layout does not.
@@ -249,7 +309,7 @@
   for(const handle of byProgram.values())vao.drop(handle);
   bindings.delete(buf);
  }
- function use(shader,layout,buf,size,cache=true){
+ function use(shader,layout,buf,size,cache=true,ibo=null){
   selectProgram(shader.p);
   if(vao&&cache){
    let byProgram=bindings.get(buf);
@@ -258,7 +318,7 @@
    const handle=vao.create();
    if(handle){
     if(!byProgram){byProgram=new Map();bindings.set(buf,byProgram);}
-    byProgram.set(shader.p,handle);vao.bind(handle);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    byProgram.set(shader.p,handle);vao.bind(handle);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);
     for(const [name,count,offset] of layout){const i=shader.a[name];if(i<0)continue;
      gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,count,gl.FLOAT,false,size*4,offset*4);}
     return;
@@ -266,11 +326,34 @@
   }
   // Also used for the one-time shadow pass: no permanent VAO per shadow tile.
   if(vao)vao.bind(null);
-  gl.bindBuffer(gl.ARRAY_BUFFER,buf);const next=new Set();
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);const next=new Set();
   for(const [name,count,offset] of layout){const i=shader.a[name];if(i<0)continue;next.add(i);if(!enabled.has(i))gl.enableVertexAttribArray(i);
    gl.vertexAttribPointer(i,count,gl.FLOAT,false,size*4,offset*4);}
   for(const i of enabled)if(!next.has(i))gl.disableVertexAttribArray(i);
   enabled=next;
+ }
+ function uploadMesh(parts){
+  let bytes=0;
+  const gpu=parts.map(part=>{
+   bytes+=part.vertices.byteLength+part.indices.byteLength;
+   return {b:buffer(part.vertices),ibo:buffer(part.indices,gl.ELEMENT_ARRAY_BUFFER),first:part.first,count:part.count};
+  });
+  return {parts:gpu,bytes};
+ }
+ function drawMesh(shader,layout,mesh,count=Infinity,cache=true){
+  // count addresses the original triangle stream. The mixed world LOD
+  // renders only the immutable prefix before the separate leaf geometry.
+  for(const part of mesh.parts){
+   const n=Math.min(part.count,count-part.first);
+   if(n<=0)break;
+   use(shader,layout,part.b,stride,cache,part.ibo);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_SHORT,0);
+  }
+ }
+ function dropMesh(mesh){
+  for(const part of mesh.parts){
+   forgetBindings(part.b);
+   for(const b of [part.b,part.ibo]){gl.deleteBuffer(b);const j=res.indexOf(b);if(j>=0)res.splice(j,1);}
+  }
  }
  const layout=[['aPos',3,0],['aNormal',3,3],['aColor',3,6],['aKind',1,9],['aAO',1,10],['aBone',1,11]],lSign=[['aPos',3,0],['aUV',2,3]],lPos=[['aPos',3,0]];function camera(sh,c){let pitch=c.pitch||0;gl.uniform3f(sh.u.uEye,c.x,c.y,c.z);gl.uniform4f(sh.u.uAngles,Math.sin(c.yaw),Math.cos(c.yaw),Math.sin(pitch),Math.cos(pitch));const focus=1/Math.tan(fov/2);gl.uniform2f(sh.u.uLens,focus*canvas.height/canvas.width,focus);}
  const contactTextures=new Map();
@@ -294,9 +377,9 @@
    for(const box of g.boxes){if(isFoliage(box))plants.push(box);else boxData(data,box);}
    const solidCount=data.length/stride;
    for(const box of plants)foliage(data,box,rgb(box.color));
-   return {g,b:buffer(data),len:data.length/stride,solidCount,plants,variants:[]};
+   return {g,mesh:uploadMesh(indexTriangleData(data)),solidCount,plants,variants:[]};
   });characterBuffers.clear();markerBuf=buffer([]);atlas=makeAtlas(gl,signs,staffBadges(world));if(atlas){textures.push(atlas.tex);signBuf=new Map(Array.from(atlas.meshes.entries(),([id,arr])=>[id,{b:buffer(arr),len:arr.length/5}]));atlas.meshes=null;}
- const active=groups.filter(g=>g.boxes.some(b=>!['roof','floor'].includes(b.kind)&&b.h>.1));let bounds=active.length?active:groups;let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;for(let g of bounds){for(let b of g.boxes){if((b.w>130||b.d>130)&&['floor','roof'].includes(b.kind))continue;left=Math.min(left,b.x-b.w/2);top=Math.min(top,b.z-b.d/2);right=Math.max(right,b.x+b.w/2);bottom=Math.max(bottom,b.z+b.d/2);}}if(!Number.isFinite(left)){left=top=-50;right=bottom=50;}left-=6;top-=6;right+=10;bottom+=10;shadowRect=[left,top,1/(right-left),1/(bottom-top)];let n=Math.min(1536,gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)),tex=gl.createTexture();textures.push(tex);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,n,n,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);const dep=gl.createRenderbuffer();renderbuf.push(dep);gl.bindRenderbuffer(gl.RENDERBUFFER,dep);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,n,n);let fb=gl.createFramebuffer();framebuf.push(fb);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,dep);shadow={tex,ok:gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE};if(shadow.ok){const sm=loc(program(shadowVS,shadowFS));gl.viewport(0,0,n,n);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.DITHER);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);selectProgram(sm.p);gl.uniform4fv(sm.u.uRect,shadowRect);for(const g of gpuGroups){use(sm,lPos,g.b,stride,false);gl.drawArrays(gl.TRIANGLES,0,g.len);}gl.enable(gl.DITHER);}gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+ const active=groups.filter(g=>g.boxes.some(b=>!['roof','floor'].includes(b.kind)&&b.h>.1));let bounds=active.length?active:groups;let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;for(let g of bounds){for(let b of g.boxes){if((b.w>130||b.d>130)&&['floor','roof'].includes(b.kind))continue;left=Math.min(left,b.x-b.w/2);top=Math.min(top,b.z-b.d/2);right=Math.max(right,b.x+b.w/2);bottom=Math.max(bottom,b.z+b.d/2);}}if(!Number.isFinite(left)){left=top=-50;right=bottom=50;}left-=6;top-=6;right+=10;bottom+=10;shadowRect=[left,top,1/(right-left),1/(bottom-top)];let n=Math.min(1536,gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)),tex=gl.createTexture();textures.push(tex);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,n,n,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);const dep=gl.createRenderbuffer();renderbuf.push(dep);gl.bindRenderbuffer(gl.RENDERBUFFER,dep);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,n,n);let fb=gl.createFramebuffer();framebuf.push(fb);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,dep);shadow={tex,ok:gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE};if(shadow.ok){const sm=loc(program(shadowVS,shadowFS));gl.viewport(0,0,n,n);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.DITHER);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);selectProgram(sm.p);gl.uniform4fv(sm.u.uRect,shadowRect);for(const g of gpuGroups){drawMesh(sm,lPos,g.mesh,Infinity,false);}gl.enable(gl.DITHER);}gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindRenderbuffer(gl.RENDERBUFFER,null);
  // The shadow map is baked once. Sampling only needs the color texture;
  // do not retain the 1536² depth attachment or framebuffer for every view.
  gl.deleteFramebuffer(framebuf.pop());gl.deleteRenderbuffer(renderbuf.pop());
@@ -305,9 +388,9 @@
  // reserving all three LODs for every actor on startup; buffers are deleted on eviction and restore.
  let characterBytes=0;
  function gpuCharacter(p,i,lod,a){const key=characterKey(p,i,a)+':'+lod;let row=characterBuffers.get(key);if(row){characterBuffers.delete(key);characterBuffers.set(key,row);return row;}
- const model=characterMesh(p,i,characterDetails[lod],a),bytes=model.mesh.length*4;
- while(characterBuffers.size&&(characterBuffers.size>=75||characterBytes+bytes>40*1024*1024)){const [k,v]=characterBuffers.entries().next().value;characterBuffers.delete(k);characterBytes-=v.bytes;forgetBindings(v.b);gl.deleteBuffer(v.b);const j=res.indexOf(v.b);if(j>=0)res.splice(j,1);}
- row={b:buffer(model.mesh),len:model.mesh.length/stride,profile:model.profile,bytes,scale:model.scale};characterBuffers.set(key,row);characterBytes+=bytes;return row;}
+ const model=characterMesh(p,i,characterDetails[lod],a),packed=indexTriangleData(model.mesh),bytes=packed.reduce((total,x)=>total+x.vertices.byteLength+x.indices.byteLength,0);
+ while(characterBuffers.size&&(characterBuffers.size>=75||characterBytes+bytes>40*1024*1024)){const [k,v]=characterBuffers.entries().next().value;characterBuffers.delete(k);characterBytes-=v.bytes;dropMesh(v.mesh);}
+ row={mesh:uploadMesh(packed),profile:model.profile,bytes,scale:model.scale};characterBuffers.set(key,row);characterBytes+=bytes;return row;}
  function free(){if(!gl||lost)return;for(const buf of bindings.keys())forgetBindings(buf);for(let b of res)gl.deleteBuffer(b);for(let t of textures)gl.deleteTexture(t);for(let f of framebuf)gl.deleteFramebuffer(f);for(let r of renderbuf)gl.deleteRenderbuffer(r);for(let p of programs)gl.deleteProgram(p);}
  function glDraw(c,people=[],time=0){if(disposed||lost||failed||!c||![c.x,c.y,c.z,c.yaw].every(Number.isFinite))return;selectedProgram=null;if(fallback){fallback.render(c,people,time);return;}const q=prefs.profile(),reduced=prefs.getReducedMotion(),day=prefs.daylight(),floor=floorAt(world,c),baseY=floorY(world,floor);people=people.filter(p=>floorAt(world,p)===floor);if(day.min!==poolDay){poolDay=day.min;pools=lightPools(windows,day);}resize();gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.78,.86,.92,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);use(sy,[['aPos',2,0]],skyBuf,2);camera(sy,c);gl.uniform2f(sy.u.uSky,day.alt,day.warm);gl.uniform3f(sy.u.uSkyLowShift,day.low[0]-.84,day.low[1]-.90,day.low[2]-.935);gl.uniform3f(sy.u.uSkyTopShift,day.top[0]-.40,day.top[1]-.66,day.top[2]-.85);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);selectProgram(main.p);camera(main,c);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadow.tex);gl.uniform1i(main.u.uShadow,0);gl.uniform4fv(main.u.uShadowRect,shadowRect);gl.uniform1f(main.u.uShadowOn,shadow.ok?1:0);
   gl.activeTexture(gl.TEXTURE1);
@@ -315,14 +398,14 @@
   gl.uniform4fv(main.u.uContactRect,contact.rect);gl.uniform3fv(main.u.uHorizon,day.low);
   gl.uniform1f(main.u.uBaseY,baseY);gl.uniform1f(main.u.uPixelCone,2*Math.tan(fov*.5)/canvas.height);
   gl.activeTexture(gl.TEXTURE0);gl.uniform1f(main.u.uQuality,q.level);gl.uniform4f(main.u.uDaylight,day.tint[0],day.tint[1],day.tint[2],1);gl.uniform1f(main.u.uPoolStrength,q.level>0?day.poolStrength:0);for(let i=0;i<8;i++){poolData[i*4]=8192;poolData[i*4+1]=8192;poolData[i*4+2]=1;poolData[i*4+3]=1;}if(q.level>0){const nearest=selectNearby(pools,c,floor);for(let i=0;i<nearest.length;i++){let p=nearest[i];poolData[i*4]=p.x;poolData[i*4+1]=p.z;poolData[i*4+2]=1/p.rx;poolData[i*4+3]=1/p.rz;}}gl.uniform4fv(main.u['uPools[0]'],poolData);gl.uniform4f(main.u.uPerson,0,0,0,0);feet.fill(8192);const nearestFeet=selectNearby(people,c);for(let i=0;i<nearestFeet.length;i++){feet[2*i]=nearestFeet[i].x;feet[2*i+1]=nearestFeet[i].z;}gl.uniform2fv(main.u['uFeet[0]'],feet);const asp=canvas.width/canvas.height;for(let row of gpuGroups)if(row.g.floor===floor&&visible(row.g,c,asp)){let dist=Math.hypot(row.g.x-c.x,row.g.z-c.z);const level=dist>q.foliageDist+row.g.r?0:q.level;
-   if(!row.plants.length||level===1){use(main,layout,row.b,stride);gl.drawArrays(gl.TRIANGLES,0,row.len);}
+   if(!row.plants.length||level===1){drawMesh(main,layout,row.mesh);}
    else{
-    if(row.solidCount){use(main,layout,row.b,stride);gl.drawArrays(gl.TRIANGLES,0,row.solidCount);}
+    if(row.solidCount){drawMesh(main,layout,row.mesh,row.solidCount);}
     let leaves=row.variants[level];
     if(!leaves){const data=[];for(const box of row.plants)foliage(data,box,rgb(box.color),level===0?.65:1.38);
-     leaves=row.variants[level]={b:buffer(data),len:data.length/stride};}
-    use(main,layout,leaves.b,stride);gl.drawArrays(gl.TRIANGLES,0,leaves.len);
-   }}let now=typeof performance!=='undefined'?performance.now():Date.now();for(let i=0;i<people.length;i++){const p=people[i];if(!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;const id=p.id||i;const index=profileIndex(p,i),old=motionState(lastP.get(id)||{x:p.x,z:p.z,ph:index*2.7,a:0,stamp:now},p,now,reduced);lastP.set(id,old);if(!visible({x:p.x,z:p.z,r:1.18},c,asp))continue;const char=appearance(p,i),lod=characterLOD(Math.hypot(p.x-c.x,p.z-c.z),q.level),ob=gpuCharacter(p,i,lod,char);use(main,layout,ob.b,stride);gl.uniform4f(main.u.uPerson,p.x,Number.isFinite(p.y)?p.y:baseY,p.z,1);gl.uniform3f(main.u.uMotion,p.yaw||0,old.ph,old.a);gl.uniform3fv(main.u.uCoat,ob.profile?[1,1,1]:rgb(p.color||'#3e7d86'));gl.uniform1f(main.u.uPersonScale,ob.scale);gl.uniform4fv(main.u.uExpression,actorExpression(time,index,old.a,reduced,characterGrip(p,ob.profile),old.ph));gl.drawArrays(gl.TRIANGLES,0,ob.len);}if(atlas&&signBuf.has(floor)){const sb=signBuf.get(floor);use(sp,lSign,sb.b,5);camera(sp,c);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas.tex);gl.uniform1i(sp.u.uAtlas,0);gl.drawArrays(gl.TRIANGLES,0,sb.len);}if(atlas&&atlas.badgeUV.size){const candidates=markerCandidates(people,c,baseY);if(candidates.length){const a=[];for(let mark of candidates){const uv=atlas.badgeUV.get(teacherKey(mark.p))||atlas.badgeUV.get('generic-kadra');if(!uv)continue;for(let k of tri){let p=mark.quad[k];a.push(p[0],p[1],p[2],uv[0]+p[3]*(uv[2]-uv[0]),uv[1]+p[4]*(uv[3]-uv[1]));}}gl.bindBuffer(gl.ARRAY_BUFFER,markerBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW);use(sp,lSign,markerBuf,5);camera(sp,c);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas.tex);gl.uniform1i(sp.u.uAtlas,0);gl.drawArrays(gl.TRIANGLES,0,a.length/5);}}}
+     leaves=row.variants[level]=uploadMesh(indexTriangleData(data));}
+    drawMesh(main,layout,leaves);
+   }}let now=typeof performance!=='undefined'?performance.now():Date.now();for(let i=0;i<people.length;i++){const p=people[i];if(!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;const id=p.id||i;const index=profileIndex(p,i),old=motionState(lastP.get(id)||{x:p.x,z:p.z,ph:index*2.7,a:0,stamp:now},p,now,reduced);lastP.set(id,old);if(!visible({x:p.x,z:p.z,r:1.18},c,asp))continue;const char=appearance(p,i),lod=characterLOD(Math.hypot(p.x-c.x,p.z-c.z),q.level),ob=gpuCharacter(p,i,lod,char);gl.uniform4f(main.u.uPerson,p.x,Number.isFinite(p.y)?p.y:baseY,p.z,1);gl.uniform3f(main.u.uMotion,p.yaw||0,old.ph,old.a);gl.uniform3fv(main.u.uCoat,ob.profile?[1,1,1]:rgb(p.color||'#3e7d86'));gl.uniform1f(main.u.uPersonScale,ob.scale);gl.uniform4fv(main.u.uExpression,actorExpression(time,index,old.a,reduced,characterGrip(p,ob.profile),old.ph));drawMesh(main,layout,ob.mesh);}if(atlas&&signBuf.has(floor)){const sb=signBuf.get(floor);use(sp,lSign,sb.b,5);camera(sp,c);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas.tex);gl.uniform1i(sp.u.uAtlas,0);gl.drawArrays(gl.TRIANGLES,0,sb.len);}if(atlas&&atlas.badgeUV.size){const candidates=markerCandidates(people,c,baseY);if(candidates.length){const a=[];for(let mark of candidates){const uv=atlas.badgeUV.get(teacherKey(mark.p))||atlas.badgeUV.get('generic-kadra');if(!uv)continue;for(let k of tri){let p=mark.quad[k];a.push(p[0],p[1],p[2],uv[0]+p[3]*(uv[2]-uv[0]),uv[1]+p[4]*(uv[3]-uv[1]));}}gl.bindBuffer(gl.ARRAY_BUFFER,markerBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW);use(sp,lSign,markerBuf,5);camera(sp,c);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas.tex);gl.uniform1i(sp.u.uAtlas,0);gl.drawArrays(gl.TRIANGLES,0,a.length/5);}}}
  function gpu2d(){// A GL-claimed canvas cannot switch context type. Supply a real CPU frame as a texture when shader support degrades; do not pretend to render if context allocation failed.
  if(!gl||typeof document==='undefined')return null;let scratch=document.createElement('canvas');let cp=cpu(scratch,world,groups,signs,()=>{if(scratch.width!==canvas.width||scratch.height!==canvas.height){scratch.width=canvas.width;scratch.height=canvas.height;}},prefs);let tex=gl.createTexture();textures.push(tex);gl.bindTexture(gl.TEXTURE_2D,tex);for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR);for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);let screen=loc(program('attribute vec2 aPos;varying vec2 vUV;void main(){vUV=vec2(.5+aPos.x*.5,.5-aPos.y*.5);gl_Position=vec4(aPos,0.,1.);}',signFS)),b=buffer([-1,-1,3,-1,-1,3]);return{render(c,np,t){resize(prefs.profile().cpuScale);if(scratch.width!==canvas.width||scratch.height!==canvas.height){scratch.width=canvas.width;scratch.height=canvas.height;}cp.render(c,np,t);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);gl.disable(gl.DEPTH_TEST);use(screen,[['aPos',2,0]],b,2);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,scratch);gl.uniform1i(screen.u.uAtlas,0);gl.drawArrays(gl.TRIANGLES,0,3);},dispose:cp.dispose};}
  function cleanup(){if(fallback){try{fallback.dispose?.();}catch(e){}fallback=null;}if(!lost){try{if(vao)vao.bind(null);for(const i of enabled)gl.disableVertexAttribArray(i);}catch(e){}try{free();}catch(e){}}bindings.clear();contactTextures.clear();vao=null;res=[];programs=[];textures=[];framebuf=[];renderbuf=[];enabled=new Set();lastP.clear();characterBuffers.clear();characterBytes=0;}
@@ -370,8 +453,10 @@
   // Generate physical wood grain and reusable procedural surfaces without network image dependencies.
   const woodTex=new Uint8Array(128*128);for(let z=0;z<128;z++)for(let x=0;x<128;x++){let u=x/128*Math.PI*2,v=z/128*Math.PI*2;woodTex[z*128+x]=clamp(Math.round(180+5*Math.sin(u*19+.8*Math.sin(v*2)+.55*Math.cos(v*5))+3*Math.sin(u*7+v*.5)),0,255);}
   const chalkTex={w:256,h:128,data:new Uint8Array(256*128)};for(let z=0;z<chalkTex.h;z++)for(let x=0;x<chalkTex.w;x++){const u=x/chalkTex.w,v=z/chalkTex.h,noise=((Math.imul(x+13,73856093)^Math.imul(z+7,19349663))>>>0)%11-5;let eraser=Math.max(0,1-((u-.35)/.31)**2-((v-.52+.017*Math.sin(u*19))/.22)**2)+.55*Math.max(0,1-((u-.77)/.22)**2-((v-.34)/.13)**2);let streak=.5+.5*Math.sin(v*93+4*Math.sin(u*11)+Math.cos(v*37));chalkTex.data[z*chalkTex.w+x]=clamp(Math.round(180+noise*.55+eraser*(4+8*streak)),0,255);}
-  function boxEntry(b){const col=rgb(b.color),pal=palette(col),p=points(b),r=Math.hypot(b.w,b.h,b.d)*.5;let planarFloor=!b.rotX&&!b.rotZ&&b.kind==='floor'&&b.w>.20&&b.d>.20;let woody=!b.rotX&&!b.rotZ&&b.kind==='furniture'&&col[0]>col[2]*1.3&&col[1]>col[2]*1.12&&b.w>.28&&b.d>.25;let chalk=b.kind==='board'&&b.h>.55&&Math.max(b.w,b.d)>.80&&Math.min(b.w,b.d)<.22&&col[1]>col[0]*1.12&&col[1]>col[2]*1.03&&col[1]<.62;let mesh=null;if(b.kind==='plant'&&col[1]>col[0]*1.07&&col[1]>col[2]*1.08&&b.y>.62){let data=[];foliage(data,b,col);mesh=indexMesh(data);}
-   let q=faces.map(([localNormal,idx])=>{let n=turnBox(localNormal,b);let base=b.kind==='light'?1.24:b.kind==='roof'&&n[1]<-.8?.91:light(n),type=planarFloor&&n[1]>.8?'floor':woody&&n[1]>.8?'wood':chalk&&n[1]===0&&(Math.abs(n[0])>.7?b.d>b.w:b.w>b.d)?'chalk':'shade';if(b.kind==='window')base+=.065;let fp=palette(col,base);let fade=(b.kind==='wall'||b.kind==='door'||b.kind==='board')?.14:b.kind==='furniture'?.09:.035;let glass=b.kind==='window'&&col[2]>.5&&col[1]>col[0]*1.12;return {n,idx,type,pal:fp,levels:n[1]===0?idx.map(v=>glass?((v&2)?208:156)+(v&1?5:-5):180-180*fade*((v&2)?0:1)):idx.map(()=>180),plane:b.y+b.h*.5};});return{b,p,r,col,pal,mesh,meshes:mesh?[null,mesh,null]:null,faces:q};}
+  function boxEntry(b){const col=rgb(b.color),pal=palette(col),p=points(b),r=Math.hypot(...worldHalfExtents(b));let planarFloor=!b.rotX&&!b.rotZ&&b.kind==='floor'&&b.w>.20&&b.d>.20;let woody=!b.rotX&&!b.rotZ&&b.kind==='furniture'&&col[0]>col[2]*1.3&&col[1]>col[2]*1.12&&b.w>.28&&b.d>.25;let chalk=b.kind==='board'&&b.h>.55&&Math.max(b.w,b.d)>.80&&Math.min(b.w,b.d)<.22&&col[1]>col[0]*1.12&&col[1]>col[2]*1.03&&col[1]<.62;let mesh=null,shape=null;
+   if(isFoliage(b,col)){let data=[];foliage(data,b,col);mesh=indexMesh(data);}
+   else if(b.shape){let data=[];if(shapeData(data,b,1,col))shape=indexMesh(data);}
+   let q=faces.map(([localNormal,idx])=>{let n=turnBox(localNormal,b);let base=b.kind==='light'?1.24:b.kind==='roof'&&n[1]<-.8?.91:light(n),type=planarFloor&&n[1]>.8?'floor':woody&&n[1]>.8?'wood':chalk&&n[1]===0&&(Math.abs(n[0])>.7?b.d>b.w:b.w>b.d)?'chalk':'shade';if(b.kind==='window')base+=.065;let fp=palette(col,base);let fade=(b.kind==='wall'||b.kind==='door'||b.kind==='board')?.14:b.kind==='furniture'?.09:.035;let glass=b.kind==='window'&&col[2]>.5&&col[1]>col[0]*1.12;return {n,idx,type,pal:fp,levels:n[1]===0?idx.map(v=>glass?((v&2)?208:156)+(v&1?5:-5):180-180*fade*((v&2)?0:1)):idx.map(()=>180),plane:b.y+b.h*.5};});return{b,p,r,col,pal,mesh,shape,woody,meshes:mesh?[null,mesh,null]:null,faces:q};}
   const baked=groups.map(g=>({g,boxes:g.boxes.map(boxEntry)}));
   function indexMesh(data,actor=false){const map=new Map(),verts=[],indices=[];
    // A compact fixed-width UTF-16 key replaces twelve decimal-format allocations/vertex.
@@ -409,7 +494,21 @@
    function poly(p,mat){const v=clip(p);if(v.length<3)return;let pp=v.map(screen);if(pp.every(v=>v[0]<0)||pp.every(v=>v[0]>W)||pp.every(v=>v[1]<0)||pp.every(v=>v[1]>H))return;for(let i=1;i<pp.length-1;i++)triangle(pp[0],pp[i],pp[i+1],mat);}
    function sphereVisible(pc,r){return !(pc[2]<near-r||pc[2]>85+r||Math.abs(pc[0])>Math.max(near,pc[2])*tanf+r*(1+tanf)||Math.abs(pc[1])>Math.max(near,pc[2])*tanV+r*(1+tanV));}
    function drawFoliage(obj,level){if(!obj.meshes[level]){let data=[];foliage(data,obj.b,obj.col,[.65,1,1.38][level]);obj.meshes[level]=indexMesh(data);}const mesh=obj.meshes[level];let projected=mesh.verts.map(v=>project(v,clamp(Math.round(180*light(v.slice(3,6))*(.9+.08*v[10])),0,255)));let mat={pal:obj.pal,type:'shade'};for(let tri of mesh.tris){let ids=tri.ids,vs=ids.map(id=>mesh.verts[id]);let n=vs[0],s=n[3]*(cam.x-n[0])+n[4]*(cam.y-n[1])+n[5]*(cam.z-n[2]);if(s<-.6)continue;poly(ids.map(i=>projected[i]),mat);}}
-   function drawBox(entry,pc){const {b,p,r}=entry;if(!sphereVisible(pc,r)||(b.w+b.h+b.d<.38&&pc[2]>30))return;if(entry.mesh){drawFoliage(entry,pc[2]>profile.foliageDist?0:profile.level);return;}for(let f of entry.faces){let n=f.n,v=p[f.idx[0]];if(n[0]*(cam.x-v[0])+n[1]*(cam.y-v[1])+n[2]*(cam.z-v[2])<0)continue;let pts=f.idx.map((j,i)=>{const a=p[j];return project(a,f.levels[i],Math.abs(n[0])>.7?(a[2]-b.z)/b.d+.5:(a[0]-b.x)/b.w+.5,.5-(a[1]-b.y)/b.h);});const material=f.type==='chalk'&&profile.level===0?'shade':f.type;const type=material==='shade'&&f.levels[0]===f.levels[1]&&f.levels[1]===f.levels[2]&&f.levels[2]===f.levels[3]?'flat':material;poly(pts,{pal:f.pal,type,level:f.levels[0],plane:f.plane,tex:type==='chalk'?chalkTex:null});}}
+   function drawShape(obj){
+    const mesh=obj.shape,projected=mesh.verts.map(v=>project(v,clamp(Math.round(180*light(v.slice(3,6))*(.9+.08*v[10])),0,255)));
+    const shade={pal:obj.pal,type:'shade'};
+    for(const t of mesh.tris){
+     const [a,b,c]=t.ids.map(id=>mesh.verts[id]), ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],
+           vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+     // Geometric (not smooth vertex) normal gives correct culling on curved legs.
+     const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+     if(nx*(cam.x-a[0])+ny*(cam.y-a[1])+nz*(cam.z-a[2])<0)continue;
+     const top=obj.woody&&a[4]>.999&&b[4]>.999&&c[4]>.999;
+     const mat=top?{pal:palette(obj.col,light([0,1,0])),type:'wood',plane:a[1]}:shade;
+     poly(t.ids.map(id=>projected[id]),mat);
+    }
+   }
+   function drawBox(entry,pc){const {b,p,r}=entry;if(!sphereVisible(pc,r)||(b.w+b.h+b.d<.38&&pc[2]>30))return;if(entry.shape){drawShape(entry);return;}if(entry.mesh){drawFoliage(entry,pc[2]>profile.foliageDist?0:profile.level);return;}for(let f of entry.faces){let n=f.n,v=p[f.idx[0]];if(n[0]*(cam.x-v[0])+n[1]*(cam.y-v[1])+n[2]*(cam.z-v[2])<0)continue;let pts=f.idx.map((j,i)=>{const a=p[j];return project(a,f.levels[i],Math.abs(n[0])>.7?(a[2]-b.z)/b.d+.5:(a[0]-b.x)/b.w+.5,.5-(a[1]-b.y)/b.h);});const material=f.type==='chalk'&&profile.level===0?'shade':f.type;const type=material==='shade'&&f.levels[0]===f.levels[1]&&f.levels[1]===f.levels[2]&&f.levels[2]===f.levels[3]?'flat':material;poly(pts,{pal:f.pal,type,level:f.levels[0],plane:f.plane,tex:type==='chalk'?chalkTex:null});}}
    // Front-to-back draw order minimizes software shading work hidden behind nearby objects.
    const draw=[];for(let row of baked){if(row.g.floor!==floor||!visible(row.g,cam,aspect))continue;for(let entry of row.boxes){const b=entry.b,pc=project([b.x,b.y,b.z]);if(!sphereVisible(pc,entry.r))continue;const dd=Math.max(0,Math.abs(cam.x-b.x)-b.w/2)**2+Math.max(0,Math.abs(cam.z-b.z)-b.d/2)**2+Math.max(0,Math.abs(cam.y-b.y)-b.h/2)**2;draw.push({entry,pc,dd});}}draw.sort((a,b)=>a.dd-b.dd);for(let item of draw)drawBox(item.entry,item.pc);
    // Conservative CPU-only occlusion for distant figures: the minimum covered depth in each
@@ -428,5 +527,5 @@
    if(surface!==canvas){ctx.imageSmoothingEnabled=true;if('imageSmoothingQuality'in ctx)ctx.imageSmoothingQuality=profile.level===0?'medium':'high';ctx.drawImage(surface,0,0,canvas.width,canvas.height);}const elapsed=clock()-start;avgMs=avgMs*.92+elapsed*.08;if(++frames%28===0){if(avgMs>profile.goal)adaptive=Math.max(profile.min,adaptive*.89);else if(avgMs<profile.goal*.58)adaptive=Math.min(profile.max,adaptive*1.065);}
   }
   return {mode:'Canvas 3D',getQuality:()=>prefs.getQuality(),setQuality(name){let value=prefs.setQuality(name);if(!ended)resize();return value;},getReducedMotion:()=>prefs.getReducedMotion(),setReducedMotion(value){return prefs.setReducedMotion(value);},getDaylight:()=>prefs.getDaylight(),setDaylight(value){return prefs.setDaylight(value);},resize(){if(!ended)resize();},render,dispose(){ended=true;old.clear();palettes.clear();floorTextures.clear();badgeTextures.clear();personCache.clear();personCacheCost=0;bits=depth=img=null;}};}
- global.SchoolRenderer=Object.freeze({create:createCanvas,inspectCharacterMesh:(npc,detail=1,index=0)=>characterMesh(npc,index,detail)});
+ global.SchoolRenderer=Object.freeze({create:createCanvas,inspectCharacterMesh:(npc,detail=1,index=0)=>characterMesh(npc,index,detail),inspectIndexedMesh:indexTriangleData});
 })(typeof window!=='undefined'?window:globalThis);

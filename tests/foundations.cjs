@@ -3,6 +3,11 @@ const assert=require("node:assert/strict");
 global.window=global;
 require("../dist/faculty.js");require("../dist/lessons.js");require("../dist/classroom.js");require("../dist/teacher-help.js");
 const L=SchoolLessons,H=SchoolTeacherHelp;
+// v16 changes construction and schema boundaries, not authored educational
+// content. This golden digest deliberately pins the v15 catalog and answer IDs.
+assert.equal(require("node:crypto").createHash("sha256").update(JSON.stringify(L.subjects)).digest("hex"),
+ "61541c7862e986f83780a984c61d3faf5efb6854bc8492be5aaa24310b1d47a2");
+
 let lessons=0,questions=0,answers=0;
 assert.equal(SchoolFaculty.staff.length,26);
 for(const member of SchoolFaculty.staff){

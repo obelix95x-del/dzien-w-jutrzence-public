@@ -20,8 +20,10 @@ jobs:
           node-version: '24'
       - name: Test domain, geometry and portable build
         run: npm test
-      - name: Install locked browser harness (dev only)
+      - name: Install locked QA tools (dev only)
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check typed JavaScript contracts
+        run: npm run check:types
       - name: Select a browser
         shell: bash
         run: |
