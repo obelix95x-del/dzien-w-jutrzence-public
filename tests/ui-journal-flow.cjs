@@ -5,6 +5,13 @@ module.exports = async function journalFlow({page, touch}) {
   const ui = id => page.locator("#" + id);
   const click = locator => touch ? locator.tap() : locator.click();
   const nav = ui("journal-tabs");
+  if(touch){
+    const hits=await page.evaluate(()=>[".school-sprint-btn",".school-jump-btn"].map(selector=>{
+      const node=document.querySelector(selector);const rect=node.getBoundingClientRect();
+      return {id:selector,width:rect.width,height:rect.height,hit:node.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))};
+    }));
+    for(const entry of hits)assert.ok(entry.hit&&entry.width>=44&&entry.height>=44,"Touch target covered or too small: "+JSON.stringify(entry));
+  }
   if (touch) await click(ui("atlas-btn"));
   else { await ui("game").focus(); await page.keyboard.press("m"); }
   await ui("sheet-atlas").waitFor({state:"visible"});

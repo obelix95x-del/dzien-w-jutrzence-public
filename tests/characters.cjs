@@ -14,7 +14,9 @@ for(const file of ['faculty.js','world.js','character-profiles.js','character-he
 const W=SchoolWorld,R=SchoolRenderer;
 assert.equal(typeof R.inspectCharacterMesh,'function','shared geometry inspection unavailable');
 assert.equal(new Set(W.npcs.map(p=>p.id)).size,W.npcs.length);
+assert.equal(W.npcs.length,32);
 assert.equal(W.npcs.filter(p=>p.kind==='teacher').length,13);
+assert.equal(W.npcs.filter(p=>p.kind==='adult'&&p.staffName).length,3);
 const npcs=W.npcs;
 const hash=(v)=>crypto.createHash('sha256').update(Buffer.from(Float64Array.from(v).buffer)).digest('hex');
 const median=(list)=>{const a=list.slice().sort((x,y)=>x-y);return a[Math.floor(a.length/2)];};

@@ -6,6 +6,7 @@
   const {profile,clamp,num,wrap}=core;
   const TAU=2*Math.PI,R=profile.capsuleRadius,EYE=profile.eyeHeight,
     SEAT_EYE=profile.seatHeight,NAV_R=R+profile.navigationSkin,walkingSpeed=profile.walkSpeed;
+  const dynamicInteraction=p=>p?.kind==='teacher'||!!p?.npcId;
   const movement = new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
   function create(canvas,world,options={}) {
     const doc = canvas.ownerDocument || document, win = doc.defaultView || global;
@@ -59,7 +60,7 @@
       const reduced=reducedMotion(),lift=core.jumpHeight(jumpTime,reduced);
       camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:EYE+(reduced?0:viewOffset)+lift);
     }
-    // A small virtual camera hop. Horizontal capsule/obstacles stay unchanged; no jumping over walls.
+    // A virtual camera hop. Horizontal capsule/obstacles stay unchanged; no jumping over walls.
     function startJump(){if(!allow()||jumpTime>=0)return false;jumpTime=0;return true;}
     function clearJump(){jumpTime=-1;}
     function stepJump(dt){if(jumpTime<0)return;jumpTime+=dt;if(jumpTime>=profile.jumpSeconds)clearJump();}
@@ -132,13 +133,13 @@
     // changes. The canonical interaction object supplies identity/subject information.
     function getInteractionPosition(target){
       if(!target)return null;const p=typeof target==='string'?(world.interactables||[]).find(q=>q.id===target):target;if(!p)return null;
-      if(p.kind==='teacher'){const n=npcById.get(p.npcId||p.id);if(!n||!Number.isFinite(n.x)||!Number.isFinite(n.z))return null;
+      if(dynamicInteraction(p)){const n=npcById.get(p.npcId||p.id);if(!n||!Number.isFinite(n.x)||!Number.isFinite(n.z))return null;
         return {x:n.x,z:n.z,y:num(n.y,baseY(n.x,n.z)),floor:zoneAt(n.x,n.z)?.id??num(n.floor,0),radius:num(p.radius,1.45)};}
       if(!Number.isFinite(p.x)||!Number.isFinite(p.z))return null;return {x:p.x,z:p.z,y:baseY(p.x,p.z),floor:zoneAt(p.x,p.z)?.id??num(p.floor,0),radius:num(p.radius,1.9)};
     }
     function goToInteraction(item){
       if(dead||!item)return false;const p=(world.interactables||[]).find(q=>q===item||q.id===(typeof item==='string'?item:item.id));if(!p)return false;
-      if(p.kind!=='teacher')return setRoom(p.x,p.z,camera.yaw);
+      if(!dynamicInteraction(p))return setRoom(p.x,p.z,camera.yaw);
       const pos=getInteractionPosition(p),n=npcById.get(p.npcId||p.id);if(!pos||!n)return false;
       // A deliberate optional journal shortcut. Never place the camera in the symbolic
       // avatar or automatically open its dialogue. Prefer a comfortable face-to-face offset.
@@ -152,11 +153,11 @@
     function getNearAt(x,z){
       let item=null,bestSquared=Infinity;
       for(const q of world.interactables||[]){
-        // Use the live pose only for a moving teacher. Most stations are nowhere
+        // Use the live pose for dynamic avatar interactions. Most stations are nowhere
         // near the capsule: avoid allocating a position or querying two floors.
-        const teacher=q.kind==='teacher',p=teacher?npcById.get(q.npcId||q.id):q;
+        const moving=dynamicInteraction(q),p=moving?npcById.get(q.npcId||q.id):q;
         if(!p)continue;
-        const radius=num(q.radius,teacher?1.45:1.9),dx=p.x-x,dz=p.z-z,d2=dx*dx+dz*dz;
+        const radius=num(q.radius,moving?1.45:1.9),dx=p.x-x,dz=p.z-z,d2=dx*dx+dz*dz;
         if(radius>=0&&d2<=radius*radius&&d2<bestSquared&&sameZone(x,z,p.x,p.z)&&lineClear(x,z,p.x,p.z,.028)){
           bestSquared=d2;item=q;
         }
@@ -226,10 +227,10 @@
       }
       const grid={left,top,width,height,count,step,free,links,pos,index,zone};navGrids.set(gridKey,grid);return grid;
     }
-    function matcher(target){const actual=(world.interactables||[]).find(p=>p===target||target.id!=null&&p.id===target.id);const moving=actual?.kind==='teacher';
+    function matcher(target){const actual=(world.interactables||[]).find(p=>p===target||target.id!=null&&p.id===target.id);const moving=dynamicInteraction(actual);
       const point=moving?getInteractionPosition(actual):actual||target;if(!point)return null;const r=Math.max(.28,num(point.radius,1.2));
       const isGoal=(x,z,margin=0)=>{const pp=moving?getInteractionPosition(actual):point;return !!pp&&Math.hypot(x-pp.x,z-pp.z)<=r-Math.min(margin,r*.65)&&(!actual||canInteractAt(actual,x,z));};
-      // A teacher walks continuously. Share one obstacle field per small spatial bucket,
+      // A dynamic avatar may walk continuously. Share one obstacle field per small spatial bucket,
       // rather than rebuilding the entire walkable lattice on each animation frame.
       const bucket=.44,key=moving?[actual.id,'mobile',Math.floor(point.x/bucket),Math.floor(point.z/bucket),r,point.floor].join(':'):[actual?.id||'',point.x,point.z,r].join(':');
       return {point,r,isGoal,key,moving};
@@ -412,7 +413,7 @@
         ring.style.cssText='position:relative;width:96px;height:96px;box-sizing:border-box;touch-action:none;border-radius:50%;border:1.5px solid #ffffffbf;background:#1736456b;box-shadow:0 3px 14px #102e3540;display:grid;place-items:center;user-select:none;';
         knob.style.cssText='width:40px;height:40px;border-radius:50%;background:#fbf6e8cd;border:2px solid #fff;box-shadow:0 2px 6px #152d3866;pointer-events:none;';
         ring.appendChild(knob);pad.appendChild(ring);added.push(ring);
-        sprint.type='button';sprint.textContent='Bieg';sprint.setAttribute('aria-label','Przytrzymaj, aby biec');sprint.style.cssText='position:absolute;left:103px;bottom:2px;min-width:50px;min-height:44px;touch-action:none;user-select:none;border:1px solid #fff;border-radius:20px;background:#1a3e48d9;color:white;font:600 14px system-ui;';
+        sprint.type='button';sprint.className='school-sprint-btn';sprint.textContent='Bieg';sprint.setAttribute('aria-label','Przytrzymaj, aby biec');sprint.style.cssText='position:absolute;left:103px;bottom:2px;min-width:50px;min-height:44px;touch-action:none;user-select:none;border:1px solid #fff;border-radius:20px;background:#1a3e48d9;color:white;font:600 14px system-ui;';
         pad.appendChild(sprint);added.push(sprint);
         function placeStick(e){const rect=ring.getBoundingClientRect(),rx=(e.clientX-rect.left-rect.width*.5)/(rect.width*.40||1),rz=(rect.top+rect.height*.5-e.clientY)/(rect.height*.40||1),len=Math.hypot(rx,rz),a=Math.max(1,len);stickX=rx/a;stickY=rz/a;if(len<.08)stickX=stickY=0;knob.style.transform='translate('+Math.round(stickX*24)+'px,'+Math.round(-stickY*24)+'px)';}
         listen(ring,'pointerdown',e=>{if(!allow()||stickId!==null)return;markLocal('touch');stickId=e.pointerId;capture(ring,e);placeStick(e);});listen(ring,'pointermove',e=>{if(stickId===e.pointerId)placeStick(e);});
@@ -476,12 +477,12 @@
         if(blend===0&&p.walkBlend<.002)p.walkBlend=0;
       }
       if(w.route.length<2){w.speedNow=0;gait(0);continue;}
-      // A selected teacher must remain available when guidance declares arrival.
-      // Keep the existing close-range social pause for everyone else; selection
-      // extends it only to that teacher's actual visible interaction radius.
-      const isTarget=navTarget?.kind==='teacher'&&(navTarget.npcId||navTarget.id)===p.id;
+      // A selected dynamic actor must remain available when guidance declares arrival.
+      // Teachers retain their existing close-range social pause when unselected;
+      // other actors pause here only if explicitly selected and visible.
+      const isTarget=dynamicInteraction(navTarget)&&(navTarget.npcId||navTarget.id)===p.id;
       const pauseRadius=isTarget?Math.max(.95,num(navTarget.radius,1.45)+.03):.95;
-      if(p.kind==='teacher'&&sameZone(p.x,p.z,camera.x,camera.z)&&Math.hypot(p.x-camera.x,p.z-camera.z)<pauseRadius&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
+      if((isTarget||p.kind==='teacher')&&sameZone(p.x,p.z,camera.x,camera.z)&&Math.hypot(p.x-camera.x,p.z-camera.z)<pauseRadius&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
         w.speedNow=0;if(Math.hypot(p.x-camera.x,p.z-camera.z)>.14)turn(Math.atan2(camera.x-p.x,camera.z-p.z),2.6);gait(0);continue;
       }
       if(w.wait>0){w.wait=Math.max(0,w.wait-dt);w.speedNow=0;gait(0);continue;}
@@ -544,7 +545,7 @@
       if(!allow()){stopAssist();return true;}
       if(getNear()===navTarget){stopAssist();options.onToast?.('Jesteś na miejscu. Naciśnij E lub użyj przycisku interakcji.');return true;}
       let route=getRoute(navTarget);
-      if(!route){if(navTarget.kind==='teacher'&&(assistMissing+=t)<1.6){assistSpeed=0;vx=vz=0;updateViewMotion(t,0);return true;}stopAssist();options.onToast?.('Nie znaleziono przejścia. Podejdź do korytarza i spróbuj ponownie.');return true;}assistMissing=0;
+      if(!route){if(dynamicInteraction(navTarget)&&(assistMissing+=t)<1.6){assistSpeed=0;vx=vz=0;updateViewMotion(t,0);return true;}stopAssist();options.onToast?.('Nie znaleziono przejścia. Podejdź do korytarza i spróbuj ponownie.');return true;}assistMissing=0;
       let x=camera.x,z=camera.z,dx=route.next.x-x,dz=route.next.z-z,d=Math.hypot(dx,dz);
       if(d<.045){routeMemo=null;route=getRoute(navTarget);if(route){dx=route.next.x-x;dz=route.next.z-z;d=Math.hypot(dx,dz);}}
       if(!route||route.distance<=0||d<1e-6){stopAssist();if(route?.needsStairs&&route.distance===0)options.onToast?.('Schody. Naciśnij E lub użyj przycisku interakcji, aby zmienić piętro.');return true;}

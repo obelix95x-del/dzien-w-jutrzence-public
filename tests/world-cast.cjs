@@ -22,4 +22,28 @@ for(const id of ['maks','tamara','kalina']){
  }
  assert(Math.abs(handDepths[0]-handDepths[1])<.018,'switching LOD must not change the pose');
 }
-console.log('Character poses: planted feet, carried props and LOD continuity pass.');
+// The three support actors came from upstream. Explicit stable profiles must
+// already identify adults before a game/world visit and stay synthetic in all views.
+assert.equal(SchoolWorld.npcs.length,32);
+assert.equal(SchoolWorld.interactables.length,58);
+let supportRouteSamples=0;
+for(const id of ['canteen-worker','cleaner-one','cleaner-two']){
+ const first=SchoolCharacterProfiles.get({id}),p=SchoolWorld.npcs.find(a=>a.id===id);
+ assert(p&&p.fictional&&p.kind==='adult');
+ assert(first.adult&&first.fictional);
+ assert.equal(first,SchoolCharacterProfiles.get(p),'stable identity before visit');
+ const floor=SchoolWorld.floorZones.find(f=>f.id===(p.floor||0));
+ const points=p.waypoints?.length?p.waypoints:[p];
+ // Include the end-to-start wrap. Physical geometry does not become an
+ // obstacle for the existing avatar navigation footprint.
+ for(let i=0;i<points.length;i++){
+  const a=points[i],b=points[(i+1)%points.length],steps=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.1));
+  for(let n=0;n<=steps;n++){
+   const x=a.x+(b.x-a.x)*n/steps,z=a.z+(b.z-a.z)*n/steps;
+   assert(x>floor.minX&&x<floor.maxX&&z>floor.minZ&&z<floor.maxZ,id+' outside assigned fictional floor');
+   assert(!SchoolWorld.colliders.some(o=>Math.hypot(Math.max(0,Math.abs(x-o.x)-o.w/2),Math.max(0,Math.abs(z-o.z)-o.d/2))<.27),id+' route intersects collision');
+   supportRouteSamples++;
+  }
+ }
+}
+console.log('Character poses, support avatar identity and '+supportRouteSamples+' support-route geometry samples pass.');

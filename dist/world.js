@@ -964,5 +964,15 @@ for(let i=0;i<audience.length;i++){
 interactables.push({id:'apel',kind:'assembly',label:'Apel szkolny (w grze)',x:11.10,z:32.0,radius:1.45,floor:0,description:'Rozpocznij krótki apel w fikcyjnej sali gimnastycznej. Przemówienie, uczestnicy i miejsce zgromadzenia należą wyłącznie do świata gry.'});
 interactables.push({id:'playground',kind:'playground',label:'Plac zabaw (w grze)',x:-7.60,z:-9.48,radius:1.65,floor:0,description:'Fikcyjna kolorowa strefa rekreacji na dziedzińcu. Dekoracje służą wyłącznie grze; nie odwzorowują prawdziwego placu zabaw ani jego lokalizacji.'});
 // All scene dimensions, levels and connecting areas are imaginary and should not be used for real navigation.
+// Fictional support staff; names and routines are invented for this game.
+const canteenCounter=interactables.find(p=>p.id==='bufet');
+Object.assign(canteenCounter,{label:'Stołówka — Pan Adam',description:'Wybierz wirtualny posiłek u pracownika stołówki (postać fikcyjna).'});
+npcs.push({id:'canteen-worker',kind:'adult',staffName:'Pan Adam',name:'Pan Adam',role:'Pracownik stołówki • fikcyjny awatar',x:-12.75,z:37.8,yaw:Math.PI/2,color:'#e6dfc9',floor:0,fictional:true,waypoints:[]});
+function cleaningStaff(id,name,x,z,floor,ends,color){
+  npcs.push({id,kind:'adult',staffName:name,name,role:'Sprzątaczka • fikcyjny awatar',x,z,yaw:0,color,floor,fictional:true,waypoints:ends.map(([x,z])=>({x,z})),speed:.55});
+  interactables.push({id,kind:'npc',npcId:id,label:'Porozmawiaj: '+name,x,z,floor,radius:1.55,role:'Sprzątaczka • fikcyjna postać',description:'Pracownica porządkowa w świecie gry.',dialogue:[{line:'Dzień dobry! Dbam o porządek w naszej wirtualnej szkole.',choices:[{label:'W czym mogę pomóc?',reply:'Odłóż śmieci do kosza i zostaw po sobie czysty stolik. Dziękuję!'},{label:'Miłego dnia!',reply:'Dziękuję, Tobie również!'}]}]});
+}
+cleaningStaff('cleaner-one','Pani Ada',-1.2,15,0,[[-1.2,15],[-1.2,17],[-1.2,19]],'#64877d');
+cleaningStaff('cleaner-two','Pani Ewa',43,8,1,[[43,8],[43,11],[43,14]],'#957388');
 window.SchoolWorld={boxes,colliders,rooms,interactables,npcs,signs,floorZones:floors,spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
 })();

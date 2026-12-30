@@ -97,7 +97,7 @@ test('guided route navigates a barrier, including after a manual detour; capsule
 });
 test('changing motion preference mid-jump immediately caps the camera; teleport cancels residual lift',()=>{
   const {p,tick}=rig();p.setReducedMotion(false);p.startJump();tick(18);
-  assert(p.camera.y-1.65>.35);p.setReducedMotion(true);assert(p.camera.y-1.65<=.12+1e-8);
+  assert(p.camera.y-1.65>.65);p.setReducedMotion(true);assert(p.camera.y-1.65<=.12+1e-8);
   assert(p.setRoom(0,2,0));assert.equal(p.camera.y,1.65);tick(60);assert.equal(p.camera.y,1.65);p.dispose();
 });
 test('mixed touch/gamepad: touch guide owns input until released; stick must return to neutral',()=>{

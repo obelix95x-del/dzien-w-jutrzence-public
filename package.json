@@ -1,7 +1,7 @@
 {
   "name": "dzien-w-jutrzence-public",
   "private": true,
-  "version": "16.0.0",
+  "version": "16.1.0",
   "description": "Samodzielny, fikcyjny symulator szkolny 3D",
   "engines": {
     "node": ">=22"

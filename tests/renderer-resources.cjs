@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 require('../dist/renderer.js');
 
 function fixture(mode) {
-  const handles = new Map(), events = new Map(), stats = { uploads: [], pointers: 0, draws: [], fields: [] };
+  const handles = new Map(), events = new Map(), stats = { uploads: [], pointers: 0, draws: [], fields: [], dynamic: [] };
   let id = 0, deletes = 0, bytes = 0;
   let activeBuffer,activeVAO=null;const elements=new Map(),storage=new Map();
   const make = kind => { const h = {kind, id: ++id}; handles.set(h, kind); return h; };
@@ -15,13 +15,13 @@ function fixture(mode) {
   };
   const gl = {
     MAX_VIEWPORT_DIMS: 1, MAX_TEXTURE_SIZE: 2, MAX_RENDERBUFFER_SIZE: 3,
-    FRAMEBUFFER_COMPLETE: 4, ARRAY_BUFFER: 5,ELEMENT_ARRAY_BUFFER: 6, UNSIGNED_SHORT: 7, getParameter(n) { return n===1?[4096,4096]:2048; },
+    FRAMEBUFFER_COMPLETE: 4, ARRAY_BUFFER: 5,ELEMENT_ARRAY_BUFFER: 6, UNSIGNED_SHORT: 7, DYNAMIC_DRAW: 8, getParameter(n) { return n===1?[4096,4096]:2048; },
     getShaderParameter:()=>true, getProgramParameter:()=>true,
     checkFramebufferStatus:()=>4,
     getAttribLocation:(_,n)=>['aPos','aUV','aNormal','aColor','aKind','aAO','aBone'].indexOf(n),
     getUniformLocation:(_,n)=>n, vertexAttribPointer(){ stats.pointers++; },
     bindBuffer(target,b){if(target===6){elements.set(activeVAO,b);}else activeBuffer=b;},
-    bufferData(target,data){const b=target===6?elements.get(activeVAO):activeBuffer;assert(handles.has(b));bytes+=data.byteLength;stats.uploads.push(data.byteLength);storage.set(b,data);},
+    bufferData(target,data,usage){const b=target===6?elements.get(activeVAO):activeBuffer;assert(handles.has(b));bytes+=data.byteLength;stats.uploads.push(data.byteLength);storage.set(b,data);if(usage===8)stats.dynamic.push(data);},
     getExtension(n){
       if(n!=='OES_vertex_array_object'||mode!=='oes')return null;
       return { createVertexArrayOES:()=>make('VertexArray'), deleteVertexArrayOES:h=>drop('VertexArray',h),bindVertexArrayOES(v){activeVAO=v;} };
@@ -114,5 +114,43 @@ for(const mode of ['webgl2','oes','manual']) {
   refused.stats.draws.length=0;fallback.render({x:0,y:1.55,z:0,pitch:0,yaw:0});
   assert(refused.stats.draws.includes(36),'invalid shape must draw the original box');
   fallback.dispose();
+}
+// Named fictional adult support NPCs use distinct nameplate slots just like
+// teachers. Verify actual atlas paint calls and sampled UVs, not just inclusion
+// in the gallery menu. Gallery previews deliberately omit floating badges.
+{
+  global.window=global;
+  for(const name of ['faculty','world','character-profiles','character-head','character-body'])require('../dist/'+name+'.js');
+  const staff=SchoolWorld.npcs.filter(p=>p.staffName),support=staff.filter(p=>p.kind==='adult');
+  assert.equal(staff.length,16);assert.equal(support.length,3);
+  const names=new Map();let atlasCanvas;
+  global.document={createElement(type){
+    assert.equal(type,'canvas');
+    const el={width:0,height:0,getContext(){
+      return {measureText:s=>({width:s.length*8}),fillRect(){},fillText(s,x,y){names.set(s,{x,y});}};
+    }};
+    atlasCanvas=el;return el;
+  }};
+  const f=fixture('webgl2'), camera={x:0,y:1.55,z:0,pitch:0,yaw:0};
+  try{
+    const r=SchoolRenderer.create(f.canvas,{boxes:[],npcs:staff});
+    const visible=support.map((p,i)=>({...p,x:0,z:2+i*.7,y:0,floor:0,yaw:0}));
+    r.render(camera,visible,0);
+    const markers=f.stats.dynamic.at(-1);assert(markers instanceof Float32Array);assert.equal(markers.length,3*6*5);
+    for(const [i,p] of visible.entries()){
+      const painted=names.get(p.staffName);assert(painted,'missing badge text for '+p.id);
+      // Exact half-texel inset around each 256x64 atlas slot, in sorted depth order.
+      const piece=markers.slice(i*30,i*30+30),u=[0,1,2,3,4,5].map(k=>piece[k*5+3]),v=[0,1,2,3,4,5].map(k=>piece[k*5+4]),
+       expectedLeft=painted.x-128,expectedTop=painted.y-64*.34;
+      assert(Math.abs(Math.min(...u)-(expectedLeft+.5)/atlasCanvas.width)<1e-6);
+      assert(Math.abs(Math.max(...u)-(expectedLeft+255.5)/atlasCanvas.width)<1e-6);
+      assert(Math.abs(Math.min(...v)-(expectedTop+.5)/atlasCanvas.height)<1e-6);
+      assert(Math.abs(Math.max(...v)-(expectedTop+63.5)/atlasCanvas.height)<1e-6);
+    }
+    const before=f.stats.dynamic.length;
+    r.render(camera,visible.map(p=>({...p,galleryPreview:true})),0);
+    assert.equal(f.stats.dynamic.length,before,'portrait gallery must suppress support nameplates');
+    r.dispose();assert.equal(f.handles.size,0,'nameplate atlas/buffers leaked');
+  }finally{delete global.document;}
 }
 console.log('Renderer lifecycle: native VAO, OES and manual layouts passed; lazy foliage, shadow bake, context restore and disposal.');

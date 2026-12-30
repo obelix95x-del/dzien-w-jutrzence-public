@@ -148,7 +148,9 @@ button:hover:enabled{border-color:var(--leaf);background:#eff1e5}button:active:e
 #touch-pad>*{pointer-events:auto}
 #touch-pad>.school-thumbstick{position:absolute!important;bottom:0;left:0;background:#1a423d85!important;border-color:#f8f6dfd0!important;box-shadow:0 3px 12px #163c353e,inset 0 0 0 1px #163c3530!important}
 #touch-pad>.school-thumbstick>span{box-shadow:0 2px 6px #163c3566!important}
-#touch-pad>button:not([data-dir]){padding:0 9px!important;min-width:48px!important;min-height:45px!important;left:104px!important;bottom:0!important;background:#234b40e8!important;border-color:#fffdf5d9!important}
+#touch-pad>.school-sprint-btn,#touch-pad>.school-jump-btn{padding:0 9px!important;min-width:48px!important;min-height:45px!important;left:104px!important;border-color:#fffdf5d9!important}
+#touch-pad>.school-sprint-btn{bottom:0!important;background:#234b40e8!important}
+#touch-pad>.school-jump-btn{bottom:52px!important;background:#315c6b!important}
 #touch-pad>[data-dir]{background:#244f43e8;color:#fffdf5;min-width:40px;min-height:40px;border-color:#f2f1e2;touch-action:none}
 @media(min-width:720px){
  #menu-modal .modal-paper{width:min(875px,100%)}
@@ -181,7 +183,9 @@ button:hover:enabled{border-color:var(--leaf);background:#eff1e5}button:active:e
 }
 @media(pointer:coarse) and (max-width:500px){
  #touch-pad{width:102px;height:154px}
- #touch-pad>button:not([data-dir]){left:16px!important;top:0!important;bottom:auto!important}
+ #touch-pad>.school-sprint-btn,#touch-pad>.school-jump-btn{top:0!important;bottom:auto!important;width:48px;padding-inline:0!important}
+ #touch-pad>.school-sprint-btn{left:0!important}
+ #touch-pad>.school-jump-btn{left:54px!important}
  #interact-hint{max-width:calc(100vw - 145px);min-width:92px}
 }
 @media(max-width:390px){

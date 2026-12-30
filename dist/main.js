@@ -214,6 +214,31 @@ function openPractical(item){
  const map={circuit:"circuit",library:"library-practical",english:"english-practical",canteen:"canteen-practical"};
  gymWorkshop=SchoolActivities.mount($("lesson-content"),item.activitySlug,{onComplete:r=>{const kind=map[item.activitySlug];if(kind){const c=sim.markActivity(kind);updateHUD();chime(r.correct===r.total?"correct":"wrong");if(c?.newlyCompleted)toast("Warsztat ukończony: +"+c.xpEarned+" XP.");}},onClose:closeModal});
 }
+function openCanteen(){
+ learning.clear();showModal("lesson");
+ const host=$("lesson-content");
+ host.innerHTML='<div class="eyebrow">STOŁÓWKA • PRZERWA</div><h2>Pan Adam – wydawanie posiłków</h2><p>Fikcyjny pracownik stołówki: Dzień dobry! Co dziś zjesz?</p><div class="panel" id="meal-feedback" role="status">Wybierz posiłek.</div><div class="choices" id="meal-options"></div><div class="action-row" id="meal-actions"></div>';
+ const meals=["Zupa pomidorowa","Kanapka i jabłko","Makaron z warzywami","Woda i owoc"];
+ const feedback=$("meal-feedback"),opts=$("meal-options"),actions=$("meal-actions");
+ let selected=null,served=false;
+ const eat=button("Zjedz i oddaj tacę",()=>{
+  if(!selected||served)return;
+  served=true;const result=sim.markActivity("snack");
+  feedback.textContent="Smacznego! Posiłek zjedzony: "+selected+". "+(result?.message||"");
+  eat.disabled=true;for(const choice of opts.children)choice.disabled=true;
+  updateHUD();chime("interaction");back.focus();
+ },"primary",actions);eat.disabled=true;
+ for(const meal of meals){
+  const choice=button(meal,()=>{
+   if(served)return;selected=meal;
+   for(const node of opts.children)node.setAttribute("aria-pressed",String(node===choice));
+   feedback.textContent="Pan Adam podaje tacę: "+meal+". Smacznego!";
+   eat.disabled=false;chime("interaction");
+  },"choice",opts);choice.setAttribute("aria-pressed","false");
+ }
+ const back=button("Wróć do szkoły",()=>closeModal(true),"secondary",actions);
+ SchoolUI.dom(document).focusStage(host);
+}
 function openDialogue(item){
   learning.clear();showModal("lesson");
   const host=$("lesson-content");host.innerHTML=`<div class="eyebrow">ŻYCIE SZKOLNE • ROZMOWA</div><h2>${safe(item.label)}</h2><p class="inline-note">${safe(item.role||"Fikcyjna postać szkolna")}</p><div class="dialogue-card panel" id="dialogue-lines"></div><div id="dialogue-choices" class="dialogue-choices choices"></div><div class="action-row" id="dialogue-controls"></div>`;
@@ -317,6 +342,7 @@ function interact(item){
  if(item.kind==="gym"&&window.SchoolPEPhysics){openGym(item);return;}
  if(item.kind==="teacher"){openTeacher(item);return;}
  if(item.kind==="npc"){openDialogue(item);return;}
+ if(item.kind==="snack"){openCanteen();return;}
  if(item.kind==="activity"){openPractical(item);return;}
  if(item.kind==="lesson"){openLesson(item);return;}
  if(item.kind==="director"){openDirector();return;}

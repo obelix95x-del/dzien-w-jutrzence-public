@@ -3,7 +3,7 @@
   'use strict';
   const profile=Object.freeze({
     capsuleRadius:.27, eyeHeight:1.65, seatHeight:1.24, navigationSkin:.045,
-    walkSpeed:3.45, runSpeed:5.55, jumpSeconds:.62, jumpPeak:.36, reducedJumpPeak:.12,
+    walkSpeed:3.45, runSpeed:5.55, jumpSeconds:.86, jumpPeak:.80, reducedJumpPeak:.12,
     timeHz:120, npcHz:60, maxFrameSeconds:.1
   });
   const clamp=(x,l,h)=>Math.min(h,Math.max(l,x));

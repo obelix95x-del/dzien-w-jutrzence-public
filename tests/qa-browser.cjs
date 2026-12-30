@@ -109,7 +109,7 @@ async function testEntry(browser, name, url, touch, deep) {
     assert(await id('start-btn').isVisible());
     await click(id('character-gallery-btn'));
     await id('gallery-stage').locator('canvas').waitFor({state:'visible'});
-    assert.equal(await id('gallery-person').locator('option').count(), 29);
+    assert.equal(await id('gallery-person').locator('option').count(), 32);
     await id('gallery-person').selectOption({index: 4}); await id('gallery-zoom').selectOption('portrait');
     await click(id('gallery-walk')); assert.equal(await id('gallery-walk').getAttribute('aria-pressed'),'true');
     assert(await id('gallery-error').isHidden()); await assertFit();
@@ -172,13 +172,25 @@ async function testConflictAndFallback(url) {
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined,
     headless:true, args:['--disable-webgl','--mute-audio']});
   try {
-    const ctx = await browser.newContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
-    const errors = [];
-    ctx.on('page', p => {
-      p.setDefaultTimeout(45000);
-      p.on('pageerror', e=>errors.push(String(e)));
-      p.on('console', m=>{if(m.type()==='error')errors.push(m.text());});
-    });
+    const errors=[], external=[];let requests=0;
+    async function observedContext(options){
+      const context=await browser.newContext(options);
+      context.on('page',p=>{
+        p.setDefaultTimeout(45000);p.setDefaultNavigationTimeout(120000);
+        p.on('pageerror',e=>errors.push(String(e)));
+        p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+      });
+      context.on('request',()=>requests++);
+      context.on('requestfailed',req=>errors.push(`Failed: ${req.url()} (${req.failure()?.errorText})`));
+      context.on('response',r=>{if(r.status()>=400)errors.push(`HTTP ${r.status()}: ${r.url()}`);});
+      await context.route('**/*',route=>{
+        const u=new URL(route.request().url());
+        if(u.origin===new URL(url).origin || ['data:','blob:'].includes(u.protocol))return route.continue();
+        external.push(u.href);return route.abort();
+      });
+      return context;
+    }
+    const ctx=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
     const b=await ctx.newPage(), a=await ctx.newPage();
     for (const p of [b,a]) {await p.goto(url); await p.waitForFunction(()=>window.SchoolGame?.sim);}
     assert.match(await a.evaluate(()=>SchoolGame.renderer.mode),/^Canvas/);
@@ -207,16 +219,41 @@ async function testConflictAndFallback(url) {
     await ctx.close();
     // Virtual-time lesson scenario requires a fresh context: installed fake
     // clock is deliberately isolated from all ordinary gameplay timing tests.
-    const learningContext=await browser.newContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
+    const learningContext=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
     const lesson=await learningContext.newPage();
-    lesson.on('pageerror', e=>errors.push(String(e)));
-    lesson.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
     await lesson.goto(url);
     await lesson.waitForFunction(()=>window.SchoolGame?.sim);
     assert.match(await lesson.evaluate(()=>SchoolGame.renderer.mode),/^Canvas/);
     await require('./ui-learning-flow.cjs')({page:lesson,touch:false});
     assert.deepEqual(errors,[]);
     await learningContext.close();
+    // Fresh touch-enabled Canvas profile: extend the real scheduled-day path
+    // through upstream meal and moving support-staff interactions.
+    const support=await observedContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'no-preference',locale:'pl-PL'});
+    const staff=await support.newPage();
+    await staff.goto(url);
+    await staff.waitForFunction(()=>window.SchoolGame?.sim);
+    assert.match(await staff.evaluate(()=>SchoolGame.renderer.mode),/^Canvas/);
+    const supportFlow=require('./ui-support-flow.cjs');
+    const beforeMeal=await supportFlow({page:staff});
+    assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+    await support.close();
+    const deniedContext=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
+    // The test context receives only our own synthetic save produced above;
+    // the real app consumes it through its normal load/Continue flow.
+    await deniedContext.addInitScript(({saved,origin})=>{
+      // Initial about:blank has no authorized Storage origin. Seed only the
+      // explicitly served test document before its deferred game scripts.
+      if(location.origin===origin)localStorage.setItem('szkola-jutrzenka.sim.v2',saved);
+    },{saved:beforeMeal,origin:new URL(url).origin});
+    const denied=await deniedContext.newPage();
+    await denied.goto(url);
+    await denied.waitForFunction(()=>window.SchoolGame?.sim);
+    await supportFlow.deniedMeal({page:denied,beforeMeal});
+    assert.deepEqual(errors,[]);
+    await deniedContext.close();
+    assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+    console.log(`All Canvas paths: ${requests} local requests, ${external.length} external, ${errors.length} errors`);
   } finally {await browser.close();}
 }
 (async()=>{

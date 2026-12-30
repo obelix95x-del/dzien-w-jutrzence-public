@@ -64,8 +64,8 @@ test('pad is sampled once per frame; jump edge does not fire twelve times in cat
   const r=rig(empty,{pad});assert(r.p.getInputStatus().gamepadReady);
   pad.axes[1]=-1;pad.buttons[1]=1;const before=r.polls();
   r.tick(.1);assert.equal(r.polls(),before+1);assert(r.p.camera.y>1.65);
-  for(let i=0;i<6;i++)r.tick(.1);
-  assert.equal(r.p.camera.y,1.65);assert.equal(r.polls(),before+7);
+  for(let i=0;i<8;i++)r.tick(.1);
+  assert.equal(r.p.camera.y,1.65);assert.equal(r.polls(),before+9);
   pad.buttons[1]=0;r.tick(step);pad.buttons[1]=1;r.tick(.1);
   assert(r.p.camera.y>1.65);
   r.p.dispose();
@@ -98,4 +98,22 @@ test('guided arrival leaves selected walking teacher available on following fram
   for(let i=0;i<90;i++)r.tick(1/30);
   assert.equal(r.p.getNear(),station);assert.deepEqual(r.p.getInteractionPosition(station),position);
   r.p.dispose();
+});
+
+test('dynamic avatar station uses live npcId pose and remains available after guided arrival',()=>{
+  const actor={id:'support-test',kind:'adult',x:0,z:5,yaw:0,speed:.7,waypoints:[{x:0,z:11}]};
+  const station={id:'dialog-test',npcId:actor.id,kind:'npc',x:0,z:5,radius:1.55};
+  const r=rig({...empty,npcs:[actor],interactables:[station]});
+  for(let i=0;i<180;i++)r.tick(1/60);
+  const position=r.p.getInteractionPosition(station);
+  assert(position.z>6,'actor must leave its authored starting point');
+  r.p.setNavigationTarget(station);r.key('keydown','KeyG');
+  for(let i=0;i<220&&r.p.getNavigationStatus().active;i++)r.tick(1/15);
+  assert(!r.p.getNavigationStatus().active);assert.equal(r.p.getNear(),station);
+  const arrival=r.p.getInteractionPosition(station);
+  for(let i=0;i<120;i++)r.tick(1/30);
+  assert.deepEqual(r.p.getInteractionPosition(station),arrival,'selected actor walked away');
+  assert.equal(r.p.getNear(),station);r.p.setNavigationTarget(null);
+  assert(r.p.setRoom(0,0,0));assert(r.p.goToInteraction(station));
+  assert.equal(r.p.getNear(),station);r.p.dispose();
 });

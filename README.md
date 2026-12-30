@@ -1,6 +1,6 @@
 # Dzień w Jutrzence — fikcyjny symulator szkoły 3D
 
-Samodzielna gra edukacyjna: **29 fikcyjnych awatarów, 46 lekcji, 16 przedmiotów**, dziennik, ćwiczenia, plan dnia, warsztaty i galeria postaci. Wszystkie osoby, miejsca i plany są wymyślone. Projekt nie reprezentuje prawdziwej szkoły.
+Samodzielna gra edukacyjna: **32 fikcyjne awatary, 46 lekcji, 16 przedmiotów**, dziennik, ćwiczenia, plan dnia, warsztaty i galeria postaci. Wszystkie osoby, miejsca i plany są wymyślone. Projekt nie reprezentuje prawdziwej szkoły.
 
 ## Uruchomienie
 
@@ -15,10 +15,10 @@ Otwórz [http://localhost:8000](http://localhost:8000).
 Gra działa również bez sieci w samodzielnym pliku HTML:
 
 ```bash
-python build_offline.py --version v16
+python build_offline.py --version v16.1
 ```
 
-Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v16.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
+Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v16.1.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
 
 ## Sterowanie
 
@@ -42,6 +42,8 @@ npm run test:browser
 
 Opcjonalnie `CHROME_PATH` wskaże lokalną przeglądarkę Chromium. Szczegóły: [procedura QA](tests/QA.md), [architektura i kompatybilność](docs/ARCHITECTURE.md).
 
-## Wersja 16
+## Wersja 16.1 (integracja rozwojowa)
 
 Drugi punkt kontrolny reworku: podział interfejsu na moduły, niezmienny stan domenowy i jeden zapis zaliczenia lekcji, stałe kroki symulacji ruchu, indeksowane bufory 3D i referencyjne wnętrze pracowni. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md).
+
+Integracja równoległych zmian z gałęzi głównej zachowuje większy skok, trzy dodatkowe fikcyjne osoby i możliwość wybrania wirtualnego posiłku w stołówce.

@@ -4,7 +4,7 @@ const { resolve } = require('node:path');
 const { spawnSync } = require('node:child_process');
 const root = resolve(__dirname, '..');
 const suites = readdirSync(resolve(root, 'tests'))
-  .filter(name => name.endsWith('.cjs') && !['qa-browser.cjs', 'ui-journal-flow.cjs', 'ui-learning-flow.cjs'].includes(name)).sort();
+  .filter(name => name.endsWith('.cjs') && !['qa-browser.cjs', 'ui-journal-flow.cjs', 'ui-learning-flow.cjs', 'ui-support-flow.cjs'].includes(name)).sort();
 let failures = 0;
 for (const name of suites) {
   const start = Date.now();

@@ -51,5 +51,5 @@ p.setNavigationTarget(a);guide();for(let i=0;i<15;i++)p.update(1/30,true);
 assert(p.setTeachingSubject('it')>0);assert(!p.getNavigationStatus().active);
 reach(a);p.setNavigationTarget(k);guide();for(let i=0;i<20;i++)p.update(1/30,true);
 assert(p.setTeachingSubject('biology')>0);assert(!p.getNavigationStatus().active);reach(k);
-p.setTeachingSubject(null);p.dispose();
+p.setTeachingSubject(null);assert.equal(cases,w.interactables.length*origins.length+2);p.dispose();
 console.log({guidedArrivals:cases,destinations:w.interactables.length,origins:origins.length,stairs,simulationSteps:steps,collisionSamples});

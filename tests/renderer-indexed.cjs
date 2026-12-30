@@ -35,6 +35,7 @@ const repeated=new Float32Array(200001*12);
 assert.equal(roundTrip(repeated).parts.length,2,'cap index count as well as unique vertices');
 global.window=global;
 for(const f of ['faculty','world','character-profiles','character-head','character-body'])require('../dist/'+f+'.js');
+assert.equal(SchoolWorld.npcs.length,32);
 const summary=[0,0,0].map(()=>({raw:0,packed:0}));
 for(const [i,npc] of SchoolWorld.npcs.entries())for(const [level,detail] of [.52,.83,1.34].entries()){
   const m=SchoolRenderer.inspectCharacterMesh(npc,detail,i).mesh,result=roundTrip(m),row=summary[level];
