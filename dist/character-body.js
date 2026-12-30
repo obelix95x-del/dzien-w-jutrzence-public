@@ -18,6 +18,11 @@
   const shoulderFit=fit('shoulderRatio'),waistFit=fit('waistRatio'),hipFit=fit('hipRatio');
   const dress=outfit==='blazer'||(adult&&outfit==='cardigan'),trainer=sport||hood||!adult;
   const seam=color(profile.seam,shade(outer,.79)),lining=color(profile.lining,shade(outer,1.08));
+  // Small, quantised dye variation represents broad changes in fibre direction,
+  // not dirt or hard-edged painted shadows. It is constant across frames.
+  const fabric=profile.fabric||({blazer:'twill',cardigan:'rib-knit',sweater:'jersey',shirt:'oxford',polo:'pique',hoodie:'brushed-cotton',sports:'softshell'}[outfit]||'oxford');
+  const swatches=new Map();
+  function tone(base,step){const key=base+':'+step;if(!swatches.has(key))swatches.set(key,shade(base,1+step*.009));return swatches.get(key);}
   const signedPow=(a,q)=>Math.sign(a)*Math.pow(Math.abs(a),q);
   function bilinearNormal(b,t,u,d){const a=t.map((v,k)=>v-b[k]),c=d.map((v,k)=>v-u[k]);return norm(a[1]*c[2]-a[2]*c[1],a[2]*c[0]-a[0]*c[2],a[0]*c[1]-a[1]*c[0]);}
   const seg=(n)=>Math.max(7,Math.min(23,Math.round(n*level)));
@@ -32,11 +37,69 @@
    for(let j=0;j<N;j++){const r=rows[j],ring=[];
     for(let i=0;i<n;i++){const a=i*2*Math.PI/n,s=Math.sin(a),c=Math.cos(a),warp=(r[7]||0)*(Math.cos(3*a+.48)+.48*Math.sin(2*a-1.1));
      const p=[x+(r[3]||0)+(r[1]+warp)*signedPow(s,q),r[0]+(r[5]||0)*s+(r[6]||0)*Math.sin(2*a+.35)+(r[8]||0)*c+(r[9]||0)*c*c,z+(r[4]||0)+(r[2]+warp)*signedPow(c,q)];
-     ring.push({p,n:null});}rings.push(ring);}
+     // Modulate only the outer textile: the existing skin geometry and pigments
+     // are untouched; trim and accessories retain their defined swatches.
+     let col=hex,ao=.98;
+     if(fine&&shape?.fabric&&kind===C.cloth){
+      const texture=shape.fabric,angle=Math.cos(2*a+.15);
+      const rib=texture==='rib-knit'||texture==='jersey';
+      const warp=rib?Math.sin(a*4+.4)*.85:Math.cos(a*2-.5+r[0]*2.1)*.7;
+      const folds=Math.sin(r[0]*13+a*3.1)*.9+Math.cos(r[0]*23-a*2.7)*.4;
+      const textile=texture==='softshell'?.55:texture==='twill'?.72:1;
+      col=tone(hex,clamp(Math.round(textile*(1.15*angle+warp+folds)),-3,3));
+      ao=clamp(.98-(r[6]?Math.max(0,Math.sin(2*a+.35)*r[6]*3):0),.94,.98);
+     }
+     ring.push({p,n:null,col,ao});}rings.push(ring);}
    for(let j=0;j<N;j++)for(let i=0;i<n;i++){const p=rings[j][i],lo=rings[Math.max(0,j-1)][i],hi=rings[Math.min(N-1,j+1)][i];
     p.n=bilinearNormal(rings[j][(i+n-1)%n].p,rings[j][(i+1)%n].p,lo.p,hi.p);}
-   function v(e,col=hex,ao=.96){put(e.p,e.n,col,kind,ao,bone);}
-   for(let j=1;j<N;j++)for(let i=0;i<n;i++){const k=(i+1)%n;const quad=[rings[j-1][i],rings[j-1][k],rings[j][k],rings[j][i]];for(let t of [0,1,2,0,2,3])v(quad[t],hex,j===1?.92:.98);}
+   function v(e,ao=.98){put(e.p,e.n,e.col,kind,Math.min(e.ao,ao),bone);}
+   for(let j=1;j<N;j++)for(let i=0;i<n;i++){const k=(i+1)%n;const quad=[rings[j-1][i],rings[j-1][k],rings[j][k],rings[j][i]];for(let t of [0,1,2,0,2,3])v(quad[t],j===1?.92:.98);}
+   // Fit seams to the actual sampled surface (even at differing LODs).
+   // The strip follows one ring edge exactly on each side so every stitch
+   // remains within the same garment bone and never floats over an elbow.
+   function seamStrip(row,left,right,pigment,offset=.0012){
+    // Work in the narrow interval of ONE ring cell. Split at the original
+    // triangle diagonal u=v: a bilinear quad here would cut through a fold.
+    const cell=Math.floor(left),u0=left-cell,u1=right-cell;
+    const i0=(cell%n+n)%n,i1=(i0+1)%n;
+    const A=rings[row-1][i0],B=rings[row-1][i1],D=rings[row][i0],E=rings[row][i1];
+    const sample=(u,v)=>{
+     const q=v<=u?[A,B,E]:[A,D,E],w=v<=u?[1-u,u-v,v]:[1-v,v-u,u];
+     const normal=norm(...A.n.map((_,k)=>q.reduce((n,e,j)=>n+e.n[k]*w[j],0)));
+     return {p:A.p.map((_,k)=>q.reduce((n,e,j)=>n+e.p[k]*w[j],0)+offset*normal[k]),n:normal};
+    };
+    const poly=points=>{
+     for(let k=1;k+1<points.length;k++){
+      const a=points[0],b=points[k],c=points[k+1];
+      if(Math.abs((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]))<1e-8)continue;
+      for(const q of [a,b,c]){const e=sample(q[0],q[1]);put(e.p,e.n,pigment,kind,.97,bone);}
+     }
+    };
+    poly([[u0,0],[u1,0],[u1,u1],[u0,u0]]);
+    poly([[u0,u0],[u1,u1],[u1,1],[u0,1]]);
+   }
+   function edgeTrack(turn,from,to,w0,pigment){
+    const index=Math.round(turn*n);
+    for(let j=from+1;j<=to;j++){
+     const rr=rows[j],ra=rows[j-1],len=Math.max(.025,(rr[1]+rr[2]+ra[1]+ra[2])*.25);
+     const span=Math.min(.18,w0*n/(2*Math.PI*len));
+     seamStrip(j,index-span,index,pigment,.0014);
+     seamStrip(j,index,index+span,pigment,.0014);
+    }
+   }
+   if(fine&&shape?.tracks)for(const t of shape.tracks){
+    const [turn,start,end,mult=.92]=t;
+    edgeTrack(turn,clamp(start,0,N-2),clamp(end,1,N-1),high?.0021:.0017,shade(hex,mult));
+   }
+   // The mild colour changes around actual hems and edge stitching are more
+   // readable close up than an enormous polygon count of individual threads.
+   if(high&&shape?.hemBand){
+    const [r0,r1]=shape.hemBand,start=clamp(r0,0,N-2),end=clamp(r1,1,N-1);
+    const fac=shape.fabric==='rib-knit'||shape.fabric==='brushed-cotton';
+    for(let j=start+1;j<=end;j++)for(let i=0;i<n;i+=(fac?1:2)){
+     seamStrip(j,i+.13,i+(fac?.24:.42),shade(hex,fac?.93:.96),.001);
+    }
+   }
    if(cap)for(const e of [0,N-1]){const r=rows[e],normal=[0,e===0?-1:1,0],center=[x+(r[3]||0),r[0],z+(r[4]||0)];for(let i=0;i<n;i++){const k=(i+1)%n;for(let p of e===0?[center,rings[e][k].p,rings[e][i].p]:[center,rings[e][i].p,rings[e][k].p])put(p,normal,shade(hex,.94),kind,.94,bone);}}
   }
   function oval(x,y,z,rx,ry,rz,c,kind,bone=0,n=10){tube(x,z,[[y-ry,.001,.001],[y-ry*.68,rx*.74,rz*.74],[y,rx,rz],[y+ry*.68,rx*.74,rz*.74],[y+ry,.001,.001]],c,kind,bone,n);}
@@ -44,8 +107,6 @@
   function quad(a,b,c,d,col,kind=C.cloth,bone=0){face([a,b,c],col,kind,bone);face([a,c,d],col,kind,bone);}
   function prism(x,y,z,w,h,d,c,kind=C.cloth,bone=0){const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2,k=z-d/2,f=z+d/2;
    const P=[[l,b,k],[r,b,k],[r,t,k],[l,t,k],[l,b,f],[r,b,f],[r,t,f],[l,t,f]];for(let q of [[4,5,6,7],[1,0,3,2],[0,4,7,3],[5,1,2,6],[3,7,6,2],[0,1,5,4]])quad(...q.map(i=>P[i]),c,kind,bone);}
-  function ribbon(points,w,col,kind=C.cloth,bone=0){for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;const ox=-dy/l*w/2,oy=dx/l*w/2;
-   quad([a[0]-ox,a[1]-oy,a[2]],[b[0]-ox,b[1]-oy,b[2]],[b[0]+ox,b[1]+oy,b[2]],[a[0]+ox,a[1]+oy,a[2]],col,kind,bone);}}
   // The foot is sculpted along its length, not an oval piled on an oval:
   // distinct heel counter, arched instep, toe spring and asymmetric toe box.
   function shoe(s,b,cx){const length=adult?1:.95,wid=Math.sqrt(width),base=trainer?.032:.025;
@@ -60,7 +121,12 @@
     for(let j=1;j<rows.length;j++)for(let i=1;i<=points;i++){const cell=[rows[j-1][i-1],rows[j-1][i],rows[j][i],rows[j][i-1]];for(let t of [0,1,2,0,2,3]){const e=cell[t];put(e.p,e.n,material,C.shoe,.97,b);}}}
    shell(arch,across,shoes);
    for(let j=1;j<sections.length;j++){let a=sections[j-1],d=sections[j];
-    for(let side of [-1,1]){let A=rim(a,side),D=rim(d,side);let a1=[A[0],a.bottom,A[2]],d1=[D[0],d.bottom,D[2]],f=[a1,d1,D,A];if(side>0)f.reverse();quad(...f,sole,C.shoe,b);}
+    for(let side of [-1,1]){let A=rim(a,side),D=rim(d,side);let a1=[A[0],a.bottom,A[2]],d1=[D[0],d.bottom,D[2]],f=[a1,d1,D,A];if(side>0)f.reverse();quad(...f,sole,C.shoe,b);
+     if(fine){
+      const T=(P,Q,t)=>P.map((v,i)=>v+(Q[i]-v)*t+(i===0?side*.0006:0));
+      const q=[T(a1,A,.68),T(d1,D,.68),T(d1,D,.78),T(a1,A,.78)];
+      if(side>0)q.reverse();quad(...q,shade(sole,.82),C.shoe,b);
+     }}
     quad([cx+a.dx+a.rx,a.bottom,a.z],[cx+d.dx+d.rx,d.bottom,d.z],[cx+d.dx-d.rx,d.bottom,d.z],[cx+a.dx-a.rx,a.bottom,a.z],sole,C.shoe,b);
    }
    for(const g of [sections[0],sections.at(-1)]){let R=rim(g,1),L=rim(g,-1),bottom=[R[0],g.bottom,g.z],bottomL=[L[0],g.bottom,g.z];let cap=[R,L,bottomL,bottom];if(g===sections[0])cap.reverse();quad(...cap,sole,C.shoe,b);for(let i=0;i<across;i++){let p=arch(g,Math.cos(i*Math.PI/across)),n=arch(g,Math.cos((i+1)*Math.PI/across));let f=[rim(g,0),p,n];if(g===sections[0])f.reverse();face(f,shoes,C.shoe,b);}}
@@ -76,9 +142,9 @@
   const hipX=.092*width*hipFit,ankle=.091*width;
   tube(0,0,[[.758,.159*width*hipFit,.101,0,-.008,0,0,0,0,.048],[.829,.181*width*hipFit,.121*(1+.19*fullness),0,-.008],[.872,.184*width*hipFit,.119*(1+.21*fullness)],[.907,.174*width*hipFit,.11*(1+.20*fullness)]],pants,C.cloth,0,14,true,{q:.92});
   for(const s of [-1,1]){const b=s<0?1:2;const strideX=ankle-hipX,loose=sport?1.07:dress?.955:1.;const leg=(r)=>r*width*loose;
-   tube(s*hipX,-.006,[[.103,leg(.050),.057,s*strideX,-.001,s*.005,.004],[.133,leg(.056),.06,s*strideX,-.005,-s*.008,.005,.002],[.157,leg(.05),.057,s*strideX,-.007,s*.008,.003],[.200,leg(.050),.057,s*strideX,-.014],[.31,leg(.061),.073,s*.004,-.023],[.385,leg(.066),.080,s*.004,-.021],[.455,leg(.059),.063,-s*.002,-.009],[.484,leg(.064),.069,-s*.003,.001,-s*.010,.006,.003],[.507,leg(.062),.075,-s*.004,.004,s*.009,-.007],[.545,leg(.067),.078,-s*.004,0],[.64,leg(.076),.092,0,-.006],[.77,leg(.087),.107,0,-.013],[.851,leg(.087),.102,0,-.013]],pants,C.cloth,b,12,true,{q:trainer?.96:.92});
+   tube(s*hipX,-.006,[[.103,leg(.050),.057,s*strideX,-.001,s*.005,.004],[.133,leg(.056),.06,s*strideX,-.005,-s*.008,.005,.002],[.157,leg(.05),.057,s*strideX,-.007,s*.008,.003],[.200,leg(.050),.057,s*strideX,-.014],[.31,leg(.061),.073,s*.004,-.023],[.385,leg(.066),.080,s*.004,-.021],[.455,leg(.059),.063,-s*.002,-.009],[.484,leg(.064),.069,-s*.003,.001,-s*.010,.006,.003],[.507,leg(.062),.075,-s*.004,.004,s*.009,-.007],[.545,leg(.067),.078,-s*.004,0],[.64,leg(.076),.092,0,-.006],[.77,leg(.087),.107,0,-.013],[.851,leg(.087),.102,0,-.013]],pants,C.cloth,b,12,true,{q:trainer?.96:.92,fabric:'twill',
+     tracks:[[s<0?.75:.25,1,11,.88],[s<0?.25:.75,2,11,.95]],hemBand:[0,1]});
    shoe(s,b,s*ankle);
-   if(fine){ribbon([[s*(ankle+.049),.151, .012],[s*(ankle+.049),.22,.012],[s*(hipX+.064),.37,.012],[s*(hipX+.060),.48,.016],[s*(hipX+.073),.64,.019],[s*(hipX+.083),.77,.018]],.0028,shade(pants,.86),C.cloth,b);}
    if(sport){for(let k=0;k<2;k++){const a=s*(hipX+leg(.075)),dx=s*.0035*k;quad([a+dx,.61,.006],[a+dx,.70,.006],[a+dx,.70,.015],[a+dx,.61,.015],accent,C.cloth,b);}}
   }
   // Distinct shoulder/waist/hip ratios and garment-specific ease contribute
@@ -89,7 +155,7 @@
   // rather than simply scaling the shoulders or stretching the head.
   for(const row of torsoRows){const y=row[0],mid=Math.exp(-Math.pow((y-1.005)/.185,2));row[1]*=1+.22*fullness*mid;row[2]*=1+.38*fullness*mid;row[4]+=.025*fullness*mid;}
   const tq=outfit==='blazer'?.84:hood?.93:.89;
-  tube(0,0,torsoRows,outer,C.cloth,0,high?22:18,true,{q:tq});
+  tube(0,0,torsoRows,outer,C.cloth,0,high?22:18,true,{q:tq,fabric,tracks:[[.25,1,7,.93],[.75,1,7,.93]],hemBand:knit?[0,1]:null});
   tube(0,.002,[[1.403,.044*width,.040],[1.435,.057*width,.056],[1.46,.06*width,.060],[1.489,.067*width,.069],[1.50,.068*width,.067]],skin,C.skin,0,14);
   // Conform front details to the torso curvature instead of floating rectangles.
   function front(x,y,off=.003){let i=1;while(i<torsoRows.length-1&&torsoRows[i][0]<y)i++;let a=torsoRows[i-1],b=torsoRows[i],t=clamp((y-a[0])/(b[0]-a[0]),0,1),rx=a[1]+(b[1]-a[1])*t,rz=a[2]+(b[2]-a[2])*t,center=(a[4]||0)+((b[4]||0)-(a[4]||0))*t;return [x,y,center+rz*Math.pow(Math.max(.008,1-Math.pow(Math.abs(x/rx),2/tq)),tq/2)+off];}
@@ -157,8 +223,8 @@
    if(short){tube(s*armX,0,armRows,skin,C.skin,b,12,true,{q:.98});}
    const sleeve=[row(.926,.034,.041,.986,wz-.002,.002),row(.946,.038,.045,.969,wz-.003,.004),row(.961,.036,.043,.962,wz-.007,-.001),row(1.018,.046,.054,.89,wz-.019,-.002),row(1.076,.05,.051,.79,-.014,-.003),row(1.106,.054,.055,.746,-.021,.008,.008),row(1.122,.05,.053,.73,-.022,-.005,.004),row(1.158,.055,.06,.65,-.020),row(1.205,.061,.066,.55,-.015),row(1.253,.064,.071,.445,-.012),row(1.315,.071,.072,.272,-.008),row(1.354,.065,.067,.075,-.009),row(1.381,.049,.054,-.15,-.005),row(1.397,.03,.037,-.32,-.005),row(1.40,.015,.022,-.42,-.004)];
    const sleeveRows=short?sleeve.slice(8):sleeve;
-   tube(s*armX,0,sleeveRows,sleeveMat,C.cloth,b,12,true,{q:open?.91:.94});
-   if(!short){tube(wx,wz,[[.916,broad(.032),.037],[.928,broad(.037),.042,-offset*.02,-.002],[.949,broad(.0395),.046,-offset*.032,-.003]],shade(outer,knit?.87:.925),C.cloth,b,10,false,{q:.91});}
+   tube(s*armX,0,sleeveRows,sleeveMat,C.cloth,b,12,true,{q:open?.91:.94,fabric,tracks:[[.5,0,sleeveRows.length-3,.93]]});
+   if(!short){tube(wx,wz,[[.916,broad(.032),.037],[.928,broad(.037),.042,-offset*.02,-.002],[.949,broad(.0395),.046,-offset*.032,-.003]],shade(outer,knit?.87:.925),C.cloth,b,10,false,{q:.91,fabric,hemBand:knit?[0,2]:null});}
    else if(fine){tube(s*armX,0,[row(1.202,.061,.066,.555,-.015),row(1.211,.062,.067,.539,-.015)],shade(shirt,.90),C.cloth,b,12,false);}
    // A resting hand is thin across the palm; the four knuckles run fore–aft.
    // Silhouette and thumb exist in all LODs. Fingers are grouped at distance.

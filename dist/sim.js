@@ -2,6 +2,7 @@
 (function(root){
   'use strict';
   const VERSION=2, KEY='szkola-jutrzenka.sim.v2', PREV='szkola-jutrzenka.sim.v1', HOMEWORK_XP=4;
+  const BACKUP=KEY+'.previous';
   const labels=Object.freeze({
     math:'Matematyka',physics:'Fizyka',polish:'Język polski',english:'Język angielski',
     chemistry:'Chemia',biology:'Biologia',geography:'Geografia',history:'Historia',
@@ -102,16 +103,29 @@
       }
     }
   }
-  function cleanEvidence(h,key,n){
+  // Index once per restore. Long-running journals contain many records; looking
+  // up every topic by repeatedly scanning the whole journal stalls import.
+  const signature=(subject,id,day,correct,total)=>JSON.stringify([subject,id,day,correct,total]);
+  function evidenceIndex(n){
+    const lessons=new Set(),homework=new Set(),firstDay=new Map();
+    for(const g of n.grades){
+      lessons.add(signature(g.subject,g.lessonId,g.day,g.correct,g.total));
+      const key=reviewKey(g.subject,g.lessonId);
+      firstDay.set(key,Math.min(firstDay.get(key)??Infinity,g.day));
+    }
+    for(const h of Object.values(n.homework))if(h.done)homework.add(signature(h.subject,h.lessonId,h.completedDay,h.correct,h.total));
+    return {lessons,homework,firstDay};
+  }
+  function cleanEvidence(h,key,n,index){
     if(!h||typeof h!=='object'||Array.isArray(h)||!own(labels,h.subject)||!validId(h.lessonId)||key!==reviewKey(h.subject,h.lessonId)||
       !integer(h.day,1,n.day,0)||!['lesson','homework','practice'].includes(h.source))return null;
     const total=integer(h.total,1,10000,0),correct=integer(h.correct,0,total,-1);
     if(!total||correct<0)return null;
     const candidate=n.reviewEvidence[key];
     if(!candidate||candidate.day>h.day)return null;
-    if(h.source==='lesson'&&!n.grades.some(g=>g.subject===h.subject&&g.lessonId===h.lessonId&&g.day===h.day&&g.correct===correct&&g.total===total))return null;
-    if(h.source==='homework'&&!Object.values(n.homework).some(x=>x.done&&x.subject===h.subject&&x.lessonId===h.lessonId&&x.completedDay===h.day&&x.correct===correct&&x.total===total))return null;
-    if(h.source==='practice'&&!n.grades.some(g=>g.subject===h.subject&&g.lessonId===h.lessonId&&g.day<=h.day))return null;
+    if(h.source==='practice'){
+      if((index.firstDay.get(key)??Infinity)>h.day)return null;
+    }else if(!index[h.source==='lesson'?'lessons':'homework'].has(signature(h.subject,h.lessonId,h.day,correct,total)))return null;
     return evidence(h.subject,h.lessonId,h.source,h.day,correct,total);
   }
   function clean(raw){
@@ -164,15 +178,16 @@
       if(h){n.homework[k]=h;if(h.done)n.xp+=HOMEWORK_XP;}
     }
     latestEvidence(n);
+    const index=evidenceIndex(n);
     for(const k of Object.keys(r.reviewEvidence||{})){
-      const e=cleanEvidence(r.reviewEvidence[k],k,n);
+      const e=cleanEvidence(r.reviewEvidence[k],k,n,index);
       if(e)n.reviewEvidence[k]=e;
     }
     return n;
   }
   function create(storage){
     if(storage===undefined){try{storage=root.localStorage;}catch(_){storage=null;}}
-    let s=fresh(), persistence='empty';
+    let s=fresh(), persistence='empty', lastGood=null, recovered=false;
     function getSchedule(day=s.day){const index=(integer(day,1,1000000,s.day)-1)%5;return cycle[index].map((subject,i)=>({subject,title:labels[subject],time:starts[i],end:ends[i],period:i}));}
     function current(){
       if(s.phase==='done')return null;
@@ -222,17 +237,34 @@
     }
     function save(){
       try{if(!storage||typeof storage.setItem!=='function')throw 0;
-        storage.setItem(KEY,JSON.stringify(s));persistence='saved';return true;
+        const text=JSON.stringify(s);
+        storage.setItem(KEY,text); // atomic; only rotate after the primary write succeeds
+        if(lastGood!==text){try{storage.setItem(BACKUP,lastGood||text);}catch(_){/* Optional if storage is nearly full. */}}
+        lastGood=text;persistence='saved';return true;
       }catch(_){persistence='unavailable';return false;}
     }
     function load(){
       try{
         if(!storage||typeof storage.getItem!=='function')throw 0;
         let found=false;
-        for(const key of [KEY,PREV]){
+        for(const key of [KEY,BACKUP,PREV]){
           const txt=storage.getItem(key);if(!txt)continue;found=true;
-          let n=null;try{n=clean(JSON.parse(txt));}catch(_){}
-          if(n){s=n;persistence='saved';if(key===PREV && save())try{storage.removeItem(PREV);}catch(_){}return true;}
+          let n=null;try{
+            const raw=JSON.parse(txt),r=raw?.state??raw;
+            // Accept historical v1 saves as before, but don't treat a truncated
+            // v2 object such as {day:1} as newer than a complete recovery copy.
+            if(key===PREV||r?.version===1)n=clean(raw);
+            else if(Array.isArray(r?.grades)&&integer(r?.xp,0,Number.MAX_SAFE_INTEGER,-1)>=0&&
+              integer(r.period,0,4,-1)>=0&&['lesson','break','done'].includes(r.phase)&&['free','school'].includes(r.mode)){
+              n=clean(raw);
+              if(n&&r.grades.length!==n.grades.length)n=null;
+            }
+          }catch(_){}
+          if(n){
+            s=n;lastGood=JSON.stringify(s);persistence='saved';recovered=key===BACKUP;
+            if(key!==KEY&&save()&&key===PREV)try{storage.removeItem(PREV);}catch(_){}
+            return true;
+          }
         }
         persistence=found?'invalid':'empty';return false;
       }catch(_){persistence='unavailable';return false;}
@@ -258,14 +290,20 @@
       const maps=['completed','activities','attendance','breakActivities','breakVisits','npcVisits','homework','reviewEvidence'];
       for(const field of maps)if(own(r,field)&&!object(r[field]))return fail('invalid-state');
       let n;try{n=clean(raw);}catch(_){return fail('invalid-state');}
-      if(!n||n.grades.length!==r.grades.length)return fail('invalid-progress');
+      if(!n||n.grades.length!==r.grades.length||r.grades.some(g=>integer(g.period,0,4,-1)<0&&!(versions[0]===1&&g.period===undefined)))return fail('invalid-progress');
+      // In v2 the completion cache is optional on import, but if present it
+      // must agree with the actual grades. Never trust a client-supplied XP sum.
+      if(versions[0]===VERSION&&r.completed){
+        const keys=Object.keys(r.completed);
+        if(keys.length!==n.grades.length||keys.some(k=>r.completed[k]!==true||!own(n.completed,k)))return fail('invalid-progress');
+      }
       // Don't silently strip malformed imported activity/goal records. Rebuild XP
       // and lesson completion keys from validated entries to prevent duplicate credit.
       for(const field of maps.slice(1))if(r[field]&&Object.keys(n[field]).length!==Object.keys(r[field]).length)return fail('invalid-progress');
       if(r.reviewEvidence)for(const k of Object.keys(r.reviewEvidence)){
         if(!sameEvidence(r.reviewEvidence[k],n.reviewEvidence[k]))return fail('invalid-progress');
       }
-      s=n;
+      s=n;recovered=false;
       const persisted=save();
       return {ok:true,persisted,day:s.day,period:s.period,phase:s.phase};
     }
@@ -304,12 +342,60 @@
         homeworkAssigned:assigned.length,homeworkCompleted:homeworkCompleted.length,homeworkPending:assigned.filter(h=>!h.done).length,
         reviewCount:reviewTopics.length};
     }
+    // Optional lifetime goals. Their evidence already exists in old v2 saves,
+    // so migration never grants artificial points and a repeat cannot farm XP.
+    function getMilestones(){
+      const topics=new Set(),first=new Map(),last=new Map();
+      for(const g of s.grades){
+        const key=reviewKey(g.subject,g.lessonId);topics.add(key);
+        first.set(key,Math.min(first.get(key)??Infinity,g.day));
+        last.set(key,Math.max(last.get(key)??0,g.day));
+      }
+      let worked=0;
+      for(const h of Object.values(s.homework))if(h.done){
+        worked++;const key=reviewKey(h.subject,h.lessonId);
+        last.set(key,Math.max(last.get(key)??0,h.completedDay));
+      }
+      for(const [key,e] of Object.entries(s.reviewEvidence))last.set(key,Math.max(last.get(key)??0,e.day));
+      const spaced=Array.from(first).filter(([id,start])=>last.get(id)>start).length;
+      const applied=new Set(Object.keys(s.activities).map(k=>k.split('|')[1]).filter(x=>['circuit','library-practical','english-practical','canteen-practical'].includes(x))).size;
+      return [
+        ['trail-topics','Odkrywca tematów','Ukończ trzy różne tematy. Mogą pochodzić z tego samego przedmiotu.',topics.size,3],
+        ['trail-work','Trening samodzielny','Wykonaj dwa dobrowolne zadania domowe. Liczy się próba, nie ocena.',worked,2],
+        ['trail-practice','Od teorii do praktyki','Wypróbuj dwie różne pracownie: obwód, bibliotekę, angielski lub stołówkę.',applied,2],
+        ['trail-spaced','Powrót po przerwie','W innym dniu gry wróć do ukończonego tematu: wykonaj powtórkę, ukończ lekcję ponownie albo zrób jej zadanie domowe.',spaced,1]
+      ].map(([id,title,description,n,target])=>({id,title,description,progress:Math.min(n,target),target,earned:n>=target}));
+    }
+    function getLearningTrail(){
+      const milestones=getMilestones(),catalog=Array.isArray(root.SchoolLessons?.subjects)?root.SchoolLessons.subjects:null;
+      const findSubject=id=>catalog?.find(sub=>sub.id===id);
+      const review=getReviewList(1)[0],nextHomework=getHomework().find(h=>!h.done&&(!catalog||findSubject(h.subject)?.lessons.some(l=>l.id===h.lessonId)));
+      let next;
+      if(review){
+        next={kind:'review',subject:review.subject,lessonId:review.lessonId,label:'Wróć do tematu: '+(findSubject(review.subject)?.lessons.find(l=>l.id===review.lessonId)?.title||labels[review.subject]),
+          reason:'Ostatnia próba: '+review.correct+' z '+review.total+' poprawnych odpowiedzi. Powtórka nie wystawia oceny.'};
+      }else if(nextHomework){
+        next={kind:'homework',subject:nextHomework.subject,lessonId:nextHomework.lessonId,homeworkId:nextHomework.id,label:'Spróbuj zadania: '+labels[nextHomework.subject],
+          reason:'Zadanie nawiązuje do ukończonej lekcji. Możesz je wykonać bez terminu i bez dodatkowej oceny.'};
+      }else{
+        const active=current(),subject=s.mode==='school'&&active?.phase==='lesson'?active.subject:null;
+        const unseen=sub=>sub?.lessons?.find(l=>!own(s.reviewEvidence,reviewKey(sub.id,l.id)));
+        const chosen=subject?findSubject(subject):catalog?.find(sub=>unseen(sub));
+        const lesson=unseen(chosen);
+        if(s.phase!=='done'||s.mode==='free'){
+          if(lesson||subject&&!catalog)next={kind:'lesson',subject:chosen?.id||subject,...(lesson?{lessonId:lesson.id}:{}),label:'Zacznij: '+(lesson?.title||labels[subject]),
+            reason:subject?'To temat z przedmiotu w bieżącym planie gry.':'To temat, którego jeszcze nie było w Twoim dzienniku.'};
+        }
+        if(!next)next={kind:'explore',subject:null,label:s.phase==='done'&&s.mode==='school'?'Zacznij kolejny dzień':'Wypróbuj pracownię',reason:s.phase==='done'&&s.mode==='school'?'Plan na dziś się zakończył. Kolejny dzień rozpoczynasz w dzienniku.':'Wybierz doświadczenie praktyczne lub wróć do poznanej lekcji we własnym tempie.'};
+      }
+      return {milestones,next};
+    }
     function getAchievements(){
       const flags=[
         s.grades.length>0,s.grades.some(g=>g.correct===g.total),new Set(s.grades.map(g=>g.subject)).size>=5,
         new Set(s.grades.map(g=>g.day)).size>=5,new Set(Object.keys(s.activities).map(k=>k.split('|')[1])).size>=3,
         Object.keys(s.attendance).some(k=>getDailyGoals(Number(k.split('|')[0])).every(g=>g.done))];
-      return badges.map(([id,title,description],i)=>({id,title,description,earned:flags[i]}));
+      return badges.map(([id,title,description],i)=>({id,title,description,earned:flags[i]})).concat(getMilestones());
     }
     function getHomework(day){
       const rows=Object.values(s.homework);
@@ -405,7 +491,7 @@
       const grades=s.grades.map(g=>({...g}));const n=grades.length,homework=getHomework();
       return {day:s.day,dayName:days[(s.day-1)%5],period:s.period,phase:s.phase,xp:s.xp,grades,completedCount:n,
         average:n?Math.round(grades.reduce((a,g)=>a+g.grade,0)*100/n)/100:null,
-        achievements:getAchievements(),dailyGoals:getDailyGoals(),activitiesCount:Object.keys(s.activities).length,homeworkPending:homework.filter(h=>!h.done).length,homeworkCompleted:homework.filter(h=>h.done).length,reviewCount:reviewCandidates().length,persistence};
+        achievements:getAchievements(),dailyGoals:getDailyGoals(),activitiesCount:Object.keys(s.activities).length,homeworkPending:homework.filter(h=>!h.done).length,homeworkCompleted:homework.filter(h=>h.done).length,reviewCount:reviewCandidates().length,persistence,recoveredFromBackup:recovered};
     }
     function recordLesson(input){
       const e=buildEntry(input,s.day,s.period);
@@ -462,11 +548,11 @@
       return res;
     }
     function reset(){
-      s=fresh();try{if(!storage)throw 0;storage.removeItem(KEY);storage.removeItem(PREV);persistence='empty';}catch(_){persistence='unavailable';}
+      s=fresh();lastGood=null;recovered=false;try{if(!storage)throw 0;storage.removeItem(KEY);storage.removeItem(BACKUP);storage.removeItem(PREV);persistence='empty';}catch(_){persistence='unavailable';}
       return current();
     }
     load();
-    return {get state(){return s;},get persistence(){return persistence;},current,getSchedule,getStats,getAchievements,getDailyGoals,getWeekReport,getHomework,completeHomework,getReviewList,recordReview,getTeacherActivity,getSubjectProgress,getDayEvents,getDaySummary,
+    return {get state(){return s;},get persistence(){return persistence;},current,getSchedule,getStats,getAchievements,getLearningTrail,getDailyGoals,getWeekReport,getHomework,completeHomework,getReviewList,recordReview,getTeacherActivity,getSubjectProgress,getDayEvents,getDaySummary,
       save,load,exportSave,importSave,reset,startDay,nextPeriod,setMode,recordLesson,answer:recordLesson,markActivity};
   }
   root.SchoolSim=Object.freeze({create,version:VERSION,storageKey:KEY});

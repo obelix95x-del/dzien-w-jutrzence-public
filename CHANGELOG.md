@@ -55,3 +55,10 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 
 ## v26 — 30 grudnia 2026
 - Dwie fikcyjne postacie uzyskały pełniejsze, naturalne proporcje: większa objętość tułowia, bioder i talii oraz dopasowanie ubrań. Pozostałe profile, twarze, lekcje i zapis bez zmian.
+
+## v27 — 30 grudnia 2026
+- Dodano katalog treningowy: wszystkie 46 tematów dostępne bez ocen, zmiany XP i upływu dnia, z wyszukiwaniem oraz filtrem przedmiotu. Osobne 46 ćwiczeń z podpowiedziami i rozwiązaniami.
+- Cztery cele Szlaku nauki, rekomendacja kolejnego działania i odzyskiwanie poprzedniej lokalnej kopii przy uszkodzeniu zapisu.
+- Dopracowane oświetlenie, niebo, materiały oraz obniżenie kosztu grafiki; płynny obrót i regulacja przybliżenia galerii, detale odzieży fikcyjnych awatarów w ujęciach bliskich.
+- Projektant fikcyjnej sali: trzy autorskie aranżacje, materiały podłogi, wygodniejsze sterowanie dotykowe, cofanie i bezpieczniejszy import. Dostępny bezpośrednio ze strony startowej.
+- Poprawione mobilne przyciski, układ interfejsu i nawigacja klawiaturą. Zachowana fikcyjna geografia, anonimowość postaci oraz kompatybilność poprzednich zapisów.
