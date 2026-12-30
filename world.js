@@ -475,7 +475,7 @@ plaque(4.0,3.10,-.18,0,-1,2.66,.44,'WITAJ W GRZE!',P.white,'#567b72');
 for(let i=0;i<5;i++){const zc=(i+.5)*S;lamp(0,zc);b(0,H-.22,zc+3.4,5.8,.22,.27,'#cebfa7','roof');
  for(const s of [-1,1]){const z=zc+2.77;for(let j=0;j<3;j++){const zz=z+(j-1)*.52;const c=['#719991','#8ca69c','#a6bbaa'][(i+j)%3];b(s*(C-.28),.92,zz,.41,1.64,.49,c);b(s*(C-.515),1.10,zz+.14,.042,.14,.037,P.ink);b(s*(C-.51),1.57,zz,.035,.038,.20,P.ink);}block(s*(C-.28),z,.46,1.55);}
 }
-solid(0,H/2,L,2*C,H,.19,P.milk);plaque(0,2.19,L-.14,0,-1,3.64,.76,'KLUB ODKRYWCÓW',P.white,P.pine);bench(0,L-.55,2.6);
+solid(0,H/2,L,2*C,H,.19,P.milk);plaque(0,2.19,L-.14,0,-1,3.64,.76,'KLUB ODKRYWCÓW',P.white,P.pine);bench(8.75,L-.55,2.6);
 plaque(-1.48,1.87,L-.14,0,-1,.75,.49,'✦',P.ink,P.sun);
 b(1.70,2.76,L-.16,1.05,.32,.045,'#f8f4e7','sign');b(1.70,2.44,L-.16,1.05,.32,.045,'#c93b53','sign');
 plaque(-1.36,2.85,L-.14,0,-1,1.65,.42,'SZACUNEK · POMOC',P.white,'#547668');
@@ -494,7 +494,7 @@ point('dyrekcja','director','Dyrekcja (w grze)',-.93,receptionZ,1.35,'Fikcyjny p
 point('gazetka','notice','Przeczytaj szkolną gazetkę',1.45,2.0,1.4,'Ogłoszenia szkolnego świata, plan dnia i wiadomości dla klasy ósmej.');
 plaque(C-.14,1.67,1.23,-1,0,1.55,.76,'GAZETKA',P.ink,'#e3bf83');
 point('dyzur','desk','Porozmawiaj przy dyżurce',-1.72,12.12,1.30,'Tu można złapać oddech i dowiedzieć się, dokąd pójść dalej.');
-point('klub','rest','Przerwa w klubie odkrywców',0,40.5,1.70,'Długa ławka przy szkolnej galerii. Dobry przystanek między lekcjami.');
+point('klub','rest','Przerwa w klubie odkrywców',8.75,40.5,1.70,'Długa ławka przy szkolnej galerii. Dobry przystanek między lekcjami.');
 const names=[['kalina','Kalina','Uczennica • koło fizyczne',-.92,3.85,'#d67c70',[[-.92,3.85],[-1.02,6.42],[-.96,9.20]]],['maks','Maks','Uczeń • klub czytelnika',1.45,26.8,'#799ac1',[[1.45,26.8],[1.35,30],[1.46,33.4]]],['lena','Lena','Uczennica • pracownia plastyczna',5.38,21,'#aa78a0',[[5.38,21],[7.8,21],[9.48,21]]],['tamara','Pani Tamara','Nauczycielka • koło naukowe',-10.0,4.2,'#597b9e',[[-10,4.2],[-9.50,4.2],[-7.6,4.2]]],['jan','Pan Jan','Opiekun czytelni',10.0,37.8,'#6b997b',[[10.0,37.8],[7.7,37.8],[8.5,37.8]]],['olo','Olo','Uczeń • klub sportowy',-.35,-4.18,'#d3a255',[[-.35,-4.18],[1.60,-5.75],[.40,-6.8]]]];
 for(const [id,name,role,x,z,color,wp] of names)npcs.push({id,name,role,x,z,color,waypoints:wp.map(([x,z])=>({x,z}))});
 // Named, stationary school-community encounters. Every person, club and statement is fictional.
@@ -538,11 +538,11 @@ conversation('melania','Pani Melania','Wirtualna opiekunka klubu czytelnika',9.0
   ]);
 // The upper interior is a separate logical collision layer, rendered directly above the ground floor.
 // Attach a default level tag only after the entire original ground-floor scene has been built.
-const floors=[{id:0,label:'Parter',minX:-19.8,maxX:19.8,minZ:-11.4,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:34.4,y:3.9},{id:2,label:"Schody",minX:70.57,maxX:73.43,minZ:2.65,maxZ:13.1,y:0}];
+const floors=[{id:0,label:'Parter',minX:-19.8,maxX:19.8,minZ:-11.4,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:42,y:3.9},{id:2,label:"Schody",minX:70.57,maxX:73.43,minZ:34,maxZ:40.95,y:0}];
 const lists=[boxes,colliders,rooms,interactables,npcs,signs];const split=lists.map(list=>list.length);
 for(const list of lists)for(const e of list)e.floor=0;
 // Upper floor: original fictional plan. West/east wing and an open hall with large bright windows.
-const U=43,UL=30,UR=56,UC=2.90,UZ=34.4,US=8.6,UH=3.65;
+const U=43,UL=30,UR=56,UC=2.90,UZ=42,US=8.6,UH=3.65;
 room('pietro-hol','Piętro 1 · Hol galerii',U,UZ/2,UC*2,UZ);
 room('pietro-matematyka','Piętro 1 · Pracownia matematyczna',35.05,4.30,10.10,US,'math',-Math.PI/2);
 room('pietro-fizyka','Piętro 1 · Pracownia fizyczna',50.95,4.30,10.10,US,'physics',Math.PI/2);
@@ -577,7 +577,7 @@ for(const s of [-1,1]){
 }
 for(const z of [3.3,8.2,13.2])lamp(U,z);
 plaque(U,2.18,UZ-.145,0,-1,4.2,.53,'PIĘTRO 1 · GALERIA NAUKI',P.white,P.pine);
-plaque(U,1.64,UZ-.145,0,-1,3.04,.35,'Własne tempo • Własna droga',P.ink,'#e4d7b6');bench(U,UZ-.51,2.38);
+plaque(U,1.64,UZ-.145,0,-1,3.04,.35,'Własne tempo • Własna droga',P.ink,'#e4d7b6');bench(U+7.5,UZ-.51,2.38);
 // A dedicated desk cluster and board in each upper teaching room; aisles remain broad and clear.
 for(const s of [-1,1]){
   const zc=4.3,wx=s<0?UL:UR;
@@ -689,6 +689,15 @@ for(const r of extension){const s=r.side,zc=r.z,cx=U+s*7.95,wx=s<0?UL:UR;
   const bx=wx-s*.25;b(bx,1.8,zc,.15,1.58,3.5,P.steel,'board');plaque(bx-s*.11,1.95,zc,-s,0,3.1,.55,r.desc,P.white,'#31665e');
  }else{table(50.95,zc-1.95,2.7,1.15,'#ccab82');for(const zz of [zc-2.9,zc-.98])for(const xx of [49.9,51.95])chair(xx,zz,1,'#91aca3');bookcase(55.2,zc+2.25,1,2.5);plant(54.7,zc-2.9,.85);bench(50.9,zc+2.65,2.4);plaque(55.75,2.2,zc,-1,0,3.1,.55,'POKÓJ NAUCZYCIELSKI',P.white,r.color);point('pokoj-nauczycielski','staffroom','Pokój nauczycielski',49.0,zc,1.6,'Fikcyjne pomieszczenie kadry do odpoczynku i przygotowania lekcji.');}
 }
+// Extend the upper hall to the rear stair landing, with two quiet fictional common areas.
+for(const side of [-1,1]){const cx=U+side*7.95,zc=(34.4+UZ)/2,depth=UZ-34.4,k=(depth-2.85)/2;
+ room('pietro-zacisze-'+side,side<0?'Strefa odpoczynku':'Kącik czytelniczy',cx,zc,10.10,depth);
+ solid(cx,UH/2,34.4,10.10,UH,.18,P.milk);
+ for(const zz of [34.4+k/2,UZ-k/2])solid(U+side*UC,UH/2,zz,.18,UH,k,P.milk);
+ b(U+side*UC,3.23,zc,.21,.76,2.85,P.milk,'wall');plaque(U+side*(UC-.18),3.12,zc,-side,0,2.55,.45,side<0?'STREFA ODPOCZYNKU':'KĄCIK CZYTELNICZY',P.white,P.pine);
+ table(cx,zc,1.65,.90,'#c9ae79');chair(cx-side*1.3,zc,side);lamp(cx,zc);
+ for(const dz of [-2,2]){b((side<0?UL:UR)-side*.14,2.04,zc+dz,.10,1.45,2,P.navy,'window');b((side<0?UL:UR)-side*.21,2.04,zc+dz,.05,1.30,1.85,'#b5dce1','window');}
+}
 // An additional fictional walker in the elevated gallery, always inside clear hallway circulation.
 npcs.push({id:'pietro-mila',name:'Mila',role:'Uczennica • koło odkrywców',x:44.2,z:5.7,yaw:0,color:'#91a36c',waypoints:[{x:44.2,z:5.7},{x:44.2,z:9.55},{x:44.2,z:13.6}]});
 for(let j=0;j<lists.length;j++)for(let i=split[j];i<lists[j].length;i++){const e=lists[j][i];e.floor=1;if(j===0||j===5)e.y=rnd(e.y+floors[1].y);}
@@ -778,7 +787,7 @@ for(const [id,dest] of Object.entries(relocated)){
 }
 // True stacked interior: logical floor layers are disjoint for collision checks, but the
 // rendered footprint is aligned vertically. The virtual school plan is entirely invented.
-const stair={stacked:true,lowerX:0,upperX:43,stairX:72,entryZ:2.65,exitZ:13.10,startZ:3.0,endZ:12.70,width:2.86,rise:3.9,steps:24};
+const stair={stacked:true,lowerX:0,upperX:43,stairX:72,entryZ:34.0,exitZ:40.95,startZ:34.35,endZ:40.55,width:2.86,rise:3.9,steps:24};
 function cutRect(list,filter,x0,x1,z0,z1){for(let i=list.length-1;i>=0;i--){const o=list[i];if(!filter(o))continue;const l=o.x-o.w/2,r=o.x+o.w/2,n=o.z-o.d/2,f=o.z+o.d/2;const a=Math.max(l,x0),c=Math.min(r,x1),d=Math.max(n,z0),e=Math.min(f,z1);if(c<=a||e<=d)continue;const pieces=[];for(const [xl,xr,zl,zr] of [[l,a,n,f],[c,r,n,f],[a,c,n,d],[a,c,e,f]])if(xr-xl>.005&&zr-zl>.005)pieces.push({...o,x:rnd((xl+xr)/2),z:rnd((zl+zr)/2),w:rnd(xr-xl),d:rnd(zr-zl)});list.splice(i,1,...pieces);}}
 // Open the ceiling and the upper floor slab above the fully internal stair flight.
 cutRect(boxes,o=>o.floor===0&&o.kind==='roof'&&o.y<4,-1.47,1.47,stair.entryZ,stair.exitZ);
@@ -789,7 +798,7 @@ const fB=boxes.length,fS=signs.length;
 b(43,5.725,-.13,26.2,3.55,.085,exterior.cream,'wall');b(43,4.10,-.18,26.2,.23,.09,exterior.salmon,'wall');b(43,7.40,-.18,26.5,.20,.14,exterior.inset,'wall');
 for(const x of [32.5,35.9,39.3,46.7,50.1,53.5])exteriorWindow(x,5.7,2.1,1.45);
 // Simple continuous sloped upper roof over the aligned classroom wing.
-for(let i=0;i<48;i++){const x=30+(i+.5)*26/48,h=1.2*(1-Math.abs(2*(i+.5)/48-1));b(x,7.57+h,17.2,26/48+.025,.20,34.8,exterior.roof,'roof');if(h>.03)b(x,7.5+h/2,-.12,26/48+.012,h,.20,exterior.cream,'wall');}
+for(let i=0;i<48;i++){const x=30+(i+.5)*26/48,h=1.2*(1-Math.abs(2*(i+.5)/48-1));b(x,7.57+h,UZ/2,26/48+.025,.20,UZ+.4,exterior.roof,'roof');if(h>.03)b(x,7.5+h/2,-.12,26/48+.012,h,.20,exterior.cream,'wall');}
 for(let i=fB;i<boxes.length;i++)boxes[i].floor=1;for(let i=fS;i<signs.length;i++)signs[i].floor=1;
 // The two storeys share the same visible building. The stair flight joins the halls internally.
 const nB=boxes.length,nC=colliders.length,nS=signs.length;
@@ -804,18 +813,18 @@ for(let i=nB;i<boxes.length;i++)boxes[i].floor=2;for(let i=nC;i<colliders.length
 room('schody-chodzone','Klatka schodowa w grze',72,(stair.entryZ+stair.exitZ)/2,stair.width,stair.exitZ-stair.entryZ);rooms.at(-1).floor=2;
 // Block ground-floor entry to the raised stair from the sides/rear, and protect the upper opening.
 // A player crossing the entrance plane walks onto the first tread before meeting these boxes.
-block(0,(3.03+13.10)/2,2.88,13.10-3.03);colliders.at(-1).floor=0;
-block(43,(2.65+12.70)/2,2.88,12.70-2.65);colliders.at(-1).floor=1;
+block(0,(stair.startZ+.03+stair.exitZ)/2,2.88,stair.exitZ-stair.startZ-.03);colliders.at(-1).floor=0;
+block(43,(stair.entryZ+stair.endZ)/2,2.88,stair.endZ-stair.entryZ);colliders.at(-1).floor=1;
 const guardB=boxes.length;
-for(const side of [-1,1]){const x=43+side*1.50;for(let z=2.7;z<12.7;z+=.75)b(x,4.41,z,.075,1.02,.075,P.steel);b(x,4.93,7.675,.095,.075,10.05,'#457068');b(x,4.42,7.675,.05,.06,10.05,'#8aaba2');}
-for(const x of [41.5,42.25,43,43.75,44.5])b(x,4.41,2.65,.075,1.02,.075,P.steel);b(43,4.93,2.65,3.05,.075,.09,'#457068');b(43,4.42,2.65,3.05,.055,.06,'#8aaba2');
+for(const side of [-1,1]){const x=43+side*1.50;for(let z=stair.entryZ;z<stair.endZ;z+=.62)b(x,4.41,z,.075,1.02,.075,P.steel);b(x,4.93,(stair.entryZ+stair.endZ)/2,.095,.075,stair.endZ-stair.entryZ,'#457068');b(x,4.42,(stair.entryZ+stair.endZ)/2,.05,.06,stair.endZ-stair.entryZ,'#8aaba2');}
+for(const x of [41.5,42.25,43,43.75,44.5])b(x,4.41,stair.entryZ,.075,1.02,.075,P.steel);b(43,4.93,stair.entryZ,3.05,.075,.09,'#457068');b(43,4.42,stair.entryZ,3.05,.055,.06,'#8aaba2');
 for(let i=guardB;i<boxes.length;i++)boxes[i].floor=1;
-interactables.push({id:'stairs-up',kind:'stairs',label:'Schody na piętro — idź do przodu',x:0,z:2.25,radius:1.15,floor:0,targetFloor:1,targetX:43,targetZ:13.55,targetYaw:0,description:'Wejdź na stopnie w głównym holu i idź w górę.'});
-interactables.push({id:'stairs-down',kind:'stairs',label:'Schody na parter — zejdź pieszo',x:43,z:13.55,radius:1.15,floor:1,targetFloor:0,targetX:0,targetZ:2.25,targetYaw:Math.PI,description:'Zejdź wewnętrznymi schodami do holu.'});
-plaque(-1.72,2.45,3.10,0,-1,1.45,.42,'SCHODY ↑',P.white,P.pine);boxes.at(-1).floor=0;signs.at(-1).floor=0;
-plaque(41.28,6.35,12.98,0,1,1.45,.42,'SCHODY ↓',P.white,P.pine);boxes.at(-1).floor=1;signs.at(-1).floor=1;
+interactables.push({id:'stairs-up',kind:'stairs',label:'Schody na piętro — idź do przodu',x:0,z:stair.entryZ-.40,radius:1.15,floor:0,targetFloor:1,targetX:43,targetZ:stair.exitZ+.45,targetYaw:0,description:'Idź na koniec głównego korytarza i wejdź po stopniach.'});
+interactables.push({id:'stairs-down',kind:'stairs',label:'Schody na parter — zejdź pieszo',x:43,z:stair.exitZ+.45,radius:1.15,floor:1,targetFloor:0,targetX:0,targetZ:stair.entryZ-.40,targetYaw:Math.PI,description:'Zejdź wewnętrznymi schodami do holu.'});
+plaque(-1.72,2.45,stair.startZ,0,-1,1.45,.42,'SCHODY ↑',P.white,P.pine);boxes.at(-1).floor=0;signs.at(-1).floor=0;
+plaque(41.28,6.35,stair.exitZ-.12,0,1,1.45,.42,'SCHODY ↓',P.white,P.pine);boxes.at(-1).floor=1;signs.at(-1).floor=1;
 // Relocate virtual walkers to the free side aisles around the stairwell.
-for(const [id,x] of [['kalina',-1.96],['pietro-mila',40.98],['cleaner-two',45.02]]){const n=npcs.find(p=>p.id===id);if(!n)continue;n.x=x;n.waypoints=n.waypoints.map(p=>({...p,x}));const q=interactables.find(p=>p.npcId===id);if(q)q.x=x;}
+for(const [id,x] of [['kalina',-1.00],['pietro-mila',44.2],['cleaner-two',43],['maks',1.96]]){const n=npcs.find(p=>p.id===id);if(!n)continue;n.x=x;n.waypoints=n.waypoints.map(p=>({...p,x}));const q=interactables.find(p=>p.npcId===id);if(q)q.x=x;}
 // Physical rendering coordinates. The logical charts retain all room, save and collision identifiers;
 // both sides of each seam have precisely the same physical position and height.
 function physical(p){const floor=Number.isInteger(p.floor)?p.floor:(floors.find(f=>p.x>=f.minX&&p.x<=f.maxX&&p.z>=f.minZ&&p.z<=f.maxZ)?.id??0);const shift=floor===1?43:floor===2?72:0;return {...p,x:p.x-shift,floor};}
