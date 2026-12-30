@@ -68,6 +68,13 @@ function genericProfile(npc,rand,adult){
 // A known actor must not become a pupil if the gallery requests it by ID
 // before the world instance (which carries role metadata) has been visited.
 const otherAdultIds=new Set(['tamara','jan','rozmowa-radosz','rozmowa-melania','canteen-worker','cleaner-one','cleaner-two']);
+// Isolated three-portrait design study. Fictional sculpting parameters only;
+// no real face reference, photos, data or inferred measurements.
+const portraitStudies=Object.freeze({
+ 'student-k':Object.freeze({width:1.04,depth:1.015,length:.992,jaw:.88,cheek:1.82,hollow:.85,ear:1.02,eye:1.07,open:.96,iris:1.02,brow:1.16,mouth:1.09,smile:.0050,tilt:.64,strand:.86,tailor:.95,flair:'fringe'}),
+ 'tamara':Object.freeze({width:1.02,depth:1.025,length:1.055,jaw:.92,cheek:1.95,hollow:1.42,ear:1.00,eye:1.07,open:.96,iris:1.00,brow:1.14,mouth:1.05,smile:.0028,tilt:1.07,strand:1.06,tailor:.91,flair:'sweep'}),
+ 'teacher-kappa':Object.freeze({width:1.02,depth:1.018,length:1.028,jaw:.86,cheek:1.85,hollow:1.30,ear:1.02,eye:1.08,open:1.03,iris:1.01,brow:1.18,mouth:1.08,smile:.0042,tilt:.88,strand:.92,tailor:.93,flair:'frame'})
+});
 const cache=new Map();
 const knownIds=Object.freeze(Object.keys(cast));
 function get(npc={},index=0){
@@ -86,7 +93,7 @@ function get(npc={},index=0){
  const sneaker=!adult||outfit==='sports';
  const mouthHue=mixColor(skin,'#944f52',.30+rand(37)*.13);
  const ratio=(salt,center,variation)=>Math.round((center+(rand(salt)-.5)*variation)*1000)/1000;
- const faceWidth={square:1.04,round:1.06,oval:1,narrow:.94}[faceShape];
+ const faceWidth={square:1.055,round:1.075,oval:1,narrow:.925}[faceShape];
  const profile=Object.freeze({
   id,seed,adult,fictional:true,height,build,faceShape,hairStyle,skin,hair,eyes,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,
   brow:mixColor(hair,'#493b34',.16+rand(38)*.13),lip:mouthHue,
@@ -97,7 +104,19 @@ function get(npc={},index=0){
   cheekbone:ratio(43,faceShape==='round'?1.012:1,.068),jawWidth:ratio(44,faceShape==='square'?1.022:faceShape==='narrow'?.976:1,.07),
   chinLength:ratio(45,faceShape==='round'?.987:1.005,.046),browRise:ratio(46,1,.075),
   headWidth:ratio(12,faceWidth,.08),headDepth:ratio(13,1,.12),faceLength:ratio(14,faceShape==='narrow'?1.04:faceShape==='round'?.95:1,.08),
-  eyeWidth:ratio(15,1,.2),noseWidth:ratio(16,1,.2),noseLength:ratio(17,1,.2)
+  neckRatio:ratio(47,adult?.99:.91,.12),foreheadRatio:ratio(48,faceShape==='narrow'?.96:1,.085),
+  templeRatio:ratio(49,faceShape==='square'?1.035:.985,.085),
+  eyeWidth:ratio(15,1,.2),noseWidth:ratio(16,1,.2),noseLength:ratio(17,1,.2),
+  // These are invented morphology controls, not personal measurements.
+  mouthWidth:ratio(50,faceShape==='round'?1.025:faceShape==='narrow'?.975:1,.095),
+  eyeOpenness:ratio(51,faceShape==='round'?1.025:faceShape==='square'?.985:1,.11),
+  browArc:Math.round((.0016+rand(52)*.0032)*1e5)/1e5,
+  mouthEase:Math.round((.00075+rand(53)*.0031)*1e5)/1e5,
+  noseProfile:ratio(54,1,.09),
+  hairPhase:Math.round(rand(55)*Math.PI*2*1000)/1000,
+  hairVolume:ratio(56,1,.20),
+  frameShape:['round','soft-square','oval'][Math.floor(rand(57)*3)],
+  ...(portraitStudies[id]?{portraitStudy:portraitStudies[id]}:{})
  });
  // Avoid an unbounded cache if this is called by another client with arbitrary IDs.
  if(cache.size>=128){const disposable=[...cache.keys()].find(k=>!Object.prototype.hasOwnProperty.call(cast,k));if(disposable)cache.delete(disposable);}

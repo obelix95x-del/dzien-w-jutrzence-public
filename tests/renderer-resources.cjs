@@ -199,4 +199,30 @@ for(const mode of ['webgl2','oes','manual']) {
  assert(field.data.some((v,i)=>i%4===3&&v===255),'missing interior mask');
  r.dispose();assert.equal(f.handles.size,0);
 }
+// The conservative proof only applies with explicit current standing state.
+// This measures submitted actor meshes, not browser FPS or GPU completion.
+{
+ require('../dist/render-visibility.js');
+ const f=fixture('webgl2'), camera={x:0,y:1.55,z:0,pitch:0,yaw:0,renderStanding:true};
+ const actor=SchoolWorld.npcs.find(p=>p.id==='student-k'),
+   hidden={...actor,x:0,y:0,z:6,walkBlend:0},visible={...actor,id:'unknown-visible',x:0,y:0,z:1,walkBlend:0},
+   box={kind:'wall',x:0,y:1.5,z:3,w:5,h:3,d:.2,color:'#ddd'};
+ const r=SchoolRenderer.create(f.canvas,{boxes:[box],npcs:[hidden,visible]});
+ const assertCounts=(expected)=>assert.deepEqual(r.getRenderStats().actors,expected);
+ const counts={proofEnabled:true,input:2,invalid:0,broadSkipped:0,frustumSkipped:0,wallSkipped:1,drawn:1};
+ assert.equal(r.renderFrame(camera,[hidden,visible]),'drawn');assertCounts(counts);
+ assert.equal(r.renderFrame({...camera,renderStanding:false},[hidden,visible]),'deferred');assertCounts(counts);
+ f.finish();assert.equal(r.renderFrame({...camera,renderStanding:false},[hidden,visible]),'drawn');
+ assertCounts({...counts,proofEnabled:false,wallSkipped:0,drawn:2});
+ r.render({...camera,renderStanding:undefined},[hidden,visible]);assertCounts({...counts,proofEnabled:false,wallSkipped:0,drawn:2});
+ r.render(camera,[{...hidden,seated:true},visible]);assertCounts({...counts,wallSkipped:0,drawn:2});
+ r.render(camera,[{...hidden,galleryPreview:true},visible]);assertCounts({...counts,wallSkipped:0,drawn:2});
+ r.render(camera,[{...hidden,id:'unknown-hidden'},visible]);assertCounts({...counts,wallSkipped:0,drawn:2});
+ r.render(camera,[{...hidden,x:NaN},visible]);assertCounts({...counts,invalid:1,wallSkipped:0,drawn:1});
+ r.render(camera,[hidden,visible]);assertCounts(counts);
+ f.handles.clear();f.events.get('webglcontextlost')({preventDefault(){}});
+ assert.equal(r.getRenderStats(),null);f.events.get('webglcontextrestored')();assert.equal(r.getRenderStats().actors,null);
+ assert.equal(r.renderFrame(camera,[hidden,visible]),'drawn');assertCounts(counts);
+ r.dispose();assert.equal(f.handles.size,0);
+}
 console.log('Renderer lifecycle: native VAO, OES and manual layouts passed; lazy foliage, shadow bake, context restore and disposal.');

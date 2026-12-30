@@ -68,6 +68,9 @@
     function crouchRequested(){return keys.has('KeyC')||keys.has('ControlLeft')||keys.has('ControlRight')||touchCrouch||padCrouch;}
     function isCrouched(){return crouchAmount>.05||(!freeSeat&&crouchRequested()&&jumpTime<0);}
     function stanceBlocksGuide(){return !!freeSeat||crouchRequested()||crouchAmount>.05;}
+    // Strict presentation hint for conservative renderer optimizations. Never
+    // persist a posture flag or infer standing from eye height inside a jump.
+    function getRenderStanding(){return !dead&&!lessonSeat&&!freeSeat&&jumpTime<0&&crouchAmount===0&&!crouchRequested();}
     function clearCrouch(){crouchAmount=0;touchCrouch=padCrouch=false;crouchButton?.setAttribute('aria-pressed','false');}
     function stepCrouch(dt){
       const target=!freeSeat&&crouchRequested()&&jumpTime<0?1:0;
@@ -590,7 +593,7 @@
     function setActive(active=true){if(!active){update(0,false);return false;}if(dead)return false;live=true;return allow();}
     function dispose(){if(dead)return;dead=true;clear();unlock();cancelNavigation();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
     reset();scheduleNavigation();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C (WASD) / Ctrl (strzałki) lub X / □',seat:'E / F: usiądź lub wstań',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
-    return {camera,npcs,controls,startJump,update,setActive,prepareNavigation,isCrouched,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
+    return {camera,npcs,controls,startJump,update,setActive,prepareNavigation,isCrouched,getRenderStanding,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
   }
   global.SchoolPlayer={create};
 })(window);

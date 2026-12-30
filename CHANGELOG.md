@@ -1,5 +1,12 @@
 # Zmiany w projekcie
 
+## v19 — modele, fasada i konserwatywne renderowanie, 30 grudnia 2026
+
+- Autorska geometria 33 fikcyjnych awatarów: dłonie i kontakt rekwizytów, głowy, oczy, włosy, matowe materiały i subtelny ruch głowy. Trzy wybrane profile z ciągłą konstrukcją paneli ubioru i poprawionym kształtem. Wszystkie trzy LOD oraz modele kontrolne zweryfikowane rzeczywistą galerią.
+- Dwie tablice przy wejściu w czytelnych miejscach, niewielka zintegrowana mata. Identyfikatory stacji, postaci i zachowanie kolizji bez zmian.
+- Konserwatywne pomijanie niepotrzebnego rysowania postaci na CPU przed zgłoszeniem GPU (frustum oraz pełna zasłona przez pojedynczą, rzeczywiście rysowaną nieprzezroczystą ścianę). Przy siedzeniu, kucaniu, skoku, niepewnej pozycji lub galerii zachowana ścieżka bez tej optymalizacji. Brak zmian stanów i znaczników. Identyczne piksele w kontrolowanym porównaniu cull-off/on; pierwsze pojawienie wcześniej niewidocznego modelu może kosztować więcej.
+- Liczniki rysowania dotyczą ostatniej przyjętej klatki i aktualnego piętra, nie FPS. Nie dodano globalnego cache ani workera bez potwierdzenia rzeczywistej korzyści.
+
 ## v18.1 — spójność planu, 30 grudnia 2026
 
 - Skrócony plan w dzienniku czerpie status i frekwencję z tego samego modelu co pełny dzień. Ukończona lekcja w fazie przerwy nie jest już błędnie „Przed Tobą”; widać „Ukończono”, a niezrealizowana miniona lekcja pokazuje „Minęło”. Tryb swobodny oznacza aktywny etap jako „Wstrzymano”.

@@ -1,4 +1,4 @@
-# Architektura gry — v18
+# Architektura gry — v19
 
 ## Założenia
 
@@ -14,7 +14,7 @@
 | Katalog edukacyjny | `faculty.js`, `lessons.js`, `classroom.js`, `teacher-help.js` | Stabilne klucze i wartości, brak mutacji danych katalogowych w trakcie gry. Pomoc wyszukuje wyłącznie autorski bank, nie generuje odpowiedzi. |
 | Symulacja | `sim-domain.js`, `sim-codec.js`, `sim-storage.js`, `sim-selectors.js`, `sim.js`, `classroom-clock.js`, `activities.js`, `pe-physics.js` | Postęp, nagrody, lokalny zapis, warsztaty i czas. Logika możliwa do uruchomienia w testach bez renderera. |
 | Świat i modele | `world.js`, `character-profiles.js`, `character-head.js`, `character-body.js` | Geometria fikcyjnego świata, kolizje i stabilne profile postaci. |
-| Sterowanie i grafika | `movement-core.js`, `navigation-geometry.js`, `navigation-planner.js`, `player.js`, `art-assets.js`, `renderer.js`, `character-gallery.js`, `audio.js` | Przetwarzanie wejścia, kamera, animacja i renderowanie; zasoby GPU i audio zarządzane w swoim cyklu życia. |
+| Sterowanie i grafika | `movement-core.js`, `navigation-geometry.js`, `navigation-planner.js`, `player.js`, `art-assets.js`, `render-lighting.js`, `render-pacer.js`, `render-visibility.js`, `renderer.js`, `character-gallery.js`, `audio.js` | Przetwarzanie wejścia, kamera, animacja i renderowanie; zasoby GPU i audio zarządzane w swoim cyklu życia. |
 | Interfejs | `index.html`, `style.css`, `ui-core.js`, `ui-shell.js`, `ui-journal.js/css`, `quiz-session.js`, `ui-learning.js/css`, `main.js` | Polski interfejs, orkiestracja ekranów, dziennik, interakcje i przekazywanie zdarzeń do symulacji. |
 | Narzędzia | `build_offline.py`, `scripts/`, `tests/`, `.github/workflows/` | Powtarzalny pakiet offline, automatyczne testy jednostkowe i przeglądarkowe. |
 
@@ -34,6 +34,12 @@ Moduły pozostają klasycznymi skryptami ładowanymi w jawnej kolejności w HTML
 - `getDayGuide` i `getOverview` zwracają małe modele widoku. Otwarcie przewodnika nie modyfikuje XP, frekwencji, fazy ani danych magazynu. Kliknięcie aktualnej planowej lekcji ponownie sprawdza dzień, okres, przedmiot i identyfikator; bezpośrednia ścieżka używa istniejącego pojedynczego przejścia zaliczenia, bez teleportacji/stanu siedzenia podczas nauki.
 - `navigation-geometry` odpowiada za ograniczenia i testy geometrii; `navigation-planner` buduje deterministyczne pola nawigacyjne z ograniczoną liczbą zadań przygotowawczych. `player` nadal obsługuje wejście, stałe kroki, stany przejściowe i ruch NPC. Kucanie/siedzenie nie aktywują automatycznego prowadzenia; kamera zapisywana jest w bezpiecznej pozycji stojącej.
 - `quiz-session` jest izolowanym modelem prezentacji: mapuje możliwe losowe kolejności odpowiedzi do prawidłowych indeksów katalogu. Zatwierdzanie ocen pozostaje w jednej domenie; modele widoków nie stanowią drugiego źródła prawdy.
+
+### Konserwatywne pomijanie rysowania
+
+- `render-visibility` operuje wyłącznie na wizualnych obwiedniach bezpiecznie powiększonych względem znanych modeli postaci. Wymaga jawnej metadanej aktualnej pozycji stojącej; nie wyciąga wniosku na podstawie samej wysokości kamery. Brak flagi, kucanie, przejściowe pozycje, skok, siedzenie, galeria lub niepewna postać pozostają na poprzedniej ścieżce rysowania.
+- Test ściany stosujemy tylko do aktualnie zgłoszonej, nieprzezroczystej pojedynczej bryły, z marginesami wewnętrznymi. Nie sumujemy częściowej zasłony kilku ścian. Nie usuwamy NPC z symulacji, cieni kontaktowych ani znaczników. Liczniki ostatniej przyjętej klatki opisują wejściową listę po istniejącym filtrowaniu kondygnacji, nie liczbę wyświetlonych klatek.
+- Pamięć GPU i bramka renderowania v17 pozostają bez spekulacyjnej zmiany. Koszt pierwszego wygenerowania odroczonych modeli mierzymy osobno; optymalizacja nie jest uniwersalnym przyspieszeniem każdej klatki.
 
 ## Zapis i prywatność
 

@@ -463,7 +463,8 @@ function loop(now){
   const dt=Math.min(.10,Math.max(0,(now-last)/1000));last=now;
   if(canInput()){player.update(dt,true);updateSteps();ambientTick(now);}
   if(scene.needsFrame(!screen.modal)){
-   const raw=typeof renderer.renderFrame==="function"?renderer.renderFrame(player.camera,player.npcs,now/1000):(renderer.render(player.camera,player.npcs,now/1000),"drawn");
+   const renderCamera={...player.camera,renderStanding:player.getRenderStanding()};
+   const raw=typeof renderer.renderFrame==="function"?renderer.renderFrame(renderCamera,player.npcs,now/1000):(renderer.render(renderCamera,player.npcs,now/1000),"drawn");
    const outcome=raw==="drawn"||raw==="deferred"?raw:"unavailable";
    acceptRender(outcome);
   }

@@ -83,6 +83,7 @@ async function openPage(browser) {
   return {context,page,errors,bootMs};
 }
 function expectedMode(mode){assert.match(mode,backend==='canvas'?/^Canvas/:backend==='webgl1'?/^WebGL 1$/:/^WebGL 2$/,`Unexpected renderer mode: ${mode}`);}
+function validateActorFrame(row){const keys=['input','invalid','broadSkipped','frustumSkipped','wallSkipped','drawn'];assert.equal(typeof row.proofEnabled,'boolean');for(const key of keys)assert(Number.isInteger(row[key])&&row[key]>=0,`Invalid actor counter ${key}`);assert.equal(row.input,keys.slice(1).reduce((sum,key)=>sum+row[key],0),'Actor counter conservation');}
 (async()=>{
  let browser;
  try {
@@ -113,9 +114,12 @@ function expectedMode(mode){assert.match(mode,backend==='canvas'?/^Canvas/:backe
     function removeQuery(q){if(nativeQuery)gl.deleteQuery(q);else if(legacyQuery)legacyQuery.deleteQueryEXT(q);}
     const stat={bootBufferBytes:gl?audit.bufferBytes:null,bootBufferHandles:gl?audit.buffers:null};
     const copy=()=>({...audit});
-    const cases=[{name:'spawn',...game.player.camera},
-      {name:'facade',x:0,z:-10.65,y:1.6,yaw:0,pitch:.25},
-      {name:'classroom',x:-4.3,z:2.4,y:1.6,yaw:-1.33,pitch:-.1}].filter(c=>scenes.includes(c.name));
+    // These are explicit standing-camera diagnostics, not user motion.
+    // The v19 culling proof requires the standing marker as well as a safe
+    // eye height; baseline renderers ignore the additional camera property.
+    const cases=[{name:'spawn',...game.player.camera,renderStanding:true},
+      {name:'facade',x:0,z:-10.65,y:1.6,yaw:0,pitch:.25,renderStanding:true},
+      {name:'classroom',x:-4.3,z:2.4,y:1.6,yaw:-1.33,pitch:-.1,renderStanding:true}].filter(c=>scenes.includes(c.name));
     const readback=()=>{if(gl)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,blank);};
     r.setReducedMotion(true);r.setDaylight('08:00');
     const rows=[];
@@ -125,11 +129,12 @@ function expectedMode(mode){assert.match(mode,backend==='canvas'?/^Canvas/:backe
       const cold=performance.now()-startCold;
       // Warm exactly three frames at the fixed camera before sampling.
       for(let i=0;i<3;i++){await frame();r.render(c,game.player.npcs,0);readback();}
-      const before=copy(),submit=[],synchronized=[],gpuTimes=[],queries=[];
+      const before=copy(),submit=[],synchronized=[],gpuTimes=[],queries=[],actorFrames=[];
       let disjoint=false;
       for(let i=0;i<frames;i++){
         await frame(); const q=beginQuery(), t=performance.now();
         r.render(c,game.player.npcs,i/60);submit.push(performance.now()-t);
+        const actorStats=r.getRenderStats?.()?.actors;if(actorStats)actorFrames.push({...actorStats});
         endQuery();readback();synchronized.push(performance.now()-t);
         if(q)queries.push(q);
         if(gl&&(nativeQuery||legacyQuery))disjoint ||= gl.getParameter((nativeQuery||legacyQuery).GPU_DISJOINT_EXT);
@@ -143,9 +148,9 @@ function expectedMode(mode){assert.match(mode,backend==='canvas'?/^Canvas/:backe
       }
       for(const q of queries)removeQuery(q);
       const after=copy(),count=k=>gl?(after[k]-before[k])/frames:null;
-      rows.push({scene:c.name,quality,mode:r.mode,width:canvas.width,height:canvas.height,cold,
+      rows.push({scene:c.name,quality,mode:r.mode,width:canvas.width,height:canvas.height,cold,diagnosticStanding:true,
         submit,synchronized:gl?synchronized:null,gpuTimes:disjoint?null:gpuTimes,disjoint,
-        draws:count('draws'),triangles:count('triangles'),uploads:count('uploads'),uploadBytes:count('uploadBytes'),bufferBytes:gl?after.bufferBytes:null});
+        draws:count('draws'),triangles:count('triangles'),uploads:count('uploads'),uploadBytes:count('uploadBytes'),bufferBytes:gl?after.bufferBytes:null,actorFrames:actorFrames.length?actorFrames:null});
     }
     return {mode:r.mode,gpu,gpuTimer:!!(nativeQuery||legacyQuery),...stat,rows,peakBufferBytes:gl?audit.peakBufferBytes:null};
   },{frames,qualities,scenes});expectedMode(statics.mode);assert.deepEqual(fixed.errors,[]);
@@ -157,7 +162,7 @@ function expectedMode(mode){assert.match(mode,backend==='canvas'?/^Canvas/:backe
     await live.page.evaluate(()=>{
       const g=SchoolGame,method=typeof g.renderer.renderFrame==='function'?'renderFrame':'render';
       const results=window.__qaCadence={method,renderStart:[],renderMs:[],submittedStart:[],submittedMs:[],deferred:0,unavailable:0,updateMs:[],longTasks:[],heapStart:null,
-        pipelineStart:g.renderer.getRenderStats?.()??null};
+        pipelineStart:g.renderer.getRenderStats?.()??null,actorFrames:[]};
       const render=g.renderer[method],update=g.player.update;
       g.renderer[method]=function(...args){
         const start=performance.now();results.renderStart.push(start);
@@ -165,7 +170,7 @@ function expectedMode(mode){assert.match(mode,backend==='canvas'?/^Canvas/:backe
         try{status=render.apply(this,args);return status;}
         finally{
           const elapsed=performance.now()-start;results.renderMs.push(elapsed);
-          if(method==='render'||status==='drawn'){results.submittedStart.push(start);results.submittedMs.push(elapsed);}
+          if(method==='render'||status==='drawn'){results.submittedStart.push(start);results.submittedMs.push(elapsed);const actorStats=g.renderer.getRenderStats?.()?.actors;if(actorStats)results.actorFrames.push({...actorStats});}
           else if(status==='deferred')results.deferred++;
           else results.unavailable++;
         }
@@ -188,13 +193,15 @@ function expectedMode(mode){assert.match(mode,backend==='canvas'?/^Canvas/:backe
     },mark);
     assert.deepEqual(live.errors,[]);
   }finally{await live.context.close();}
+  for(const row of statics.rows)if(row.actorFrames){assert.equal(row.actorFrames.length,frames);for(const frame of row.actorFrames)validateActorFrame(frame);}
+  if(cadence.actorFrames.length){assert.equal(cadence.actorFrames.length,cadence.submittedStart.length);for(const frame of cadence.actorFrames)validateActorFrame(frame);}
   const result={revisionDigest:digest,files:files.length,browser:browser.version(),requestedBackend:backend,
     requestedSoftware:backend!=='canvas'&&!hardware,viewport:[width,height],warmFrames:frames,warmupPerCase:3,bootMs:{static:fixed.bootMs,live:live.bootMs},
     ...statics,rows:statics.rows.map(row=>({...row,cold:round(row.cold),submit:quantiles(row.submit),synchronized:row.synchronized?quantiles(row.synchronized):null,gpuTimes:row.gpuTimes?quantiles(row.gpuTimes):null})),
     live:{method:cadence.method,attempts:cadence.renderStart.length,submitted:cadence.submittedStart.length,deferred:cadence.deferred,unavailable:cadence.unavailable,
       attemptCadence:quantiles(cadence.renderStart.slice(1).map((t,i)=>t-cadence.renderStart[i])),submittedCadence:quantiles(cadence.submittedStart.slice(1).map((t,i)=>t-cadence.submittedStart[i])),
       attemptSubmitMs:quantiles(cadence.renderMs),acceptedSubmitMs:quantiles(cadence.submittedMs),simulationSubmit:quantiles(cadence.updateMs),
-      pausedAttemptsIn500ms:cadence.pausedAttempts,pausedSubmittedIn500ms:cadence.pausedSubmitted,pipelineStart:cadence.pipelineStart,pipelineEnd:cadence.pipelineEnd,
+      pausedAttemptsIn500ms:cadence.pausedAttempts,pausedSubmittedIn500ms:cadence.pausedSubmitted,pipelineStart:cadence.pipelineStart,pipelineEnd:cadence.pipelineEnd,actorFrames:cadence.actorFrames.length?cadence.actorFrames:null,
       longTaskSupported:cadence.hasLongTasks,longTaskCount:cadence.hasLongTasks?cadence.longTasks.length:null,longTask:cadence.hasLongTasks?quantiles(cadence.longTasks.map(x=>x.duration)):null,heapStartApprox:cadence.heapStart,heapEndApprox:cadence.heapEnd}};
   console.log(JSON.stringify(result,null,2));
  }finally{await browser?.close();}

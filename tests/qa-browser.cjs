@@ -113,22 +113,101 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
     assert.equal(mode,requestedBackend==='webgl1'?'WebGL 1':'WebGL 2','Requested GPU path must render, not silently use another backend');
     await assertFit(); await snapshot(page, name+'-home');
     assert(await id('start-btn').isVisible());
+    // Observe the actual gallery renderer's accepted submission rather than
+    // assuming that a changed select value also changed the displayed pose.
+    // This wrapper does not replace drawing or wait on the GPU.
+    await page.evaluate(()=>{
+      const factory=window.SchoolRenderer;
+      window.__qaGallery={drawn:0,attempted:0,latest:null};
+      window.SchoolRenderer=Object.freeze({...factory,create(canvas,...args){
+        const instance=factory.create(canvas,...args);
+        if(canvas.parentElement?.id==='gallery-stage'&&typeof instance.renderFrame==='function'){
+          const render=instance.renderFrame;
+          instance.renderFrame=function(camera,actors,time){
+            const status=render.call(this,camera,actors,time);
+            __qaGallery.attempted++;
+            if(status==='drawn'){
+              __qaGallery.drawn++;
+              __qaGallery.latest={id:actors[0]?.id,z:camera.z,y:camera.y,yaw:actors[0]?.yaw,walkBlend:actors[0]?.walkBlend,mode:instance.mode,stats:instance.getRenderStats?.()?.actors??null};
+            }
+            return status;
+          };
+        }
+        return instance;
+      }});
+    });
     await click(id('character-gallery-btn'));
     await id('gallery-stage').locator('canvas').waitFor({state:'visible'});
     assert.equal(await id('gallery-person').locator('option').count(), 33);
     await id('gallery-person').selectOption({index: 4}); await id('gallery-zoom').selectOption('portrait');
     await click(id('gallery-walk')); assert.equal(await id('gallery-walk').getAttribute('aria-pressed'),'true');
+    // The requested selected actor/portrait/walk must really reach the
+    // renderer. Submission is not a measurement of physically displayed FPS.
+    const expectedActor=await page.evaluate(()=>SchoolWorld.npcs[4].id);
+    await page.waitForFunction(actor=>{
+      const g=window.__qaGallery,frame=g?.latest;
+      return g?.drawn>0&&frame?.id===actor&&Math.abs(frame.z-(-.68))<1e-6&&frame.walkBlend>.5;
+    },expectedActor,{timeout:45000});
+    const preview=await page.evaluate(()=>__qaGallery.latest);
+    assert.equal(preview.mode,mode,'Controlled gallery path must exercise the same actual GPU backend');
+    assert(preview.stats&&preview.stats.input===1&&preview.stats.drawn===1&&preview.stats.invalid===0,'Selected gallery actor must really be drawn');
+    assert.equal(preview.stats.proofEnabled,false,'Gallery camera/preview must fail open for new conservative campus proof');
+    console.log(`${name}: selected portrait and walk accepted by actual ${preview.mode} gallery renderer (1 actor drawn)`);
     assert(await id('gallery-error').isHidden()); await assertFit();
     await snapshot(page, name+'-gallery');
     await click(id('gallery-close')); await id('character-gallery').waitFor({state:'hidden'});
     assert.equal(await page.evaluate(()=>document.activeElement?.id),'character-gallery-btn');
+    // Observe the actual shell-to-renderer standing metadata and counters
+    // only after accepted live submissions (deferred attempts are not draws).
+    await page.evaluate(()=>{
+      const g=SchoolGame,render=g.renderer.renderFrame;
+      window.__qaWorldFrames={drawn:0,latest:null};
+      g.renderer.renderFrame=function(camera,people,time){
+        const expected=g.player.getRenderStanding();
+        const status=render.call(this,camera,people,time);
+        if(status==='drawn'){
+          __qaWorldFrames.drawn++;
+          __qaWorldFrames.latest={standing:camera.renderStanding,expected,stats:g.renderer.getRenderStats()?.actors??null};
+        }
+        return status;
+      };
+    });
     if (deep && !touch) await startWithoutFirstFrame(page);
     else await click(id('start-btn'));
     await id('hud').waitFor({state:'visible'});
     await page.waitForFunction(()=>SchoolGame.running && SchoolGame.renderer.mode);
     assert.equal(await id('touch-pad').isVisible(),touch);
+    async function acceptedStanding(standing,after=0){
+      await page.waitForFunction(({standing,after})=>{
+        const log=window.__qaWorldFrames,frame=log?.latest;
+        return log?.drawn>after&&frame?.standing===standing&&frame.expected===standing&&frame.stats?.proofEnabled===standing;
+      },{standing,after},{timeout:60000,polling:100});
+      const result=await page.evaluate(()=>({...__qaWorldFrames.latest,sequence:__qaWorldFrames.drawn,population:SchoolGame.player.npcs.length,expectedInput:SchoolGame.player.npcs.filter(actor=>actor.floor===SchoolGame.player.getFloor()).length}));
+      const a=result.stats,parts=['invalid','broadSkipped','frustumSkipped','wallSkipped','drawn'];
+      for(const field of ['input',...parts])assert(Number.isInteger(a[field])&&a[field]>=0,`${name}: invalid actor counter ${field}`);
+      assert(a.input>0&&a.input<=result.population,'Actor stats must represent a real population subset');
+      assert.equal(a.input,result.expectedInput,'Actor stats must match actual same-floor player population');
+      assert.equal(a.input,parts.reduce((sum,key)=>sum+a[key],0),'Actor counter conservation');
+      assert.equal(a.invalid,0,'Authored campus actors must have valid coordinates');
+      if(!standing)assert.equal(a.frustumSkipped+a.wallSkipped,0,'Nonstanding camera must fail open for new conservative proof');
+      return result;
+    }
+    let standing=await acceptedStanding(true);
+    console.log(`${name}: accepted standing actor input=${standing.stats.input}, broad=${standing.stats.broadSkipped}, frustum=${standing.stats.frustumSkipped}, wall=${standing.stats.wallSkipped}, drawn=${standing.stats.drawn}`);
     await snapshot(page, name+'-world');
     if (deep) {
+      const before=await page.evaluate(()=>SchoolGame.player.getPose());
+      const crouch=page.locator('.school-crouch-btn');
+      if(touch)await crouch.tap();else {await id('game').focus();await page.keyboard.down('c');}
+      try{
+        const paused=await acceptedStanding(false,standing.sequence);
+        assert(await page.evaluate(()=>SchoolGame.player.isCrouched()),'Actual crouch input required');
+        assert.deepEqual(await page.evaluate(()=>SchoolGame.player.getPose()),before);
+        standing=paused;
+      }finally{if(touch)await crouch.tap();else await page.keyboard.up('c');}
+      await acceptedStanding(true,standing.sequence);
+      assert.deepEqual(await page.evaluate(()=>SchoolGame.player.getPose()),before,'Standing resume changed safe pose');
+      console.log(`${name}: actual crouch disables new proof, standing resumes it, safe pose unchanged`);
       await require("./ui-journal-flow.cjs")({page,touch});
       await click(id('menu-btn')); await id('journal-tabs').waitFor({state:'visible'});
       await click(id('tab-settings'));

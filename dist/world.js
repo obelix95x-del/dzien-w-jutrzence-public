@@ -174,7 +174,14 @@ for(const side of [-1,1]){
   solid(side*2.35,1.54,-1.62,.16,3.1,.16,exterior.cream,'door');
 }
 b(0,3.27,-.82,5.24,.22,2.15,exterior.roof,'roof');b(0,3.40,-1.83,5.24,.16,.13,exterior.trim,'roof');b(0,3.61,0,27.7,.24,.47,exterior.cream,'roof');b(0,3.28,0,3.1,.73,.23,exterior.cream,'wall');
-plaque(0,3.45,-1.94,0,-1,5.22,.55,'SZKOŁA • JUTRZENKA',exterior.white,exterior.roof);plaque(-3.0,1.85,-.31,0,-1,1.35,.70,'SZKOŁA',exterior.trim,exterior.cream);
+plaque(0,3.45,-1.94,0,-1,5.22,.55,'SZKOŁA • JUTRZENKA',exterior.white,exterior.roof);
+// Secondary signage is attached to the wall below the opaque window,
+// outside the column sightline and top-left HUD area from the approach.
+plaque(-4.75,.95,-.138,0,-1,1.72,.34,'SZKOŁA',exterior.roof,exterior.white);
+// Thin decorative entry mat, flush with the existing fictitious path.
+// It introduces no obstacle, navigation node, or collision/seat footprint.
+b(0,.017,-.65,2.78,.005,.54,'#729185','furniture');
+for(let i=0;i<5;i++)b(0,.020,-.65+(i-2)*.096,2.65,.004,.031,'#627e75','furniture');
 point('wejscie','entrance','Wejdź do szkoły',0,-.88,1.95,'Przed Tobą przestronny hol. Za drzwiami zaczyna się Twój szkolny dzień.');
 room('dziedziniec','Dziedziniec',0,-5.65,39.6,11.3);room('hol','Aleja pracowni',0,21,5.7,42);
 b(0,-.035,21,2*C,.075,42,'#e6d9ba','floor');b(0,.008,21,1.35,.022,41.7,'#ede1c5','floor');for(const x of [-2.02,2.02])b(x,.012,21,.07,.025,41.7,'#78978a','floor');
@@ -649,7 +656,7 @@ for(let i=1;i<5;i++)for(const s of [-1,1]){
 plaque(11.18,1.82,.145,0,1,2.78,.52,'ENGLISH CLUB',P.white,'#914f46');plaque(11.18,1.39,.145,0,1,2.52,.31,'Speak a little every day!',P.ink,'#e5d7b8');
 plaque(-10.0,1.82,.145,0,1,2.78,.52,'KOŁO MAT-FIZ',P.white,'#3f888e');plaque(-10.0,1.39,.145,0,1,2.52,.31,'Zadanie tygodnia • klasa VIII',P.ink,'#e4d7b5');
 plaque(9.0,2.30,41.86,0,-1,2.8,.59,'KLUB CZYTELNIKA',P.white,'#667d96');
-plaque(4.0,3.10,-.18,0,-1,2.66,.44,'WITAJ W GRZE!',P.white,'#567b72');
+plaque(4.84,3.10,-.138,0,-1,2.12,.39,'WITAJ W GRZE!',P.white,'#567b72');
 // Corridor details keep the central route clear, including the transverse route at every door.
 for(let i=0;i<5;i++){const zc=(i+.5)*S;lamp(0,zc);b(0,H-.22,zc+3.4,5.8,.22,.27,'#cebfa7','roof');
  for(const s of [-1,1]){const z=zc+2.77;for(let j=0;j<3;j++){const zz=z+(j-1)*.52;const c=['#719991','#8ca69c','#a6bbaa'][(i+j)%3];b(s*(C-.28),.92,zz,.41,1.64,.49,c);b(s*(C-.515),1.10,zz+.14,.042,.14,.037,P.ink);b(s*(C-.51),1.57,zz,.035,.038,.20,P.ink);}block(s*(C-.28),z,.46,1.55);}
