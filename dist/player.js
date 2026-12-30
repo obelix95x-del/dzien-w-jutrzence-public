@@ -50,7 +50,8 @@
     const floorZones=(world.floorZones||[]).filter(q=>q&&Number.isInteger(q.id)&&[q.minX,q.maxX,q.minZ,q.maxZ].every(Number.isFinite)&&q.maxX>q.minX&&q.maxZ>q.minZ);
     function zoneAt(x,z){return floorZones.find(q=>x>=q.minX-1e-8&&x<=q.maxX+1e-8&&z>=q.minZ-1e-8&&z<=q.maxZ+1e-8)||null;}
     function getFloor(){return zoneAt(camera.x,camera.z)?.id??0;}
-    function baseY(x,z){return num(zoneAt(x,z)?.y,0);}
+    function baseY(x,z){const st=world.stair,q=zoneAt(x,z);if(st&&q?.id===2)return st.rise*clamp((x-st.startX)/(st.endX-st.startX),0,1);return num(q?.y,0);}
+    function walkConnected(x,z,tx,tz){if(!floorZones.length)return true;if(!world.stair)return sameZone(x,z,tx,tz);if(!zoneAt(x,z)||!zoneAt(tx,tz))return false;const n=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.15));for(let i=1;i<n;i++)if(!zoneAt(x+(tx-x)*i/n,z+(tz-z)*i/n))return false;return true;}
     function sameZone(x,z,tx,tz){if(!floorZones.length)return true;const a=zoneAt(x,z);return !!a&&a===zoneAt(tx,tz);}
     function crouchRequested(){return keys.has('KeyC')||keys.has('ControlLeft')||keys.has('ControlRight')||touchCrouch||padCrouch;}
     function clearCrouch(){crouchAmount=0;touchCrouch=padCrouch=false;crouchButton?.setAttribute('aria-pressed','false');}
@@ -69,11 +70,11 @@
       return {p,a,b,other};
     }
     function getFloorTransition(target){
-      if(!target||!floorZones.length)return null;if(typeof target==='string')target=(world.interactables||[]).find(q=>q.id===target);if(!target)return null;
+      if(world.stair||!target||!floorZones.length)return null;if(typeof target==='string')target=(world.interactables||[]).find(q=>q.id===target);if(!target)return null;
       const pos=getInteractionPosition(target);if(!pos)return null;const here=zoneAt(camera.x,camera.z),there=zoneAt(pos.x,pos.z);if(!here||!there||here===there)return null;
       for(const q of world.interactables||[]){if(q.floor!==here.id||q.targetFloor!==there.id)continue;const link=stairLink(q);if(link&&link.a===here&&link.b===there)return link.p;}return null;
     }
-    function useStairs(item){const link=stairLink(item);if(!allow()||!link||getFloor()!==link.a.id||getNear()!==link.p)return false;clearInput();return setRoom(link.p.targetX,link.p.targetZ,link.p.targetYaw);}
+    function useStairs(item){if(world.stair)return false;const link=stairLink(item);if(!allow()||!link||getFloor()!==link.a.id||getNear()!==link.p)return false;clearInput();return setRoom(link.p.targetX,link.p.targetZ,link.p.targetYaw);}
 
     const colliders=(world.colliders||[]).filter(b=>Number.isFinite(b.x+b.z+b.w+b.d)&&b.w>0&&b.d>0)
       .map(b=>({l:b.x-b.w*.5,r:b.x+b.w*.5,n:b.z-b.d*.5,f:b.z+b.d*.5}));
@@ -197,16 +198,16 @@
     const regions=rooms.map(r=>[r.x-r.w*.5-1e-8,r.z-r.d*.5-1e-8,r.x+r.w*.5+1e-8,r.z+r.d*.5+1e-8]);
     function insideCampus(x,z){if(!regions.length)return true;for(const b of regions)if(x>=b[0]&&z>=b[1]&&x<=b[2]&&z<=b[3])return true;return false;}
     const restrictToRooms=rooms.length&&insideCampus(num(world.spawn?.x),num(world.spawn?.z))&&(world.interactables||[]).every(p=>insideCampus(p.x,p.z));
-    function freeNav(x,z,zone){return (!floorZones.length||zoneAt(x,z)===zone)&&(!restrictToRooms||insideCampus(x,z))&&!blocked(x,z,NAV_R);}
+    function freeNav(x,z,zone){return (!floorZones.length||(world.stair?!!zoneAt(x,z):zoneAt(x,z)===zone))&&(!restrictToRooms||insideCampus(x,z))&&!blocked(x,z,NAV_R);}
     function pathClear(x,z,tx,tz,r=R){
-      if(!sameZone(x,z,tx,tz)||!lineClear(x,z,tx,tz,r))return false;
+      if(!walkConnected(x,z,tx,tz)||!lineClear(x,z,tx,tz,r))return false;
       if(restrictToRooms){const n=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.16));for(let i=1;i<=n;i++)if(!insideCampus(x+(tx-x)*i/n,z+(tz-z)*i/n))return false;}return true;
     }
     function buildGrid(zone){
-      if(floorZones.length&&!zone)return null;const gridKey=zone?.id??'all';if(navGrids.has(gridKey))return navGrids.get(gridKey);
+      if(floorZones.length&&!zone)return null;const gridKey=world.stair?'campus':zone?.id??'all';if(navGrids.has(gridKey))return navGrids.get(gridKey);
       let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
       function include(l,n,r,f){if(![l,n,r,f].every(Number.isFinite))return;left=Math.min(left,l);right=Math.max(right,r);top=Math.min(top,n);bottom=Math.max(bottom,f);}
-      if(zone)include(zone.minX,zone.minZ,zone.maxX,zone.maxZ);
+      if(world.stair){for(const f of floorZones)include(f.minX,f.minZ,f.maxX,f.maxZ);}else if(zone)include(zone.minX,zone.minZ,zone.maxX,zone.maxZ);
       else if(restrictToRooms){for(const r of rooms)include(r.x-r.w/2,r.z-r.d/2,r.x+r.w/2,r.z+r.d/2);}
       else {for(const b of colliders)include(b.l,b.n,b.r,b.f);for(const p of world.interactables||[])include(p.x-2,p.z-2,p.x+2,p.z+2);include(camera.x-4,camera.z-4,camera.x+4,camera.z+4);}
       if(!Number.isFinite(left))return null;
@@ -282,7 +283,7 @@
     }
     function getRoute(target){
       if(dead||!target)return null;if(typeof target==='string')target=(world.interactables||[]).find(p=>p.id===target);if(!target)return null;const pos=getInteractionPosition(target);if(!pos)return null;
-      const x=camera.x,z=camera.z,across=!sameZone(x,z,pos.x,pos.z),via=across?getFloorTransition(target):null;
+      const x=camera.x,z=camera.z,across=!world.stair&&!sameZone(x,z,pos.x,pos.z),via=across?getFloorTransition(target):null;
       if(across&&!via)return null;const m=matcher(via||target),result=r=>via?{...r,needsStairs:true,via}:r;if(!m)return null;
       if(m.isGoal(x,z)){routeMemo=null;return result({distance:0,next:{x,z},length:0,approximate:true});}
       const direct=directTeacherGoal(m,x,z);if(direct){routeMemo=null;return result(direct);}
@@ -328,7 +329,7 @@
       if(!pose||!Number.isFinite(pose.x)||!Number.isFinite(pose.z))return fallback();
       const x=pose.x,z=pose.z;let zone=zoneAt(x,z);
       if(floorZones.length){if(!zone){let nearest=Infinity;for(const q of floorZones){const d=Math.hypot(x-clamp(x,q.minX,q.maxX),z-clamp(z,q.minZ,q.maxZ));if(d<nearest&&d<=2.4){nearest=d;zone=q;}}}if(!zone)return fallback();
-        if(zoneAt(sx,sz)!==zone){const inbound=(world.interactables||[]).map(stairLink).find(link=>link&&link.b===zone);if(!inbound)return fallback();sx=inbound.p.targetX;sz=inbound.p.targetZ;sy=wrap(inbound.p.targetYaw);}}
+        if(!world.stair&&zoneAt(sx,sz)!==zone){const inbound=(world.interactables||[]).map(stairLink).find(link=>link&&link.b===zone);if(!inbound)return fallback();sx=inbound.p.targetX;sz=inbound.p.targetZ;sy=wrap(inbound.p.targetYaw);}}
       // Explicit bounds prevent corrupt storage from placing the player outside the fictional campus.
       let l=sx-4,r=sx+4,n=sz-4,f=sz+4;
       if(zone){l=zone.minX;r=zone.maxX;n=zone.minZ;f=zone.maxZ;}
@@ -434,7 +435,7 @@
         const alternate=subject&&Object.prototype.hasOwnProperty.call(source.subjectRoutes,subject)&&Array.isArray(source.subjectRoutes[subject])?source.subjectRoutes[subject]:null;
         const key=alternate?'subject:'+subject:'default';if(w.routeKey===key)continue;
         const route=alternate?alternate.map(q=>({x:q?.x,z:q?.z})):w.defaultRoute;
-        if(!route.length||route.some((q,j)=>!Number.isFinite(q.x)||!Number.isFinite(q.z)||!sameZone(source.x,source.z,q.x,q.z)||blocked(q.x,q.z,.20)||(j>0&&!lineClear(route[j-1].x,route[j-1].z,q.x,q.z,.20))))continue;
+        if(!route.length||route.some((q,j)=>!Number.isFinite(q.x)||!Number.isFinite(q.z)||(!world.stair&&!sameZone(source.x,source.z,q.x,q.z))||blocked(q.x,q.z,.20)||(j>0&&!lineClear(route[j-1].x,route[j-1].z,q.x,q.z,.20))))continue;
         const start=route[0];w.route=route;w.routeKey=key;w.index=route.length>1?1:0;w.dir=1;w.wait=.3+(i%5)*.11;w.speedNow=0;w.legDistance=0;
         n.x=start.x;n.z=start.z;n.y=baseY(n.x,n.z);n.floor=zoneAt(n.x,n.z)?.id??num(source.floor,0);n.moving=false;n.moveSpeed=n.walkBlend=n.turning=0;n.stride=i*.87;n.walkPhase=n.stride%TAU;n.teachingSubject=alternate?subject:null;
         if(route.length>1)n.yaw=Math.atan2(route[1].x-n.x,route[1].z-n.z);
@@ -491,8 +492,8 @@
       if(floorZones.length){p.y=baseY(xx,zz);p.floor=zoneAt(xx,zz)?.id??p.floor;}gait(step);
     }}
     function slide(dx,dz){const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.065));let sx=dx/steps,sz=dz/steps;
-      for(let i=0;i<steps;i++){let x=camera.x,z=camera.z;if(sameZone(x,z,x+sx,z+sz)&&lineClear(x,z,x+sx,z+sz)){camera.x=x+sx;camera.z=z+sz;continue;}
-        if(sameZone(x,z,x+sx,z)&&lineClear(x,z,x+sx,z))camera.x+=sx;else{sx=0;vx=0;}if(sameZone(camera.x,z,camera.x,z+sz)&&lineClear(camera.x,z,camera.x,z+sz))camera.z+=sz;else{sz=0;vz=0;}
+      for(let i=0;i<steps;i++){let x=camera.x,z=camera.z;if(walkConnected(x,z,x+sx,z+sz)&&lineClear(x,z,x+sx,z+sz)){camera.x=x+sx;camera.z=z+sz;continue;}
+        if(walkConnected(x,z,x+sx,z)&&lineClear(x,z,x+sx,z))camera.x+=sx;else{sx=0;vx=0;}if(walkConnected(camera.x,z,camera.x,z+sz)&&lineClear(camera.x,z,camera.x,z+sz))camera.z+=sz;else{sz=0;vz=0;}
       }syncHeight();}
     const PAD_MOVE_DEAD=.18,PAD_LOOK_DEAD=.20;
     function padAxes(ax,ay,deadzone){ax=clamp(num(ax),-1,1);ay=clamp(num(ay),-1,1);const mag=Math.hypot(ax,ay);if(mag<=deadzone)return [0,0];const scaled=(Math.min(1,mag)-deadzone)/(1-deadzone);return [ax/mag*scaled,ay/mag*scaled];}

@@ -571,22 +571,12 @@ gableRoof(tallRight,13.89,3.77,1.46,5.80,31);
 b(9.26,3.54,-.14,8.94,.18,.13,exterior.inset,'wall');
 b(13.71,3.71,2.55,.32,.16,5.52,exterior.roof,'roof');
 for(let i=upperFacadeStart;i<boxes.length;i++)boxes[i].x=rnd(-boxes[i].x);
-// Forgiving, non-walkable stair visualization by the hall wall. Activate its sign to move upstairs.
-const lowerStair={x:-1.22,z:34.75},stairsCenter=-2.30;
-for(let j=0;j<5;j++){
-  const xx=-1.87-j*.16,hh=.19*(j+1);b(xx,hh/2,lowerStair.z,.16,hh,1.69,'#b9ad96');b(xx,hh+.01,lowerStair.z,.17,.025,1.73,'#dfd0b4');
-}
-block(-2.27,lowerStair.z,.98,1.77);
-for(const side of [-1,1]){const zz=lowerStair.z+side*.88;for(let j=0;j<3;j++){const xx=-1.88-j*.31,hh=.93+j*.35;b(xx,hh/2,zz,.07,hh,.07,P.navy);}b(-2.23,1.45,zz,.81,.065,.07,P.navy);}
-b(-C+.13,1.94,lowerStair.z,.039,2.38,1.75,'#41645f','wall');
-plaque(-C+.185,2.52,lowerStair.z,1,0,1.77,.43,'01 • PIĘTRO ↑',P.white,P.navy);plaque(-C+.185,2.08,lowerStair.z,1,0,1.7,.32,'SCHODY – WEJDŹ',P.white,P.pine);b(lowerStair.x,.035,lowerStair.z,.79,.016,1.30,'#a4bca7','floor');
-interactables.push({id:'stairs-up',kind:'stairs',label:'Wejdź na piętro',x:lowerStair.x,z:lowerStair.z,radius:1.55,description:'Fikcyjne schody w grze — przejdź na oddzielną górną kondygnację.',targetId:'stairs-down',targetFloor:1,targetX:43,targetZ:2.1,targetYaw:0});
 // Attach a default level tag only after the entire original ground-floor scene has been built.
-const floors=[{id:0,label:'Parter',minX:-19.8,maxX:19.8,minZ:-11.4,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:17.2,y:3.9}];
+const floors=[{id:0,label:'Parter',minX:-19.8,maxX:19.8,minZ:-11.4,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:34.4,y:3.9},{id:2,label:"Schody",minX:19.8,maxX:30,minZ:11.45,maxZ:14.35,y:0}];
 const lists=[boxes,colliders,rooms,interactables,npcs,signs];const split=lists.map(list=>list.length);
 for(const list of lists)for(const e of list)e.floor=0;
 // Upper floor: original fictional plan. West/east wing and an open hall with large bright windows.
-const U=43,UL=30,UR=56,UC=2.90,UZ=17.2,US=8.6,UH=3.65;
+const U=43,UL=30,UR=56,UC=2.90,UZ=34.4,US=8.6,UH=3.65;
 room('pietro-hol','Piętro 1 · Hol galerii',U,UZ/2,UC*2,UZ);
 room('pietro-matematyka','Piętro 1 · Pracownia matematyczna',35.05,4.30,10.10,US,'math',-Math.PI/2);
 room('pietro-fizyka','Piętro 1 · Pracownia fizyczna',50.95,4.30,10.10,US,'physics',Math.PI/2);
@@ -596,9 +586,9 @@ room('pietro-lazienka','Piętro 1 · Łazienka w grze',47.75,15.75,3.28,2.64,nul
 room('pietro-toaleta','Piętro 1 · Toaleta w grze',50.72,14.745,2.20,2.21,null,0);
 room('pietro-galeria','Piętro 1 · Galeria inspiracji',50.95,12.90,10.10,US,null,Math.PI/2);
 // Hall floor is notched above a little stair well, preventing an invisible floor across the descent view.
-b(U,-.035,9.12,UC*2,.075,16.16,'#e6d9ba','floor');
+b(U,-.035,UZ/2,UC*2,.075,UZ,'#e6d9ba','floor');
 for(const s of [-1,1])b(U+s*2.00,-.035,.52,1.81,.075,1.04,'#e6d9ba','floor');
-b(U,.007,9.12,1.38,.021,15.95,'#f1e4c9','floor');for(const off of [-2.03,2.03])b(U+off,.012,9.12,.065,.025,16.10,'#8ba69a','floor');
+b(U,.007,UZ/2,1.38,.021,UZ-.15,'#f1e4c9','floor');for(const off of [-2.03,2.03])b(U+off,.012,UZ/2,.065,.025,UZ-.1,'#8ba69a','floor');
 b(U,UH+.07,UZ/2,26.24,.14,UZ,'#f2ebdc','roof');
 solid(U,UH/2,0,26.20,UH,.20,'#e5d6b8');solid(U,UH/2,UZ,26.20,UH,.20,'#e7d8bc');
 solid(UL,UH/2,UZ/2,.22,UH,UZ,'#e8dbc1');solid(UR,UH/2,UZ/2,.22,UH,UZ,'#e8dbc1');
@@ -619,15 +609,6 @@ for(const s of [-1,1]){
     lamp(cx,zc-2.30);lamp(cx,zc+2.30);
   }
 }
-// Upper stair well: the raised level has visible descending treads below its actual floor height.
-const down=1.02;for(let j=0;j<5;j++){
-  const zz=down-.105-j*.18,y=-.13*(j+1);b(U,y-.05,zz,2.0,.10,.18,'#c3b397','floor');b(U,y+.007,zz,2.01,.018,.185,'#e7d8bc','floor');
-}
-b(U,-.73,.50,2.08,.14,1.05,'#6d7f79','floor');
-for(const dx of [-1.08,1.08]){b(U+dx,-.31,.53,.10,.72,1.03,'#b8b7a5','wall');b(U+dx,.41,.53,.09,.82,.08,P.navy);b(U+dx,.85,.53,.085,.07,1.05,P.navy);}
-block(U,.52,2.17,1.04);plaque(U,2.54,.145,0,1,3.45,.58,'01 • PIĘTRO',P.white,P.navy);plaque(U,1.88,.145,0,1,2.15,.42,'SCHODY – PARTER ↓',P.white,P.pine);
-b(U,.029,1.55,.98,.014,.61,'#a5bba8','floor');
-interactables.push({id:'stairs-down',kind:'stairs',label:'Wróć na parter',x:U,z:1.55,radius:1.40,description:'Wróć wirtualnymi schodami do dolnego holu.',targetId:'stairs-up',targetFloor:0,targetX:-.90,targetZ:lowerStair.z,targetYaw:Math.PI/2});
 for(const z of [3.3,8.2,13.2])lamp(U,z);
 plaque(U,2.18,UZ-.145,0,-1,4.2,.53,'PIĘTRO 1 · GALERIA NAUKI',P.white,P.pine);
 plaque(U,1.64,UZ-.145,0,-1,3.04,.35,'Własne tempo • Własna droga',P.ink,'#e4d7b6');bench(U,UZ-.51,2.38);
@@ -724,6 +705,24 @@ b(wcX,.979,15.61,.66,.054,.31,'#ebece1');b(wcX,1.021,15.58,.092,.032,.093,'#a8b7
 b(51.741,.90,15.20,.11,.14,.27,'#979f99');b(51.677,.90,15.20,.075,.15,.23,'#f1efe4');
 b(49.70,.57,14.745,.032,.82,2.02,'#aecac0','wall');b(stallX,.55,15.768,2.06,.82,.029,'#aecac0','wall');
 point('toaleta','toilet','Toaleta (w grze)',50.92,14.43,1.28,'Pusta, fikcyjna kabina z dekoracyjną toaletą. To element świata gry, nie odwzorowanie łazienki prawdziwej szkoły.');
+// Expansion of the invented upper teaching wing, unrelated to a real school floor plan.
+const extension=[
+ {id:'pietro-agora',name:'Pracownia obywatelska',side:-1,z:21.5,subjects:['history','civics','religion'],titles:['Historia','Wiedza o społeczeństwie','Religia'],color:'#aa804c',desc:'Historia • Społeczeństwo'},
+ {id:'pietro-kod',name:'Laboratorium kodu',side:1,z:21.5,subjects:['it','technology'],titles:['Informatyka','Technika'],color:'#527da6',desc:'Algorytmy • Projekty'},
+ {id:'pietro-sztuka',name:'Scena i kolor',side:-1,z:30.1,subjects:['art','music'],titles:['Plastyka','Muzyka'],color:'#91698c',desc:'Kolor • Rytm • Dynamika'},
+ {id:'pietro-kadra',name:'Pokój nauczycielski',side:1,z:30.1,subjects:[],titles:[],color:'#648e87',desc:'Fikcyjna przestrzeń kadry'}
+];
+for(const r of extension){const s=r.side,zc=r.z,cx=U+s*7.95,wx=s<0?UL:UR;
+ room(r.id,r.name,cx,zc,10.10,US,r.subjects[0],s*Math.PI/2);
+ const half=(US-2.85)/2;solid(cx,UH/2,zc-US/2,10.10,UH,.18,'#e8deca');
+ for(const zz of [zc-US/2+half/2,zc+US/2-half/2]){solid(U+s*UC,1.8,zz,.18,3.6,half,P.milk);b(U+s*(UC-.11),.38,zz,.045,.76,half,r.color);}
+ b(U+s*UC,3.23,zc,.21,.76,2.85,P.milk,'wall');
+ plaque(U+s*(UC-.18),3.12,zc,-s,0,2.55,.45,r.name,P.white,r.color);
+ for(const dz of [-2.32,2.32]){lamp(cx,zc+dz);b(wx-s*.14,2,zc+dz,.10,1.45,2,P.navy,'window');b(wx-s*.21,2,zc+dz,.05,1.30,1.85,'#b5dce1','window');}
+ if(r.subjects.length){for(const row of [4.9,7.2])for(const dz of [-2.32,2.32]){const xx=U+s*row,zz=zc+dz;table(xx,zz,.82,1.38,'#c9a477');chair(xx-s*.78,zz,s,'#83a69d');notebook(xx,zz,r.subjects[0].length);}
+  const bx=wx-s*.25;b(bx,1.8,zc,.15,1.58,3.5,P.steel,'board');plaque(bx-s*.11,1.95,zc,-s,0,3.1,.55,r.desc,P.white,'#31665e');
+ }else{table(50.95,zc-1.95,2.7,1.15,'#ccab82');for(const zz of [zc-2.9,zc-.98])for(const xx of [49.9,51.95])chair(xx,zz,1,'#91aca3');bookcase(55.2,zc+2.25,1,2.5);plant(54.7,zc-2.9,.85);bench(50.9,zc+2.65,2.4);plaque(55.75,2.2,zc,-1,0,3.1,.55,'POKÓJ NAUCZYCIELSKI',P.white,r.color);point('pokoj-nauczycielski','staffroom','Pokój nauczycielski',49.0,zc,1.6,'Fikcyjne pomieszczenie kadry do odpoczynku i przygotowania lekcji.');}
+}
 // An additional fictional walker in the elevated gallery, always inside clear hallway circulation.
 npcs.push({id:'pietro-mila',name:'Mila',role:'Uczennica • koło odkrywców',x:44.2,z:5.7,yaw:0,color:'#91a36c',waypoints:[{x:44.2,z:5.7},{x:44.2,z:9.55},{x:44.2,z:13.6}]});
 for(let j=0;j<lists.length;j++)for(let i=split[j];i<lists[j].length;i++){const e=lists[j][i];e.floor=1;if(j===0||j===5)e.y=rnd(e.y+floors[1].y);}
@@ -795,5 +794,56 @@ cleaningStaff('cleaner-two','Pani Ewa',43,8,1,[[43,8],[43,11],[43,14]],'#957388'
 // Original fictional pupil; a common surname is a game nickname, not any real pupil.
 npcs.push({id:'student-k',kind:'student',name:'Kuba',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,yaw:0,color:'#6e8498',floor:0,fictional:true,waypoints:[{x:1.05,z:19.5},{x:1.05,z:21.5},{x:1.05,z:23.5}],speed:.72});
 interactables.push({id:'student-k',kind:'npc',npcId:'student-k',label:'Porozmawiaj: Kuba',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,floor:0,radius:1.5,description:'Całkowicie wymyślona postać gry, bez odniesienia do prawdziwego ucznia.',dialogue:[{line:'Cześć! Widzimy się na przerwie?',choices:[{label:'Pogadajmy o piłce',reply:'Chętnie! Harry Kane świetnie ustawia się do strzału.'},{label:'Idę na lekcję',reply:'Powodzenia na zajęciach!'}]}]});
-window.SchoolWorld={boxes,colliders,rooms,interactables,npcs,signs,seats,floorZones:floors,spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
+// Assign teaching rooms evenly, five per level. Retain the former lower rooms as recreation and study spaces.
+const relocated={agora:extension[0],kod:extension[1],sztuka:extension[2]};
+for(const [id,dest] of Object.entries(relocated)){
+ const old=rooms.find(r=>r.id===id),original=old.label;old.label={agora:'Klub uczniowski',kod:'Klub projektowy',sztuka:'Strefa odpoczynku'}[id];delete old.subject;
+ for(const sign of signs)if(sign.floor===0&&Math.abs(sign.x-old.x)<old.w/2+.6&&Math.abs(sign.z-old.z)<old.d/2&&(sign.text===original||Math.abs(sign.x)<3.15&&sign.text.length>3))sign.text=old.label;
+ for(let j=0;j<dest.subjects.length;j++){
+  const sub=dest.subjects[j],p=interactables.find(q=>q.id===sub&&q.kind==='lesson');if(!p)continue;
+  Object.assign(p,{x:U+dest.side*10.4,z:dest.z+(j-(dest.subjects.length-1)/2)*1.46,floor:1,description:dest.name+' · rozpocznij lekcję: '+p.label+'.'});
+  plaque(U+dest.side*12.69,5.25,p.z,-dest.side,0,1.6,.34,p.label,P.white,dest.color);signs.at(-1).floor=1;boxes.at(-1).floor=1;
+ }
+ let teacherSlot=0;const moveRoute=(path,slot=0)=>path.map((_,j)=>({x:U+dest.side*3.42,z:dest.z-2.65+slot*2.7+j*.65}));
+ for(const n of npcs.filter(q=>q.kind==='teacher')){
+  if(n.homeRoomId===id){n.homeRoomId=dest.id;n.waypoints=moveRoute(n.waypoints,teacherSlot++%2);Object.assign(n,{...n.waypoints[0],floor:1});const q=interactables.find(q=>q.id===n.id);Object.assign(q,{...n.waypoints[0],floor:1,homeRoomId:dest.id});}
+  for(const [sub,roomId] of Object.entries(n.subjectRoomIds||{}))if(roomId===id){n.subjectRoomIds[sub]=dest.id;n.subjectRoutes[sub]=moveRoute(n.subjectRoutes[sub]);}
+ }
+}
+// Cosmetic support below the invented elevated annex, visible from the staircase.
+b(43,1.88,17.2,25.9,3.76,34.2,"#d8d1bd","wall");boxes.at(-1).floor=1;
+// A real continuous virtual stair flight. The invented wing connects the garden-side hall
+// to the elevated study area; there is no key-triggered floor relocation.
+const stair={fromX:19.8,toX:30,z:12.9,width:2.9,startX:20.10,endX:29.70,rise:3.9,steps:24};
+function cutWall(list,filter,low,high){for(let i=list.length-1;i>=0;i--){const o=list[i];if(!filter(o))continue;const a=o.z-o.d/2,c=o.z+o.d/2;if(c<=low||a>=high)continue;const pieces=[];for(const [l,h] of [[a,Math.min(low,c)],[Math.max(high,a),c]])if(h-l>.015)pieces.push({...o,z:rnd((l+h)/2),d:rnd(h-l)});list.splice(i,1,...pieces);}}
+cutWall(colliders,o=>o.floor===0&&Math.abs(o.x-13.7)<.22,11.38,14.42);
+cutWall(boxes,o=>o.floor===0&&Math.abs(o.x-13.7)<.40&&o.y<3.65,11.38,14.42);
+cutWall(boxes,o=>o.floor===0&&o.x>13.7&&o.x<14.5&&o.y<3.65,11.38,14.42);
+for(let i=colliders.length-1;i>=0;i--){const o=colliders[i];if(o.floor===0&&o.x>10.9&&o.x<12.5&&Math.abs(o.z-12.6)<1.07)colliders.splice(i,1);}
+for(let i=boxes.length-1;i>=0;i--){const o=boxes[i];if(o.floor===0&&o.x>10.9&&o.x<12.5&&Math.abs(o.z-12.6)<1.07&&o.y>0.1&&o.y<1.8)boxes.splice(i,1);}
+for(let i=signs.length-1;i>=0;i--){const o=signs[i];if(o.floor===0&&o.x>10.9&&o.x<12.5&&Math.abs(o.z-12.6)<1.07)signs.splice(i,1);}
+// Fictional visible covered link from the student club to the stair foyer.
+b(16.65,-.018,stair.z,5.9,.05,2.95,'#dcd3bd','floor');boxes.at(-1).floor=0;
+b(16.65,3.10,stair.z,5.9,.18,2.95,'#e6e2d2','roof');boxes.at(-1).floor=0;
+plaque(13.45,2.50,stair.z,-1,0,2.50,.43,'KLATKA SCHODOWA',P.white,P.pine);boxes.at(-1).floor=0;signs.at(-1).floor=0;
+cutWall(colliders,o=>o.floor===0&&Math.abs(o.x-19.7)<.3,11.38,14.42);
+cutWall(boxes,o=>o.floor===0&&Math.abs(o.x-19.7)<.3,11.38,14.42);
+cutWall(colliders,o=>o.floor===1&&Math.abs(o.x-30)<.25,11.38,14.42);
+cutWall(boxes,o=>o.floor===1&&Math.abs(o.x-30)<.3,11.38,14.42);
+// Passage from the fictional garden to the stair foyer, recognizable with wide signs.
+const nB=boxes.length,nC=colliders.length,nS=signs.length;
+for(let i=0;i<stair.steps;i++){const dx=(stair.endX-stair.startX)/stair.steps,x=stair.startX+(i+.5)*dx,h=(i+1)*stair.rise/stair.steps;
+ b(x,h/2-.025,stair.z,dx+.009,h+.05,2.82,'#a9a392','furniture');b(x,h-.012,stair.z,dx+.011,.024,2.85,'#e0d6bf','floor');b(x,h+2.60,stair.z,dx+.015,.20,3.0,'#e5e2d4','roof');b(x-dx/2+.035,h+.004,stair.z,.073,.016,2.85,'#8d9f9b','floor');
+ for(const side of [-1,1]){const z=stair.z+side*1.43;b(x,h+1.25,z,dx+.015,2.50,.14,'#e6e2d2','wall');b(x,h+1.03,z-side*.11,dx+.025,.075,.09,'#457068','furniture');if(i%3===0)b(x,h+2.43,stair.z,dx+.045,.10,2.7,'#f3eccf','light');}
+}
+for(const [a,c,y] of [[19.62,stair.startX,0],[stair.endX,30.23,stair.rise]])b((a+c)/2,y-.035,stair.z,c-a,.07,2.85,'#e0d6bf','floor');
+for(const side of [-1,1]){const z=stair.z+side*1.43;block((stair.fromX+stair.toX)/2,z,stair.toX-stair.fromX,.15);}
+for(let i=nB;i<boxes.length;i++)boxes[i].floor=2;for(let i=nC;i<colliders.length;i++)colliders[i].floor=2;for(let i=nS;i<signs.length;i++)signs[i].floor=2;
+room('schody-chodzone','Klatka schodowa w grze',(stair.fromX+stair.toX)/2,stair.z,stair.toX-stair.fromX,stair.width);rooms.at(-1).floor=2;
+// Signs at both ends are navigation markers only, never teleports.
+interactables.push({id:'stairs-up',kind:'stairs',label:'Schody na piętro — idź do przodu',x:18.75,z:stair.z,radius:1.55,floor:0,targetFloor:1,targetX:30.65,targetZ:stair.z,targetYaw:Math.PI/2,description:'Wejdź na stopnie i idź w górę.'});
+interactables.push({id:'stairs-down',kind:'stairs',label:'Schody na parter — zejdź pieszo',x:30.65,z:stair.z,radius:1.4,floor:1,targetFloor:0,targetX:18.75,targetZ:stair.z,targetYaw:-Math.PI/2,description:'Zejdź po stopniach aż na parter.'});
+plaque(19.45,2.32,14.2,-1,0,1.55,.40,'SCHODY NA PIĘTRO',P.white,P.pine);boxes.at(-1).floor=0;signs.at(-1).floor=0;
+plaque(30.24,6.20,14.21,1,0,1.55,.40,'SCHODY NA PARTER',P.white,P.pine);boxes.at(-1).floor=1;signs.at(-1).floor=1;
+window.SchoolWorld={boxes,colliders,rooms,interactables,npcs,signs,seats,stair,floorZones:floors,spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
 })();

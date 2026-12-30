@@ -24,7 +24,7 @@ assert.deepEqual(SchoolFaculty.forSubject("english").map(x=>x.name),["Kadra Lamb
 assert.equal(SchoolFaculty.forSubject("biology")[0].name,"Kadra Kappa");
 assert.equal(SchoolFaculty.staff.find(x=>x.role.startsWith("Dyrektor")).name,"Dyrektor Alfa");
 const teacherNPCs=W.npcs.filter(x=>x.kind==="teacher"),teacherStations=W.interactables.filter(x=>x.kind==="teacher");
-assert.equal(teacherNPCs.length,13);assert.equal(teacherStations.length,13);assert.equal(W.interactables.length,59);assert(W.interactables.some(x=>x.kind==="playground"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="assembly"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="toilet"&&x.floor===1));assert(W.interactables.some(x=>x.kind==="washroom"&&x.floor===1));
+assert.equal(teacherNPCs.length,13);assert.equal(teacherStations.length,13);assert.equal(W.interactables.length,60);assert(W.interactables.some(x=>x.kind==="playground"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="assembly"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="toilet"&&x.floor===1));assert(W.interactables.some(x=>x.kind==="washroom"&&x.floor===1));
 assert.equal(new Set(teacherNPCs.map(x=>x.staffName)).size,13);
 for(const npc of teacherNPCs){const staff=SchoolFaculty.staff.find(p=>p.name===npc.staffName);assert(staff&&npc.fictional&&npc.waypoints.length>=2);assert.deepEqual(npc.subjects,[...staff.subjects]);assert(teacherStations.some(t=>t.id===npc.id&&t.npcId===npc.id));}
 assert.deepEqual(teacherNPCs.find(x=>x.staffName==="Kadra Kappa").subjects,["biology","geography","music","art"]);
@@ -39,7 +39,7 @@ for(const f of floors){
  const xmin=f.minX,zmin=f.minZ,NX=Math.floor((f.maxX-xmin)/step)+1,NZ=Math.floor((f.maxZ-zmin)/step)+1;
  const seen=new Uint8Array(NX*NZ),grid=new Uint8Array(NX*NZ);
  for(let z=0;z<NZ;z++)for(let x=0;x<NX;x++)grid[z*NX+x]=blocked(xmin+x*step,zmin+z*step)?0:1;
- const startpoint=f.id===0?W.spawn:W.interactables.find(x=>x.kind==="stairs"&&x.targetFloor===f.id);
+ const startpoint=f.id===0?W.spawn:f.id===2?{targetX:24,targetZ:W.stair.z}:W.interactables.find(x=>x.kind==="stairs"&&x.targetFloor===f.id);
  assert(startpoint,"Missing floor entrance "+f.id);
  const x0=f.id===0?startpoint.x:startpoint.targetX,z0=f.id===0?startpoint.z:startpoint.targetZ;
  const spx=Math.round((x0-xmin)/step),spz=Math.round((z0-zmin)/step),start=spz*NX+spx;assert(grid[start]);seen[start]=1;const queue=[start];
