@@ -28,7 +28,7 @@
     function getSettings(){return {...settings};}
     function setSettings(p={}){if(!p||typeof p!=='object')return getSettings();if(Number.isFinite(p.sensitivity))settings.sensitivity=clamp(p.sensitivity,.25,3);if(typeof p.invertY==='boolean')settings.invertY=p.invertY;if(typeof p.sprintToggle==='boolean'&&p.sprintToggle!==settings.sprintToggle){settings.sprintToggle=p.sprintToggle;sprintLatched=padSprintLatched=false;}return getSettings();}
     setSettings(options.settings||{});
-    const camera = {x:0,y:EYE,z:0,pitch:0,yaw:0};let lessonSeat=null;
+    const camera = {x:0,y:EYE,z:0,pitch:0,yaw:0};let lessonSeat=null,freeSeat=null;
     // A very small render-only vertical gait cue. Horizontal capsule coordinates,
     // yaw/pitch, interaction distances and saved pose remain completely independent.
     let motionQuery=null;try{motionQuery=win.matchMedia?.('(prefers-reduced-motion: reduce)')||null;}catch(e){}
@@ -38,7 +38,7 @@
     function getReducedMotion(){return {preference:motionPreference,effective:reducedMotion()};}
     function setReducedMotion(value=null){motionPreference=typeof value==='boolean'?value:null;if(reducedMotion()){resetViewMotion();syncHeight();}return getReducedMotion();}
     function updateViewMotion(dt,distance){
-      if(reducedMotion()||lessonSeat||!allow()){resetViewMotion();syncHeight();return;}
+      if(reducedMotion()||lessonSeat||freeSeat||!allow()){resetViewMotion();syncHeight();return;}
       if(dt<=0)return;const d=Math.max(0,num(distance)),speed=d/dt,ratio=clamp(speed/walkingSpeed,0,1.55),wanted=Math.min(.028,.018*ratio);
       viewAmplitude+=(wanted-viewAmplitude)*(1-Math.exp(-(d>.0001?12:19)*dt));
       if(d>.0001)viewPhase=(viewPhase+d*TAU/(1.85+.22*ratio))%TAU;
@@ -54,10 +54,10 @@
     function sameZone(x,z,tx,tz){if(!floorZones.length)return true;const a=zoneAt(x,z);return !!a&&a===zoneAt(tx,tz);}
     function crouchRequested(){return keys.has('KeyC')||keys.has('ControlLeft')||keys.has('ControlRight')||touchCrouch||padCrouch;}
     function clearCrouch(){crouchAmount=0;touchCrouch=padCrouch=false;crouchButton?.setAttribute('aria-pressed','false');}
-    function stepCrouch(dt){const target=crouchRequested()&&jumpTime<0?1:0;crouchAmount=reducedMotion()?target:clamp(crouchAmount+Math.sign(target-crouchAmount)*Math.min(Math.abs(target-crouchAmount),dt*6.5),0,1);syncHeight();}
-    function syncHeight(){camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:EYE-.58*crouchAmount+(reducedMotion()?0:viewOffset)+jumpLift);}
+    function stepCrouch(dt){const target=!freeSeat&&crouchRequested()&&jumpTime<0?1:0;crouchAmount=reducedMotion()?target:clamp(crouchAmount+Math.sign(target-crouchAmount)*Math.min(Math.abs(target-crouchAmount),dt*6.5),0,1);syncHeight();}
+    function syncHeight(){camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:freeSeat?1.19:EYE-.58*crouchAmount+(reducedMotion()?0:viewOffset)+jumpLift);}
     // A higher virtual camera hop. Horizontal capsule/obstacles stay unchanged; no jumping over walls.
-    function startJump(){if(!allow()||jumpTime>=0||crouchRequested()||crouchAmount>.05)return false;jumpTime=0;jumpLift=0;return true;}
+    function startJump(){if(!allow()||freeSeat||jumpTime>=0||crouchRequested()||crouchAmount>.05)return false;jumpTime=0;jumpLift=0;return true;}
     function clearJump(){jumpTime=-1;jumpLift=0;}
     function stepJump(dt){if(jumpTime<0)return;jumpTime+=dt;const fraction=jumpTime/.86;if(fraction>=1){clearJump();return;}jumpLift=(reducedMotion()?.12:.80)*4*fraction*(1-fraction);}
     function stairLink(item){
@@ -147,7 +147,44 @@
     function canInteractAt(p,x,z){const pos=getInteractionPosition(p);return !!pos&&sameZone(x,z,pos.x,pos.z)&&Math.hypot(pos.x-x,pos.z-z)<=pos.radius&&lineClear(x,z,pos.x,pos.z,.028);}
     function getNearAt(x,z){let item=null,dist=Infinity;for(const p of world.interactables||[]){const pos=getInteractionPosition(p);if(!pos||!sameZone(x,z,pos.x,pos.z))continue;const distance=Math.hypot(pos.x-x,pos.z-z);if(distance<=pos.radius&&distance<dist&&lineClear(x,z,pos.x,pos.z,.028)){dist=distance;item=p;}}return item;}
 
-    function getNear(){const {x,z}=camera;if(navTarget){const preferred=getFloorTransition(navTarget)||navTarget;if(canInteractAt(preferred,x,z))return preferred;}return getNearAt(x,z);}
+    // Authored furniture seats are separate from walkable navigation. The collision
+    // envelope stays solid; seating is a local, reversible camera pose.
+    const seats=(world.seats||[]).filter(s=>s&&Number.isFinite(s.x+s.z+s.yaw+s.w+s.d));
+    function seatApproaches(s){
+      const samples=[];
+      for(let j=0;j<16;j++){const a=j*Math.PI/8,dx=Math.sin(a),dz=Math.cos(a);
+        for(const d of [.57,.72,.90,1.08]){
+          const x=s.x+dx*d,z=s.z+dz*d;
+          if(!sameZone(s.x,s.z,x,z)||blocked(x,z))continue;
+          if(s.kind==='bench'&&z>s.z+.05)continue;
+          samples.push({x,z});break;
+        }
+      }
+      return samples;
+    }
+    const accessibleSeats=seats.map(s=>({...s,approaches:seatApproaches(s)})).filter(s=>s.approaches.length);
+    function nearestSeat(x=camera.x,z=camera.z){
+      let result=null,best=.56;
+      for(const s of accessibleSeats){
+        if(!sameZone(x,z,s.x,s.z)||Math.hypot(x-s.x,z-s.z)>1.45)continue;
+        for(const a of s.approaches){const d=Math.hypot(x-a.x,z-a.z);if(d>=best||!lineClear(x,z,a.x,a.z,R))continue;best=d;result={...s,kind:'seat',seatKind:s.kind,label:s.kind==='bench'?'Usiądź na ławce':'Usiądź na krześle',distance:d};}
+      }
+      return result;
+    }
+    function sitOnSeat(target){
+      if(!allow()||freeSeat||lessonSeat||jumpTime>=0)return false;const nearby=nearestSeat();
+      if(!nearby||nearby.id!==target?.id||blocked(camera.x,camera.z))return false;
+      const previous=getStandingPose();clear();routeMemo=null;freeSeat={id:nearby.id,previous};
+      camera.x=nearby.x;camera.z=nearby.z;camera.yaw=targetYaw=wrap(nearby.yaw);camera.pitch=targetPitch=0;syncHeight();
+      options.onToast?.('Siedzisz. Naciśnij E lub F, aby wstać.');return true;
+    }
+    function leaveFreeSeat(){
+      if(!freeSeat)return false;const previous=freeSeat.previous;freeSeat=null;clear();
+      if(!setRoom(previous.x,previous.z,previous.yaw)){restorePose(previous);return true;}
+      camera.pitch=targetPitch=previous.pitch;options.onToast?.('Wstajesz.');return true;
+    }
+    function getFreeSeat(){return freeSeat?{active:true,id:freeSeat.id,eyeHeight:1.19}:null;}
+    function getNear(){if(freeSeat)return {id:'stand-up',kind:'stand',label:'Wstań'};const {x,z}=camera;if(navTarget){const preferred=getFloorTransition(navTarget)||navTarget;if(canInteractAt(preferred,x,z))return preferred;}const item=getNearAt(x,z),seat=nearestSeat(x,z);const pos=item?getInteractionPosition(item):null;return seat&&(!pos||seat.distance+.18<Math.hypot(pos.x-x,pos.z-z))?seat:item;}
     function clearInput(){clear();unlock();}
 
     // Route planning operates only on the fictional world generated by the game.
@@ -257,15 +294,15 @@
       return result({distance,next:{...pts[0]},length:pts.length,approximate:true});
     }
 
-    function interact(){if(!allow())return null;const item=getNear();if(item&&options.onInteract){clear();unlock();options.onInteract(item);}return item;}
+    function interact(){if(!allow())return null;const item=getNear();if(item?.kind==='stand'){leaveFreeSeat();return item;}if(item?.kind==='seat'){sitOnSeat(item);return item;}if(item&&options.onInteract){clear();unlock();options.onInteract(item);}return item;}
     function reset(){const p=world.spawn||{};if(!setRoom(num(p.x),num(p.z),num(p.yaw)))setRoom(0,0,0);}
-    function setRoom(x,z,yaw){if(!place(x,z))return false;lessonSeat=null;routeMemo=null;clear();syncHeight();camera.pitch=targetPitch=0;targetYaw=camera.yaw=wrap(num(yaw,camera.yaw));return true;}
+    function setRoom(x,z,yaw){if(!place(x,z))return false;lessonSeat=freeSeat=null;routeMemo=null;clear();syncHeight();camera.pitch=targetPitch=0;targetYaw=camera.yaw=wrap(num(yaw,camera.yaw));return true;}
     function getStandingPose(){return {x:camera.x,z:camera.z,yaw:camera.yaw,pitch:camera.pitch};}
     // Save the upright position, never a temporary seated lesson camera.
-    function getPose(){return lessonSeat?{...lessonSeat.previous}:getStandingPose();}
+    function getPose(){return lessonSeat?{...lessonSeat.previous}:freeSeat?{...freeSeat.previous}:getStandingPose();}
     function getLessonSeat(){return lessonSeat?{active:true,itemId:lessonSeat.itemId,roomId:lessonSeat.roomId,eyeHeight:SEAT_EYE}:null;}
     function seatAtLesson(item){
-      if(dead||!item)return false;const p=(world.interactables||[]).find(q=>q.kind==='lesson'&&(q===item||q.id===(typeof item==='string'?item:item.id)));if(!p)return false;
+      if(dead||!item||freeSeat)return false;const p=(world.interactables||[]).find(q=>q.kind==='lesson'&&(q===item||q.id===(typeof item==='string'?item:item.id)));if(!p)return false;
       if(lessonSeat){if(lessonSeat.itemId===p.id)return true;leaveLessonSeat();}
       // A seated view is a short camera staging inside the current fictional classroom,
       // not a remote shortcut. It must start from a genuine nearby, visible station.
@@ -285,7 +322,7 @@
       if(!setRoom(p.x,p.z,p.yaw)){restorePose(p);return true;}camera.pitch=targetPitch=clamp(num(p.pitch),-1.03,1.08);return true;
     }
     function restorePose(pose){
-      if(dead)return {restored:false,kind:'unavailable',pose:getPose()};lessonSeat=null;
+      if(dead)return {restored:false,kind:'unavailable',pose:getPose()};lessonSeat=freeSeat=null;
       const spawn=world.spawn||{};let sx=num(spawn.x),sz=num(spawn.z),sy=wrap(num(spawn.yaw));
       const fallback=()=>{clearInput();reset();return {restored:false,kind:'spawn',pose:getPose()};};
       if(!pose||!Number.isFinite(pose.x)||!Number.isFinite(pose.z))return fallback();
@@ -318,6 +355,7 @@
       if(e.code==='KeyC'&&!e.ctrlKey||e.code==='ControlLeft'||e.code==='ControlRight'){e.preventDefault();if(!e.repeat){markLocal('keyboard');keys.add(e.code);}return;}
       if(e.ctrlKey&&!e.code.startsWith('Arrow'))return;
       if(movement.has(e.code)){e.preventDefault();if(!e.repeat||keys.has(e.code))markLocal('keyboard');if(settings.sprintToggle&&e.code.startsWith('Shift')&&!e.repeat&&!keys.has(e.code))sprintLatched=!sprintLatched;if(!e.repeat||keys.has(e.code))keys.add(e.code);return;}
+      if(e.code==='KeyF'&&!e.repeat){e.preventDefault();if(freeSeat)leaveFreeSeat();else{const s=nearestSeat();if(s)sitOnSeat(s);}return;}
       if(e.code==='Space'){e.preventDefault();if(!e.repeat){markLocal('keyboard');startJump();}return;}
       if(e.code==='KeyG'){e.preventDefault();if(!e.repeat&&!keys.size&&!contacts.size&&stickId===null&&!drag){markLocal('keyboard');startAssist('keyboard');}return;}
       if(e.code==='KeyM'&&!e.repeat&&typeof options.onMap==='function'){e.preventDefault();markLocal('keyboard');clearInput();options.onMap();return;}
@@ -512,11 +550,12 @@
       if(!g?.assist){assistPadBlocked=false;if(assistSource==='gamepad')stopAssist();}
       if(padManual){if(g?.assist)assistPadBlocked=true;stopAssist();}
       else if(g?.assistPressed&&!assistPadBlocked){startAssist('gamepad');}
-      if(assistSource&&walkAssisted(t))return;
+      if(!freeSeat&&assistSource&&walkAssisted(t))return;
       if(!allow())return;
       const down=k=>keys.has(k)?1:0,press=new Set(contacts.values()),has=k=>press.has(k)?1:0;
       const yawKey=down('ArrowRight')-down('ArrowLeft');targetYaw=wrap(targetYaw+(yawKey*1.98+(g?.lx||0)*2.65*settings.sensitivity)*t);targetPitch=clamp(targetPitch-(g?.ly||0)*1.95*settings.sensitivity*(settings.invertY?-1:1)*t,-1.03,1.08);
       camera.yaw=wrap(camera.yaw+wrap(targetYaw-camera.yaw)*(1-Math.exp(-30*t)));camera.pitch+=(targetPitch-camera.pitch)*(1-Math.exp(-30*t));
+      if(freeSeat){syncHeight();return;}
       let lateral=down('KeyD')-down('KeyA')+has('right')-has('left')+stickX+(g?.lateral||0),forward=(down('KeyW')||down('ArrowUp'))-(down('KeyS')||down('ArrowDown'))+has('forward')-has('back')+stickY+(g?.forward||0);
       const mag=Math.max(1,Math.hypot(lateral,forward));lateral/=mag;forward/=mag;
       const speed=crouchRequested()&&jumpTime<0?crouchingSpeed:(g?.sprint||(settings.sprintToggle?sprintLatched:down('ShiftLeft')||down('ShiftRight')||sprintTouch||has('sprint')))?runningSpeed:walkingSpeed, s=Math.sin(camera.yaw),c=Math.cos(camera.yaw);
@@ -530,8 +569,8 @@
       const px=camera.x,pz=camera.z;slide(dx,dz);updateViewMotion(t,Math.hypot(camera.x-px,camera.z-pz));
     }
     function dispose(){if(dead)return;dead=true;clear();unlock();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
-    reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C / Ctrl lub X / □',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
-    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getReducedMotion,setReducedMotion};
+    reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C / Ctrl lub X / □',seat:'E / F: usiądź lub wstań',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
+    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
   }
   global.SchoolPlayer={create};
 })(window);

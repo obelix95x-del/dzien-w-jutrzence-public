@@ -1,6 +1,6 @@
 /* Fictional campus, designed for play. Layout, signage and characters are not records of the real school. */
 (()=>{'use strict';
-const boxes=[],colliders=[],interactables=[],rooms=[],npcs=[],signs=[];
+const boxes=[],colliders=[],interactables=[],rooms=[],npcs=[],signs=[],seats=[];
 const P={navy:'#214857',ink:'#263c40',steel:'#5b7078',pine:'#186b68',mint:'#afd8c2',milk:'#f5edda',white:'#fff8e9',wood:'#c38c5c',edg:'#a36b48',sun:'#f6c355',sky:'#a7d6df',brick:'#bd7557',grass:'#7daf80',paper:'#f4e3bf',gray:'#d3d8ce'};
 const rnd=(n)=>+n.toFixed(3);
 function b(x,y,z,w,h,d,color,kind='furniture'){boxes.push({x:rnd(x),y:rnd(y),z:rnd(z),w:rnd(w),h:rnd(h),d:rnd(d),color,kind});}
@@ -10,8 +10,8 @@ function plaque(x,y,z,nx,nz,w,h,text,color=P.white,bg=P.pine){b(x,y,z,nx?.055:w,
 function point(id,kind,label,x,z,radius,description,subject){interactables.push({id,kind,label,x:rnd(x),z:rnd(z),radius,description,...(subject?{subject}:{})});}
 function room(id,label,x,z,w,d,subject,yaw=0){rooms.push({id,label,x,z,w,d,...(subject?{subject}:{}),yaw});}
 function table(x,z,w,d,accent=P.wood,h=.79){b(x,h,z,w,.085,d,accent);for(const dx of [-1,1])for(const dz of [-1,1])b(x+dx*(w*.5-.09),h*.49,z+dz*(d*.5-.09),.065,h-.015,.065,P.steel);block(x,z,w,d);}
-function chair(x,z,s,seat='#a6bab2'){b(x,.46,z,.46,.075,.44,seat);b(x-s*.215,.73,z,.078,.49,.43,seat);for(const dx of [-1,1])for(const dz of [-1,1])b(x+dx*.17,.22,z+dz*.17,.045,.45,.045,P.steel);block(x,z,.49,.47);}
-function bench(x,z,w=2.2){b(x,.47,z,w,.11,.52,P.wood);b(x,.78,z+.21,w,.24,.085,P.wood);for(const dx of [-1,1])b(x+dx*(w*.5-.22),.24,z,.095,.47,.44,P.navy);block(x,z,w,.55);}
+function chair(x,z,s,seat='#a6bab2'){b(x,.46,z,.46,.075,.44,seat);b(x-s*.215,.73,z,.078,.49,.43,seat);for(const dx of [-1,1])for(const dz of [-1,1])b(x+dx*.17,.22,z+dz*.17,.045,.45,.045,P.steel);block(x,z,.49,.47);seats.push({id:'seat-'+seats.length,kind:'chair',x,z,yaw:s*Math.PI/2,w:.49,d:.47});}
+function bench(x,z,w=2.2){b(x,.47,z,w,.11,.52,P.wood);b(x,.78,z+.21,w,.24,.085,P.wood);for(const dx of [-1,1])b(x+dx*(w*.5-.22),.24,z,.095,.47,.44,P.navy);block(x,z,w,.55);for(const dx of (w>=1.55?[-w*.28,0,w*.28]:[0]))seats.push({id:'seat-'+seats.length,kind:'bench',x:x+dx,z,yaw:Math.PI,w,d:.55,benchX:x});}
 function plant(x,z,k=1){b(x,.23*k,z,.52*k,.46*k,.51*k,'#bd8b69','plant');b(x,.69*k,z,.09*k,.65*k,.09*k,P.edg,'plant');b(x,1.04*k,z,.56*k,.57*k,.49*k,'#518768','plant');b(x-.17*k,1.21*k,z+.09*k,.34*k,.39*k,.39*k,'#71a175','plant');block(x,z,.51*k,.51*k);}
 function tree(x,z,seed){const k=.89+.09*seed;b(x,1.24*k,z,.32*k,2.55*k,.36*k,'#91684d','plant');b(x,2.72*k,z,2.35*k,1.38*k,2.12*k,'#628b71','plant');b(x-.19,3.54*k,z+.14,1.73*k,.77*k,1.62*k,'#7aa17b','plant');b(x+.71*k,2.93*k,z+.29*k,1.20*k,1.16*k,1.14*k,'#799c72','plant');block(x,z,.4,.4);}
 const W=13.7,H=3.65,C=2.85,L=42,S=8.4;
@@ -795,5 +795,5 @@ cleaningStaff('cleaner-two','Pani Ewa',43,8,1,[[43,8],[43,11],[43,14]],'#957388'
 // Original fictional pupil; a common surname is a game nickname, not any real pupil.
 npcs.push({id:'student-k',kind:'student',name:'Kuba',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,yaw:0,color:'#6e8498',floor:0,fictional:true,waypoints:[{x:1.05,z:19.5},{x:1.05,z:21.5},{x:1.05,z:23.5}],speed:.72});
 interactables.push({id:'student-k',kind:'npc',npcId:'student-k',label:'Porozmawiaj: Kuba',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,floor:0,radius:1.5,description:'Całkowicie wymyślona postać gry, bez odniesienia do prawdziwego ucznia.',dialogue:[{line:'Cześć! Widzimy się na przerwie?',choices:[{label:'Pogadajmy o piłce',reply:'Chętnie! Harry Kane świetnie ustawia się do strzału.'},{label:'Idę na lekcję',reply:'Powodzenia na zajęciach!'}]}]});
-window.SchoolWorld={boxes,colliders,rooms,interactables,npcs,signs,floorZones:floors,spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
+window.SchoolWorld={boxes,colliders,rooms,interactables,npcs,signs,seats,floorZones:floors,spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
 })();

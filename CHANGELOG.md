@@ -21,3 +21,7 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 
 ## v18 - Crouch
 - Hold C/Ctrl or X on a controller; touch toggle. Lower camera, slower speed and unchanged collisions. Tested keyboard, simulated controller, pause and reduced-motion behavior.
+
+## v19 - Furniture seating
+- 68 local seating positions; E/F sit and stand, preserve safe standing pose and collision boundaries.
+- Tested chairs, benches, both floors, input and safe return.

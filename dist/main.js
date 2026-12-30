@@ -97,7 +97,7 @@ function updateHUD(){
  $("location-label").textContent=locationText();
  if(modal){$("interact-hint").hidden=true;return;}
  let goal=s.mode==="free"?"Odkrywaj szkołę i wybieraj lekcje":phase()==="break"?(c?.breakTitle||"Przerwa")+(c?.durationMinutes?" • "+c.durationMinutes+" min":"")+" — odpocznij lub przejdź dalej":phase()==="done"?"Dzień zakończony — zobacz dziennik":c?"Następna lekcja: "+label(c.subject):"Lekcje zakończone";
- const target=selectedTarget||(s.mode==="school"&&phase()==="lesson"&&c?world.interactables.find(i=>i.kind==="lesson"&&i.subject===c.subject):null);
+ const target=player.getFreeSeat?.()?null:selectedTarget||(s.mode==="school"&&phase()==="lesson"&&c?world.interactables.find(i=>i.kind==="lesson"&&i.subject===c.subject):null);
  player.setNavigationTarget?.(target);
  if(target){
  if(player.getNear()?.id!==target.id){const route=modal?null:player.getRoute?.(target);
@@ -105,7 +105,7 @@ function updateHUD(){
  if(route?.needsStairs){goal+=" • "+(route.via?.label||"Schody");if(player.getNear()?.id===route.via?.id){goal="E · "+route.via.label;}}
  if(next&&Number.isFinite(route.distance)){const dir=Math.atan2(next.x-player.camera.x,next.z-player.camera.z)-player.camera.yaw;const norm=Math.atan2(Math.sin(dir),Math.cos(dir));const marker=Math.abs(norm)<.5?"prosto":Math.abs(norm)>2.35?"zawróć":norm>0?"w prawo":"w lewo";goal+=" • "+Math.ceil(route.distance)+" m · "+marker;}
  else goal+=" • szukaj oznaczeń sali";}else goal="E · "+target.label;}
- $("goal-label").textContent=goal;
+ $("goal-label").textContent=player.getFreeSeat?.()?"Siedzisz • E / F, aby wstać":goal;
  const near=canInput()?player.getNear():null;
  $("goal-label").closest(".goal-chip")?.classList.toggle("is-teacher",target?.kind==="teacher"||near?.kind==="teacher");
  $("interact-btn").classList.toggle("is-teacher",near?.kind==="teacher");
