@@ -174,14 +174,16 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
 // Two tabs read an empty slot. Free play in A wins; stale school mode in B must
 // not overwrite either progress or pose, even when B is closed. Use a second
 // browser without WebGL to cover real Canvas fallback on the same user path.
-async function testConflictAndFallback(url,{postureOnly=false}={}) {
+async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined,
     headless:true, args:['--disable-webgl','--mute-audio']});
+  const errors=[], external=[];let requests=0,lastPage=null;
   try {
-    const errors=[], external=[];let requests=0;
-    async function observedContext(options){
+    console.log(`Chromium ${browser.version()}; actual Canvas paths (WebGL disabled)`);
+    async function observedContext(options,entryUrl=url){
       const context=await browser.newContext(options);
       context.on('page',p=>{
+        lastPage=p;
         p.setDefaultTimeout(45000);p.setDefaultNavigationTimeout(120000);
         p.on('pageerror',e=>errors.push(String(e)));
         p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
@@ -189,14 +191,17 @@ async function testConflictAndFallback(url,{postureOnly=false}={}) {
       context.on('request',()=>requests++);
       context.on('requestfailed',req=>errors.push(`Failed: ${req.url()} (${req.failure()?.errorText})`));
       context.on('response',r=>{if(r.status()>=400)errors.push(`HTTP ${r.status()}: ${r.url()}`);});
+      const offline=entryUrl.startsWith('file:');
+      if(offline)await context.setOffline(true);
       await context.route('**/*',route=>{
         const u=new URL(route.request().url());
-        if(u.origin===new URL(url).origin || ['data:','blob:'].includes(u.protocol))return route.continue();
+        const local=offline?u.href===entryUrl:u.origin===new URL(entryUrl).origin;
+        if(local||['data:','blob:'].includes(u.protocol))return route.continue();
         external.push(u.href);return route.abort();
       });
       return context;
     }
-    if(!postureOnly){
+    if(selected!=='posture'&&selected!=='direct'){
     const ctx=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
     const b=await ctx.newPage(), a=await ctx.newPage();
     for (const p of [b,a]) {await p.goto(url); await p.waitForFunction(()=>window.SchoolGame?.sim);}
@@ -262,7 +267,7 @@ async function testConflictAndFallback(url,{postureOnly=false}={}) {
     }
     // Incoming-v17.1 posture controls: separate fresh profiles keep prior
     // learning and synthetic denial clocks/storage from leaking into tests.
-    for(const touch of [false,true]){
+    if(selected!=='direct')for(const touch of [false,true]){
       const posture=await observedContext({viewport:touch?{width:390,height:844}:{width:960,height:640},
         isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL'});
       const page=await posture.newPage();await page.goto(url);
@@ -271,8 +276,56 @@ async function testConflictAndFallback(url,{postureOnly=false}={}) {
       await require('./ui-posture-flow.cjs')({page,touch});
       await posture.close();
     }
+    if(!selected||selected==='direct'){
+      // Direct study and the existing 3D option share the same simulation.
+      // Isolated profiles include the exact downloadable file with networking
+      // disabled; the HTTP paths verify the actual split source entry point.
+      const direct=require('./ui-direct-flow.cjs');
+      const day=require('./ui-direct-day-flow.cjs');
+      const seated=require('./ui-seated-direct-flow.cjs');
+      const cases=[
+        {name:'direct-desktop',fn:direct,touch:false,entry:url},
+        {name:'direct-touch-offline',fn:direct,touch:true,entry:standaloneUrl},
+        {name:'direct-full-day',fn:day,touch:false,entry:url},
+        {name:'direct-free-duplicate',fn:day,touch:true,duplicate:true,entry:url},
+        {name:'direct-seated-offline',fn:seated,touch:true,entry:standaloneUrl},
+      ];
+      for(const {name,fn,touch,entry,duplicate=false} of cases){
+        assert(entry,'Expected exact standalone bundle for offline cases');
+        const start=requests;
+        const context=await observedContext({viewport:touch?{width:390,height:844}:{width:960,height:640},
+          isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL'},entry);
+        const page=await context.newPage();
+        try{
+          await page.goto(entry);await page.waitForFunction(()=>window.SchoolGame?.sim);
+          assert.match(await page.evaluate(()=>SchoolGame.renderer.mode),/^Canvas/);
+          await fn({page,touch,duplicate});
+          if(entry.startsWith('file:')){
+            // Exercise the real packaged document's own durable resume after
+            // direct study. The posture helper's synthetic pagehide assertion
+            // alone would not prove browser navigation/restore behavior.
+            const before=await page.evaluate(()=>({sim:JSON.parse(JSON.stringify(SchoolGame.sim.state)),pose:SchoolGame.player.getPose()}));
+            await page.reload();await page.locator('#continue-btn').waitFor({state:'visible'});
+            assert.equal(await page.evaluate(()=>SchoolGame.sim.persistence),'saved',`${name}: standalone progress not durably restored`);
+            assert.deepEqual(await page.evaluate(()=>SchoolGame.sim.state),before.sim);
+            assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('jutrzenkaPose'))),before.pose);
+            await page.locator('#continue-btn').tap();await page.locator('#hud').waitFor({state:'visible'});
+            assert.deepEqual(await page.evaluate(()=>SchoolGame.player.getPose()),before.pose);
+            console.log(`${name}: actual standalone reload/Continue preserves exact simulation and safe standing pose`);
+          }
+          assert.deepEqual(errors,[],`${name}: page/console/request errors`);
+          assert.deepEqual(external,[],`${name}: unexpected request`);
+          await snapshot(page,name);
+          console.log(`${name}: ${requests-start} observed local requests, ${entry.startsWith('file:')?'offline standalone':'HTTP'}, no external requests or errors`);
+        }catch(e){await snapshot(page,name+'-failure').catch(()=>{});console.error(name,errors,external);throw e;}
+        finally{await context.close();}
+      }
+    }
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
     console.log(`All Canvas paths: ${requests} local requests, ${external.length} external, ${errors.length} errors`);
+  } catch(e){
+    if(lastPage&&!lastPage.isClosed())await snapshot(lastPage,'canvas-failure').catch(()=>{});
+    console.error('Canvas path failure',errors,external);throw e;
   } finally {await browser.close();}
 }
 (async()=>{
@@ -282,8 +335,8 @@ async function testConflictAndFallback(url,{postureOnly=false}={}) {
     if (!process.env.QA_BUNDLE) execFileSync(process.env.PYTHON || (process.platform==='win32'?'python':'python3'), [path.join(root,'build_offline.py'),'--output',file], {stdio:'inherit'});
     await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
     const selected = process.env.QA_CASE;
-    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture'].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
-    if(selected!=='conflict'&&selected!=='posture') {
+    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture','direct'].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
+    if(!['conflict','posture','direct'].includes(selected)) {
       browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
         args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});
       console.log(`Chromium ${browser.version()}`);
@@ -293,6 +346,6 @@ async function testConflictAndFallback(url,{postureOnly=false}={}) {
       if(!selected||selected==='webgl1-file') await testEntry(browser,'webgl1-file',pathToFileURL(path.join(dist,'index.html')).href,false,false,'webgl1');
       await browser.close(); browser=null;
     }
-    if(!selected||selected==='conflict'||selected==='posture') await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{postureOnly:selected==='posture'});
+    if(!selected||['conflict','posture','direct'].includes(selected)) await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{selected,standaloneUrl:pathToFileURL(file).href});
   } finally {if(browser)await browser.close(); if(server.listening)await new Promise(ok=>server.close(ok)); fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(err=>{console.error(err);process.exitCode=1;});

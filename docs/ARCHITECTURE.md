@@ -1,4 +1,4 @@
-# Architektura gry — v16
+# Architektura gry — v18
 
 ## Założenia
 
@@ -12,21 +12,28 @@
 | Warstwa | Pliki | Kontrakt |
 | --- | --- | --- |
 | Katalog edukacyjny | `faculty.js`, `lessons.js`, `classroom.js`, `teacher-help.js` | Stabilne klucze i wartości, brak mutacji danych katalogowych w trakcie gry. Pomoc wyszukuje wyłącznie autorski bank, nie generuje odpowiedzi. |
-| Symulacja | `sim.js`, `classroom-clock.js`, `activities.js`, `pe-physics.js` | Postęp, nagrody, lokalny zapis, warsztaty i czas. Logika możliwa do uruchomienia w testach bez renderera. |
+| Symulacja | `sim-domain.js`, `sim-codec.js`, `sim-storage.js`, `sim-selectors.js`, `sim.js`, `classroom-clock.js`, `activities.js`, `pe-physics.js` | Postęp, nagrody, lokalny zapis, warsztaty i czas. Logika możliwa do uruchomienia w testach bez renderera. |
 | Świat i modele | `world.js`, `character-profiles.js`, `character-head.js`, `character-body.js` | Geometria fikcyjnego świata, kolizje i stabilne profile postaci. |
-| Sterowanie i grafika | `movement-core.js`, `player.js`, `art-assets.js`, `renderer.js`, `character-gallery.js`, `audio.js` | Przetwarzanie wejścia, kamera, animacja i renderowanie; zasoby GPU i audio zarządzane w swoim cyklu życia. |
-| Interfejs | `index.html`, `style.css`, `ui-core.js`, `ui-shell.js`, `ui-journal.js/css`, `ui-learning.js/css`, `main.js` | Polski interfejs, orkiestracja ekranów, dziennik, interakcje i przekazywanie zdarzeń do symulacji. |
+| Sterowanie i grafika | `movement-core.js`, `navigation-geometry.js`, `navigation-planner.js`, `player.js`, `art-assets.js`, `renderer.js`, `character-gallery.js`, `audio.js` | Przetwarzanie wejścia, kamera, animacja i renderowanie; zasoby GPU i audio zarządzane w swoim cyklu życia. |
+| Interfejs | `index.html`, `style.css`, `ui-core.js`, `ui-shell.js`, `ui-journal.js/css`, `quiz-session.js`, `ui-learning.js/css`, `main.js` | Polski interfejs, orkiestracja ekranów, dziennik, interakcje i przekazywanie zdarzeń do symulacji. |
 | Narzędzia | `build_offline.py`, `scripts/`, `tests/`, `.github/workflows/` | Powtarzalny pakiet offline, automatyczne testy jednostkowe i przeglądarkowe. |
 
 Moduły pozostają klasycznymi skryptami ładowanymi w jawnej kolejności w HTML ze względu na wymaganie uruchomienia bez serwera: moduły ES ładowane z `file://` są blokowane w części przeglądarek. Nawet przy dalszej migracji do ESM należy generować klasyczny samodzielny pakiet lub utrzymać działającą ścieżkę offline. Samo przeniesienie kodu do frameworka nie jest poprawą jakości. WebGL 2 z kompatybilnością WebGL 1 i awaryjnym renderowaniem CPU oraz izolowane testy mają większą wartość niż zmiana silnika bez pomiarów.
 
-## Kontrakty v16
+## Kontrakty v18
 
 - `main.js` inicjalizuje zależności i przekazuje je do widoków; `ui-shell` steruje widokiem, fokusem i pompą klatek, a `ui-journal` / `ui-learning` obsługują własne ekrany. Test `architecture-contract.cjs` sprawdza kompletność klasycznych modułów i stylów na wejściu.
 - Symulacja korzysta z niezmiennego stanu, jednego przejścia domenowego `finishLesson` i portu zapisu. Stara metoda `recordLesson` pozostaje zgodna. Tożsamość stanu jest rewizją pamięci podręcznej serializacji, niezależną od wykrywania innych kart.
 - `movement-core` oferuje czyste funkcje matematyczne i ograniczony zegar kroków; sterownik próbuje wejścia raz na klatkę i aktualizuje symulację w stałych krokach.
 - `art-assets` emituje ograniczone, oryginalne profile geometrii przez wspólny kontrakt obu rendererów, bez nadawania kolizji; GPU używa indeksów 16-bit. CPU fallback zachowuje zgodność.
-- Ścisłe typy publicznych interfejsów katalogu w `types/catalog.d.ts`; `npm run check:types` sprawdza cztery moduły bez generowania kodu. TypeScript jest wyłącznie zależnością deweloperską.
+- Ścisłe typy publicznych interfejsów katalogu w `types/catalog.d.ts`; `npm run check:types` sprawdza siedem modułów i trzy kontrakty deklaracji bez generowania kodu. TypeScript jest wyłącznie zależnością deweloperską.
+
+### Domena i nawigacja
+
+- `sim-domain` posiada reguły przejść i stałe, `sim-codec` waliduje, normalizuje i koduje format zapisu, `sim-storage` zarządza dostępem do dwóch historycznych kluczy, `sim-selectors` udostępnia tylko model do odczytu. Fasada `sim` składa moduły, wywołuje zapis i zachowuje zgodność publicznego API; nie wprowadzamy serwera ani zdalnego konta.
+- `getDayGuide` i `getOverview` zwracają małe modele widoku. Otwarcie przewodnika nie modyfikuje XP, frekwencji, fazy ani danych magazynu. Kliknięcie aktualnej planowej lekcji ponownie sprawdza dzień, okres, przedmiot i identyfikator; bezpośrednia ścieżka używa istniejącego pojedynczego przejścia zaliczenia, bez teleportacji/stanu siedzenia podczas nauki.
+- `navigation-geometry` odpowiada za ograniczenia i testy geometrii; `navigation-planner` buduje deterministyczne pola nawigacyjne z ograniczoną liczbą zadań przygotowawczych. `player` nadal obsługuje wejście, stałe kroki, stany przejściowe i ruch NPC. Kucanie/siedzenie nie aktywują automatycznego prowadzenia; kamera zapisywana jest w bezpiecznej pozycji stojącej.
+- `quiz-session` jest izolowanym modelem prezentacji: mapuje możliwe losowe kolejności odpowiedzi do prawidłowych indeksów katalogu. Zatwierdzanie ocen pozostaje w jednej domenie; modele widoków nie stanowią drugiego źródła prawdy.
 
 ## Zapis i prywatność
 

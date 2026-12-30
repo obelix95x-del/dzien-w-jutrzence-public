@@ -1,5 +1,13 @@
 # Zmiany w projekcie
 
+## v18 — domena, prowadzenie i nauka, 30 grudnia 2026
+
+- Domena, kodek, magazyn i selektory dziennika wydzielone z fasady symulacji. Wspólny cykl dnia, nagród i zapisu pozostaje zgodny z v2; poprawiono wykrywanie sprzecznych danych i testy migracji. Lekki widok bieżącego dnia nie wymaga sortowania całej archiwalnej historii.
+- Dziennik umożliwia rozpoczęcie aktualnej planowej lekcji bez ruszania kamery, a przemieszczanie się jest odrębnym, dobrowolnym sposobem dotarcia. Opcjonalne przerwy i powrót do nauki nie naliczają ukrytych nagród. Pełny tok lekcji i quizy korzystają z tych samych identyfikatorów oraz reguł zaliczenia.
+- Powtórki mają niezależną kolejność odpowiedzi (Fisher–Yates), bez modyfikacji katalogu i poprawnej odpowiedzi; kontrola nieaktualnych callbacków i ponownych kliknięć. Ścisłe typy modułu quizu.
+- Wydzielone obliczenia geometrii oraz deterministyczne planowanie nawigacji, indeks przestrzenny i ograniczona praca przygotowawcza. NPC zwalniają/ustępują przy graczu bez dodawania nieprzewidywalnych solidnych koliderów. Zachowane stacje, reguły kolizji, kucanie i 67 dostępnych miejsc siedzących.
+- Przed integracją zachowano równoległe zmiany main jako v17.1 ze sprawdzonymi klawiaturą/dotykiem, kucaniem i siadaniem. Nie zmieniano identyfikatorów stacji ani istniejących danych lekcji.
+
 ## v17 — światło, geometria i płynność, 30 grudnia 2026
 
 - Kolejka klatek WebGL 2 ma maksymalnie jeden oczekujący fence przy normalnym renderowaniu live, bez blokowania logiki ruchu. Następna dostępna klatka pokazuje aktualny stan, nie kolejkę starych klatek. Zmiana rozmiaru bufora po zakończeniu poprzedniej klatki; WebGL 1 stosuje ostrożną kadencję bez takiej samej gwarancji kolejki.

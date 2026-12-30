@@ -22,6 +22,8 @@
     "types/catalog.d.ts",
     "dist/ui-core.js",
     "dist/ui-shell.js",
-    "types/ui.d.ts"
+    "types/ui.d.ts",
+    "dist/quiz-session.js",
+    "types/quiz.d.ts"
   ]
 }

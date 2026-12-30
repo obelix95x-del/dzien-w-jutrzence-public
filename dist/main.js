@@ -114,7 +114,7 @@ function floorName(id=floorID()){return (world.floorZones||[]).find(f=>f.id===id
 function locationText(){const p=player.camera,play=world.interactables.find(i=>i.kind==="playground");if(play&&floorID()===0&&Math.hypot(p.x-play.x,p.z-play.z)<=play.radius+1.5)return "Plac zabaw";const r=currentRoom();if(r)return r.label;return floorID()===0&&p.z<0?"Dziedziniec":"Korytarz";}
 function showScreen(){
  screen.sync();updateSaveStatus();
- if(!screen.running){const st=sim.getStats();$("continue-btn").hidden=!(st.completedCount||st.xp||sim.state.day>1||sim.state.period>0||sim.persistence==="saved");$("start-btn").hidden=!$("continue-btn").hidden;
+ if(!screen.running){const st=sim.getOverview?.(0)||sim.getStats();$("continue-btn").hidden=!(st.completedCount||st.xp||sim.state.day>1||sim.state.period>0||sim.persistence==="saved");$("start-btn").hidden=!$("continue-btn").hidden;
  const c=current(),s=sim.state,isSaved=!$("continue-btn").hidden;
  $("brief-eyebrow").textContent=(isSaved?"KONTYNUACJA":"TWÓJ PLAN DNIA")+" / DZIEŃ "+s.day;
  $("brief-title").textContent=s.mode==="free"?"Swobodne zwiedzanie":phase()==="done"?"Dzień zakończony":phase()==="break"?"Przerwa":(c?.time?c.time+" · ":"")+label(c?.subject);}
@@ -135,8 +135,11 @@ function updateHUD(){
  const target=seated?null:selectedTarget||(s.mode==="school"&&phase()==="lesson"&&c?world.interactables.find(i=>i.kind==="lesson"&&i.subject===c.subject):null);
  player.setNavigationTarget?.(target);
  const near=canInput()?player.getNear():null;
- const route=target&&near?.id!==target.id?player.getRoute?.(target):null;
- const model=seated?{kicker:"ODPOCZYNEK",title:"Siedzisz",detail:"E / F · wstań",angle:null,kind:"idle"}:SchoolUI.routeView({
+ const crouchBlocksRoute=!!target&&near?.id!==target.id&&!!player.isCrouched?.();
+ const route=target&&near?.id!==target.id&&!crouchBlocksRoute?player.getRoute?.(target):null;
+ const model=seated?{kicker:"ODPOCZYNEK",title:"Siedzisz",detail:"E / F · wstań",angle:null,kind:"idle"}:crouchBlocksRoute?{
+  kicker:"KUCASZ",title:target.label,detail:"Wyprostuj się, aby użyć prowadzenia",angle:null,kind:"idle"
+ }:SchoolUI.routeView({
   mode:s.mode,phase:phase(),explicit:!!selectedTarget,target,nearId:near?.id??null,
   route,camera:player.camera,breakTitle:c?.breakTitle,breakMinutes:c?.durationMinutes
  });
@@ -168,6 +171,8 @@ function showModal(which){
 function closeModal(restoreOpener=false){
  if(!screen.modal)return;
  if(restoreOpener===true&&learning.hasUnsaved()&&!window.confirm("Przerwać trwającą lekcję? Nieukończone odpowiedzi i notatki w tej sesji przepadną."))return;
+ const returnTab=screen.modal==="lesson"&&restoreOpener===true?learning.returnTab():null;
+ if(returnTab){showMenu(returnTab);return;}
  learning.disposeClassroom();disposeWorkshop();player.clearInput?.();
  screen.change("close");learning.clear();showScreen();
  screen.focusWorld(restoreOpener);syncPlayerInput();last=performance.now();
@@ -194,7 +199,7 @@ const journal=SchoolJournal.create({
  setTarget:target=>{selectedTarget=target;},
  saveProgress,savePose,updateSaveStatus,saveWarnings:SAVE_WARNINGS,
  toast,chime,readLessonText,soundPanel,showMenu,closeModal,showFacade,leaveGame,
- openHomework,openReview,updateHUD,invalidateScene
+ openHomework,openReview,openDirectLesson,updateHUD,invalidateScene
 });
 function showMenu(initial="today"){
  if(!screen.running)return;
@@ -206,13 +211,16 @@ function readLessonText(str){
  try{const synth=window.speechSynthesis,voice=synth?.getVoices().find(v=>v.localService&&String(v.lang).toLowerCase().startsWith("pl"));if(!synth||!voice){toast("Brak lokalnego polskiego głosu. Możesz przeczytać tekst na ekranie.");return;}synth.cancel();const msg=new SpeechSynthesisUtterance(String(str).slice(0,3500));msg.voice=voice;msg.lang="pl-PL";msg.volume=soundVolume;msg.rate=.95;synth.speak(msg);}catch{toast("Nie udało się uruchomić czytania.");}
 }
 const learning=SchoolLearning.create({
- document,sim,player,subj,label,teacherAttribution,mountTeacherHelp,
+ document,sim,world,player,subj,label,teacherAttribution,mountTeacherHelp,
  classroomClock:window.SchoolClassroomClock,classroomData:window.SchoolClassroom,
+ quizPresentation:window.SchoolQuizPresentation,random:()=>Math.random(),
+ onDirectStart:()=>{selectedTarget=null;player.setNavigationTarget?.(null);player.clearInput?.();},
  getRate:()=>classroomRate,setRate:value=>{classroomRate=value;prefs();},
  announcements:()=>voiceAnnouncements,isLessonOpen:()=>screen.modal==="lesson",
  showModal,closeModal,showMenu,updateSaveStatus,updateHUD,toast,chime,readLessonText,stopReading,invalidateScene,phase
 });
 function openLesson(...args){return learning.openLesson(...args);}
+function openDirectLesson(...args){return learning.openDirectLesson(...args);}
 function beginQuiz(...args){return learning.beginQuiz(...args);}
 function chooseAnswer(...args){return learning.chooseAnswer(...args);}
 function finishLesson(...args){return learning.finishLesson(...args);}

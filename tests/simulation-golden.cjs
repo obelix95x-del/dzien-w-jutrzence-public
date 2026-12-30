@@ -6,7 +6,8 @@ const assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=requ
 const src=process.env.SCHOOL_SIM_GOLDEN_SOURCE,dist=path.resolve(__dirname,'../dist');
 function run(seed){
   const ctx=vm.createContext({});ctx.window=ctx;vm.runInContext(fs.readFileSync(path.join(dist,'lessons.js'),'utf8'),ctx);
-  vm.runInContext(fs.readFileSync(src||path.join(dist,'sim.js'),'utf8'),ctx);
+  if(src)vm.runInContext(fs.readFileSync(src,'utf8'),ctx);
+  else for(const name of ['sim-domain.js','sim-codec.js','sim-storage.js','sim-selectors.js','sim.js'])vm.runInContext(fs.readFileSync(path.join(dist,name),'utf8'),ctx);
   const api=ctx.SchoolSim,subjects=ctx.SchoolLessons.subjects,m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
   let sim=api.create(storage),random=seed;
   const n=limit=>((random=(Math.imul(random,1664525)+1013904223)>>>0)>>>8)%limit;

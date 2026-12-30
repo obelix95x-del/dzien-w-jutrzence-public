@@ -15,10 +15,10 @@ Otwórz [http://localhost:8000](http://localhost:8000).
 Gra działa również bez sieci w samodzielnym pliku HTML:
 
 ```bash
-python build_offline.py --version v17.1
+python build_offline.py --version v18
 ```
 
-Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v17.1.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
+Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v18.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
 
 ## Sterowanie
 
@@ -43,10 +43,12 @@ npm run test:a11y
 
 Opcjonalnie `CHROME_PATH` wskaże lokalną przeglądarkę Chromium. Szczegóły: [procedura QA](tests/QA.md), [architektura i kompatybilność](docs/ARCHITECTURE.md).
 
-## Wersja 17.1 (integracja mechanik)
+## Wersja 18 (fundamenty rozgrywki)
 
 Kolejna iteracja reworku: spójniejsze oświetlenie i oryginalna geometria wnętrz, ograniczanie zaległych klatek WebGL, udoskonalone wskaźniki i dostępność, z zachowaniem modułowych fundamentów v16 i równoległych zmian z main. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md).
 
 Integracja równoległych zmian z gałęzi głównej zachowuje większy skok, cztery dodatkowe fikcyjne osoby i możliwość wybrania wirtualnego posiłku w stołówce.
 
 Scalono także funkcje kucania i siadania z gałęzi głównej; szczegóły i bezpieczny zapis pozycji w [dokumencie integracji mechanik](docs/UPSTREAM_STANCES.md).
+
+W dzienniku **Dziś** można rozpocząć aktualną lekcję bez obowiązku chodzenia po szkole, wybrać opcjonalną przerwę i wracać do powtórek. Zwiedzanie, prowadzenie i interakcje przestrzenne pozostają dostępne. Zapis nadal używa dotychczasowego formatu v2. W razie zmiany zapisu w innej karcie lub nieznanego formatu gra chroni zastane dane.

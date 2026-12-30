@@ -6,7 +6,7 @@ function createJournal({
  document,sim,world,faculty,lessons,player,renderer,subj,label,facultyText,floorName,phase,current,
  settings,updateSettings,setTarget,saveProgress,savePose,updateSaveStatus,saveWarnings,
  toast,chime,readLessonText,soundPanel,showMenu,closeModal,showFacade,leaveGame,
- openHomework,openReview,updateHUD,invalidateScene
+ openHomework,openReview,openDirectLesson,updateHUD,invalidateScene
 }){
 const {$,button}=UI.dom(document),{safe,formatGrade}=UI;
 function facultyDirectory(){
@@ -66,7 +66,7 @@ function setupJournalTabs(initial){
  activate(initial);return activate;
 }
 function mount(initial="today"){
- const stats=sim.getStats(),s=sim.state,m=$("menu-content"),c=current();
+ const stats=sim.getOverview?.(16)||sim.getStats(),s=sim.state,m=$("menu-content"),c=current(),guide=sim.getDayGuide?.();
  const grades=(stats.grades||s.grades||[]);let rows=grades.length?grades.slice(-16).reverse().map(g=>`<li><strong>${safe(label(g.subject))}</strong><span>Ocena ${safe(formatGrade(g.grade??g.value))}</span><small>${safe(g.correct??"")} / ${safe(g.total??"")}</small></li>`).join(""):"<li>Nie ma jeszcze ocen. Ukończ pierwszą lekcję.</li>";
  const week=sim.getWeekReport?.();
  const weekHTML=week?`<h3>Tydzień szkolny</h3><div class="panel"><div class="action-row"><span class="pill">Powtórki: ${safe(week.homeworkCompleted??0)}</span><span class="pill">Lekcje z planu: ${safe(week.lessonsAttended)} / ${safe(week.plannedLessons)}</span><span class="pill">Cele: ${safe(week.completedGoals)} / ${safe(week.totalGoals)}</span></div><ul class="schedule-list">${(week.days||[]).map(d=>`<li><strong>${safe(d.dayName)}</strong><span>${d.started?safe(d.lessonsAttended)+" lekcji":"Jeszcze przed Tobą"}</span><small>${d.started?safe(d.goalsDone)+(d.goalsDone===1?" cel":d.goalsDone===0?" celów":" cele"):""}</small></li>`).join("")}</ul></div>`:"";
@@ -74,11 +74,11 @@ function mount(initial="today"){
  m.innerHTML=`<p class="save-status" id="journal-save-status" role="status" hidden></p>
  <section role="tabpanel" class="journal-sheet" id="sheet-today" aria-labelledby="tab-today" tabindex="0">
   <header class="journal-day-heading"><h2>Dzień ${safe(s.day)} · ${safe(stats.dayName||"")}</h2><span class="day-mode">${s.mode==="free"?"Swobodna eksploracja":"Plan szkolny"}</span></header>
-  <section class="next-stop"><p class="eyebrow">TWÓJ NASTĘPNY KROK</p><h3 id="next-stop-title"></h3><div class="action-row" id="day-actions"></div></section>
+  <section class="next-stop"><p class="eyebrow">TWÓJ NASTĘPNY KROK</p><h3 id="next-stop-title"></h3><div id="next-topic" class="guide-topic" hidden></div><div class="action-row" id="day-actions"></div></section>
   <div class="day-stats" role="group" aria-label="Twój postęp">
    <div><small>Punkty</small><strong>${safe(stats.xp??s.xp??0)} XP</strong></div><div><small>Średnia</small><strong>${safe(avg)}</strong></div><div><small>Lekcje</small><strong>${safe(stats.completedCount??0)}</strong></div>
   </div>
-  <h3 id="journal-plan" tabindex="-1">Plan lekcji</h3><ol class="schedule-list compact-schedule">${schedule()}</ol>
+  <h3 id="journal-plan" tabindex="-1">Plan lekcji</h3><ol class="schedule-list compact-schedule">${schedule()}</ol><section id="guide-optional" class="guide-optional" hidden aria-labelledby="guide-optional-title"><h3 id="guide-optional-title">Dobrowolne propozycje</h3><div id="guide-options"></div></section>
   <h3>Dzisiejsze cele</h3><div class="daily-goals">${(sim.getDailyGoals?.()||[]).map(g=>`<div class="goal-row ${g.done?"good":""}"><span>${g.done?"✓":"○"}</span><div><strong>${safe(g.label)}</strong><small>${safe(g.description)}</small></div></div>`).join("")}</div>
   ${dayTimelineHTML()}<p class="journal-caption">Oceny i plan dotyczą wyłącznie fikcyjnej gry.</p>
  </section>
@@ -102,6 +102,14 @@ function mount(initial="today"){
  const teacherShortcuts=$("teacher-shortcuts");if(teacherShortcuts)button("Znajdź chodzącego nauczyciela",()=>{const el=$("room-filter");if(el){activateTab("atlas");el.value="awatar kadry";el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"start"});el.focus({preventScroll:true});}},"primary",teacherShortcuts);
  const actions=$("day-actions");
  $("next-stop-title").textContent=s.mode==="free"?"Wybierz miejsce do odkrycia":phase()==="break"?"Przerwa między lekcjami":phase()==="done"?"Do zobaczenia jutro":((c?.time?c.time+" · ":"")+label(c?.subject));
+ const planned=guide?.primary?.kind==="lesson"&&guide.mode==="school"&&guide.phase==="lesson"&&guide.day===s.day&&guide.period===s.period&&guide.primary.subject===c?.subject&&guide.primary.lessonId?Object.freeze({
+  day:guide.day,period:guide.period,subject:guide.primary.subject,lessonId:guide.primary.lessonId
+ }):null;
+ if(planned){
+  const nextTopic=$("next-topic"),title=document.createElement("strong"),reason=document.createElement("small");
+  title.textContent=guide.primary.topic||"Proponowany temat";reason.textContent=guide.primary.reason||"";
+  nextTopic.append(title,reason);nextTopic.hidden=false;
+ }
  const hList=$("homework-list");
  const tasks=sim.getHomework?.()||[];
  const pending=tasks.filter(h=>!h.done),finished=tasks.filter(h=>h.done);
@@ -118,15 +126,44 @@ function mount(initial="today"){
  else if(phase()==="done")button("Rozpocznij następny dzień",()=>{sim.startDay();player.reset();setTarget(null);saveProgress();closeModal();chime("bell");toast("Nowy dzień szkolny.");if(settings().voiceAnnouncements)readLessonText("Dzień dobry. Rozpoczynamy nowy dzień szkolny.");},"primary",actions);
  else {
    const destination=world.interactables.find(item=>item.kind==="lesson"&&item.subject===c?.subject);
+   if(destination&&planned)button("Otwórz lekcję bez chodzenia",()=>openDirectLesson(planned),"primary",actions);
    if(destination)button("Wyznacz trasę do sali",()=>{
     setTarget(destination);closeModal();toast("Cel: "+destination.label+". Przytrzymaj G lub Prowadź, by iść do sali.");
-   },"primary",actions);
+   },planned?"secondary":"primary",actions);
   }
  button("Swobodna eksploracja",()=>{sim.setMode("free");closeModal();toast("Tryb swobodny.");},"secondary",actions);
  }else {
   button("Otwórz atlas miejsc",()=>activateTab("atlas",true),"primary",actions);
   button("Wróć do planu szkolnego",()=>{sim.setMode("school");closeModal();},"secondary",actions);
  }
+ const optionalHost=$("guide-options");
+ for(const action of guide?.optional||[]){
+  const card=document.createElement("article");card.className="guide-card";
+  const title=document.createElement("strong"),reason=document.createElement("p");title.textContent=action.label;reason.textContent=action.reason||"";
+  card.append(title,reason);
+  const stale=()=>{showMenu("today");toast("Propozycja się zmieniła. Sprawdź bieżący dziennik.");};
+  if(action.kind==="homework"){
+   button("Odrób pracę domową",()=>{
+    const full=sim.getHomework?.().find(task=>task.id===action.id&&!task.done&&task.subject===action.subject&&task.lessonId===action.lessonId);
+    if(!full){stale();return;}openHomework(full,{returnTab:"today"});
+   },"secondary",card);
+  }else if(action.kind==="review"){
+   button("Powtórz temat",()=>{
+    const full=sim.getReviewList?.(100).find(row=>row.subject===action.subject&&row.lessonId===action.lessonId);
+    if(!full){stale();return;}openReview(full,{returnTab:"today"});
+   },"secondary",card);
+  }else if(action.kind==="activity"){
+   const destination=world.interactables.find(item=>item.kind===action.stationKind&&(!action.activitySlug||item.activitySlug===action.activitySlug));
+   if(!destination)continue;
+   button("Wyznacz trasę",()=>{
+    const fresh=sim.getDayGuide?.();
+    if(fresh?.day!==guide.day||fresh?.period!==guide.period||fresh?.mode!==guide.mode||fresh?.phase!==guide.phase||!fresh.optional?.some(option=>option.kind==="activity"&&option.activity===action.activity)){stale();return;}
+    setTarget(destination);closeModal();toast("Cel: "+destination.label);
+   },"secondary",card);
+  }else continue;
+  optionalHost.append(card);
+ }
+ $("guide-optional").hidden=!optionalHost.childElementCount;
  const prefsActions=$("prefs-actions"),dataActions=$("data-actions"),sessionActions=$("session-actions"),displayActions=$("display-actions");
  const gBox=$("graphics-settings");
  if(renderer.getQuality&&renderer.setQuality){

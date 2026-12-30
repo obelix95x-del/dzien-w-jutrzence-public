@@ -1,0 +1,216 @@
+{
+  "version": 2,
+  "day": 2,
+  "period": 0,
+  "phase": "break",
+  "xp": 77,
+  "grades": [
+    {
+      "day": 1,
+      "period": 0,
+      "subject": "math",
+      "lessonId": "math-cena",
+      "correct": 0,
+      "total": 3,
+      "grade": 1,
+      "xpEarned": 5
+    },
+    {
+      "day": 1,
+      "period": 1,
+      "subject": "polish",
+      "lessonId": "polish-narrator",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    },
+    {
+      "day": 1,
+      "period": 2,
+      "subject": "physics",
+      "lessonId": "physics-wozek",
+      "correct": 0,
+      "total": 3,
+      "grade": 1,
+      "xpEarned": 5
+    },
+    {
+      "day": 1,
+      "period": 3,
+      "subject": "english",
+      "lessonId": "english-reporter",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    },
+    {
+      "day": 1,
+      "period": 4,
+      "subject": "pe",
+      "lessonId": "pe-tempo",
+      "correct": 0,
+      "total": 3,
+      "grade": 1,
+      "xpEarned": 5
+    },
+    {
+      "day": 2,
+      "period": 0,
+      "subject": "english",
+      "lessonId": "english-reporter",
+      "correct": 1,
+      "total": 3,
+      "grade": 2,
+      "xpEarned": 12
+    }
+  ],
+  "completed": {
+    "1|math|math-cena": true,
+    "1|polish|polish-narrator": true,
+    "1|physics|physics-wozek": true,
+    "1|english|english-reporter": true,
+    "1|pe|pe-tempo": true,
+    "2|english|english-reporter": true
+  },
+  "activities": {
+    "1|snack": true,
+    "1|npc": true,
+    "1|library-practical": true,
+    "1|canteen-practical": true,
+    "1|playground": true,
+    "2|snack": true,
+    "2|npc": true
+  },
+  "attendance": {
+    "1|0": true,
+    "1|1": true,
+    "1|2": true,
+    "1|3": true,
+    "1|4": true,
+    "2|0": true
+  },
+  "breakActivities": {
+    "1|snack": true,
+    "1|library-practical": true,
+    "1|canteen-practical": true,
+    "1|playground": true,
+    "2|snack": true
+  },
+  "breakVisits": {
+    "1|0": "snack",
+    "1|1": "library-practical",
+    "1|2": "canteen-practical",
+    "1|3": "playground",
+    "2|0": "snack"
+  },
+  "npcVisits": {
+    "1|rozmowa-irys": true,
+    "1|cleaner-one": true,
+    "1|cleaner-two": true,
+    "2|cleaner-two": true
+  },
+  "homework": {
+    "hw-1-1": {
+      "id": "hw-1-1",
+      "subject": "math",
+      "lessonId": "math-cena",
+      "day": 1,
+      "period": 0,
+      "done": true,
+      "correct": 1,
+      "total": 2,
+      "completedDay": 1
+    },
+    "hw-1-2": {
+      "id": "hw-1-2",
+      "subject": "polish",
+      "lessonId": "polish-narrator",
+      "day": 1,
+      "period": 1,
+      "done": false
+    },
+    "hw-1-3": {
+      "id": "hw-1-3",
+      "subject": "physics",
+      "lessonId": "physics-wozek",
+      "day": 1,
+      "period": 2,
+      "done": true,
+      "correct": 1,
+      "total": 2,
+      "completedDay": 1
+    },
+    "hw-1-4": {
+      "id": "hw-1-4",
+      "subject": "english",
+      "lessonId": "english-reporter",
+      "day": 1,
+      "period": 3,
+      "done": false
+    },
+    "hw-1-5": {
+      "id": "hw-1-5",
+      "subject": "pe",
+      "lessonId": "pe-tempo",
+      "day": 1,
+      "period": 4,
+      "done": true,
+      "correct": 1,
+      "total": 2,
+      "completedDay": 1
+    },
+    "hw-2-1": {
+      "id": "hw-2-1",
+      "subject": "english",
+      "lessonId": "english-reporter",
+      "day": 2,
+      "period": 0,
+      "done": false
+    }
+  },
+  "reviewEvidence": {
+    "math|math-cena": {
+      "subject": "math",
+      "lessonId": "math-cena",
+      "source": "practice",
+      "day": 1,
+      "correct": 3,
+      "total": 3
+    },
+    "polish|polish-narrator": {
+      "subject": "polish",
+      "lessonId": "polish-narrator",
+      "source": "lesson",
+      "day": 1,
+      "correct": 1,
+      "total": 3
+    },
+    "physics|physics-wozek": {
+      "subject": "physics",
+      "lessonId": "physics-wozek",
+      "source": "homework",
+      "day": 1,
+      "correct": 1,
+      "total": 2
+    },
+    "english|english-reporter": {
+      "subject": "english",
+      "lessonId": "english-reporter",
+      "source": "lesson",
+      "day": 2,
+      "correct": 1,
+      "total": 3
+    },
+    "pe|pe-tempo": {
+      "subject": "pe",
+      "lessonId": "pe-tempo",
+      "source": "homework",
+      "day": 1,
+      "correct": 1,
+      "total": 2
+    }
+  },
+  "mode": "free"
+}

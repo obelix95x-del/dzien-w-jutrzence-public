@@ -26,3 +26,4 @@
  #lesson-content h2{margin-block:8px}
 }
 @media(forced-colors:active){.lesson-mode-choice{border:1px solid CanvasText;background:Canvas;color:CanvasText}}
+.direct-lesson-note{font-size:.84rem;line-height:1.4;color:#365b47;border-inline-start:3px solid #7da184;padding:4px 8px;margin:6px 0}

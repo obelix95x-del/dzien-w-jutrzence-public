@@ -52,6 +52,24 @@ module.exports=async function postureFlow({page,touch=false}){
  await click(id('menu-btn'));await id('menu-modal').waitFor({state:'visible'});await upright(standing.y);
  await click(id('close-menu'));await id('menu-modal').waitFor({state:'hidden'});await stepFrames();await upright(standing.y);
  if(touch)assert.equal(await crouchBtn.getAttribute('aria-pressed'),'false');else await page.keyboard.up('Control');
+ // In v18 a selected far destination remains selected while crouching.
+ // Guidance must pause with an honest explanation, not a misleading arrow.
+ await click(id('atlas-btn'));await id('sheet-atlas').waitFor({state:'visible'});
+ assert.equal(await id('atlas-fast-travel').isChecked(),false,'Fresh profile must not fast travel');
+ await id('room-filter').fill('matematyka');await click(btn('Matematyka'));
+ await id('menu-modal').waitFor({state:'hidden'});
+ await page.waitForFunction(()=>SchoolGame.player.getNavigationStatus().available&&document.getElementById('goal-label').textContent==='Matematyka');
+ const selectedRoute=await nav(),routePose=await pose();assert(selectedRoute.targetId);
+ if(touch)await click(crouchBtn);else {await id('game').focus();await page.keyboard.down('c');}
+ await page.waitForFunction(()=>document.getElementById('goal-kicker').textContent==='KUCASZ');
+ assert.equal((await nav()).targetId,selectedRoute.targetId);assert.equal((await nav()).available,false);
+ assert.equal(await id('goal-label').innerText(),'Matematyka');assert.match(await id('route-detail').innerText(),/Wyprostuj się/);
+ assert(await id('route-arrow').isHidden());
+ if(touch)assert(await page.locator('.school-guide-btn').isDisabled());
+ else {await page.keyboard.down('g');await stepFrames();await page.keyboard.up('g');assert.equal((await nav()).active,false);}
+ if(touch)await click(crouchBtn);else await page.keyboard.up('c');
+ await upright(standing.y);await page.waitForFunction(()=>SchoolGame.player.getNavigationStatus().available&&document.getElementById('goal-kicker').textContent!=='KUCASZ');
+ assert.equal((await nav()).targetId,selectedRoute.targetId);assert.equal((await nav()).active,false);assert.deepEqual(await pose(),routePose);
  const quickMove=async(search,label)=>{
   await click(id('atlas-btn'));await id('sheet-atlas').waitFor({state:'visible'});
   if(!await id('atlas-fast-travel').isChecked())await id('atlas-fast-travel').check();
@@ -156,5 +174,5 @@ module.exports=async function postureFlow({page,touch=false}){
   page.on('dialog',d=>d.accept());await click(id('close-lesson'));await id('lesson-modal').waitFor({state:'hidden'});
   assert.deepEqual(await page.evaluate(()=>{const s=SchoolGame.sim.getStats();return [s.completedCount,s.xp];}),before);
  }
- console.log(`${touch?'Touch':'Keyboard'} crouch, blocked jump, reversible safe furniture seat, no stale movement${touch?' and touch hit targets':', reload upright, quiz key isolation'}: pass`);
+ console.log(`${touch?'Touch':'Keyboard'} crouch, blocked jump, reversible safe furniture seat, crouched route pause, no stale movement${touch?' and touch hit targets':', reload upright, quiz key isolation'}: pass`);
 };

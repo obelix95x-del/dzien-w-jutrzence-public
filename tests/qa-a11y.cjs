@@ -5,6 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
+const {createHash}=require('node:crypto');
 const {pathToFileURL}=require('node:url');
 const {execFileSync}=require('node:child_process');
 const {chromium}=require('playwright-core');
@@ -74,18 +75,59 @@ async function checkScreens(browser,url,width,height,touch){
     await click(id('atlas-btn'));await id('room-filter').fill('stołówka');await click(btn('Przejdź do: Stołówka — Pan Adam'));
     await id('interact-btn').waitFor({state:'visible'});await click(id('interact-btn'));await id('meal-options').waitFor({state:'visible'});
     await scan('canteen');await click(btn('Zupa pomidorowa'));await scan('canteen-choice');
+    // The accessible direct route is available without walking or requiring
+    // keyboard/touch world motion. Scan actual DOM from diary to result and
+    // explicit ungraded review; intentionally miss an answer to surface review.
+    await click(btn('Wróć do szkoły'));await click(id('menu-btn'));await click(id('tab-today'));
+    await click(btn('Otwórz lekcję bez chodzenia'));await scan('direct-theory');
+    await click(btn('Pełna lekcja • 45 min w grze'));await id('classroom-note').waitFor({state:'visible'});await scan('direct-full-class');
+    await click(id('close-lesson'));await id('sheet-today').waitFor({state:'visible'});
+    await click(btn('Otwórz lekcję bez chodzenia'));await click(btn('Szybki test'));
+    await id('answers').waitFor({state:'visible'});await scan('direct-quiz');
+    const topic=await p.evaluate(()=>SchoolLessons.getById(SchoolGame.sim.getDayGuide().primary.lessonId));
+    assert(topic&&topic.questions.length,'Expected current scheduled topic');
+    for(let i=0;i<topic.questions.length;i++){
+      await click(id('answers').locator('button').nth((topic.questions[i].answer+1)%4));
+      await id('feedback').locator('strong').waitFor({state:'visible'});
+      if(i===0)await scan('direct-feedback');
+      await click(id('answer-actions').locator('button'));
+    }
+    await id('finish-actions').waitFor({state:'visible'});await scan('direct-result');
+    await click(btn('Wróć do dziennika'));await id('sheet-today').waitFor({state:'visible'});await scan('guide-break');
+    // The guide intentionally avoids duplicating a pending homework topic in
+    // its optional review cards. Complete the real homework first, with a
+    // missed response so practice remains useful and recommended.
+    await click(id('guide-options').getByRole('button',{name:'Odrób pracę domową',exact:true}));await scan('homework-intro');
+    const homework=await p.evaluate(()=>SchoolGame.sim.getHomework().find(task=>!task.done));assert(homework);
+    await click(btn('Zacznij powtórkę'));await scan('homework-quiz');
+    for(let i=0;i<2;i++){
+      const q=topic.questions[(homework.day%topic.questions.length+i)%topic.questions.length];
+      await click(id('answers').locator('button').nth((q.answer+1)%4));
+      await id('feedback').locator('strong').waitFor({state:'visible'});await click(id('answer-actions').locator('button'));
+    }
+    await id('homework-done').waitFor({state:'visible'});await scan('homework-result');
+    await click(id('homework-done').getByRole('button',{name:'Dziennik',exact:true}));await id('sheet-today').waitFor({state:'visible'});
+    await click(id('guide-options').getByRole('button',{name:'Powtórz temat',exact:true}));await scan('review-intro');
+    await click(btn('Zacznij powtórkę'));await scan('review-quiz');
+    let reviewQuestions=0;
+    while(await id('answers').count()){
+      assert(reviewQuestions++<10);await click(id('answers').locator('button').first());
+      await id('feedback').locator('strong').waitFor({state:'visible'});await click(id('answer-actions').locator('button'));
+    }
+    await id('review-done').waitFor({state:'visible'});await scan('review-result');
   }finally{await ctx.close();}
 }
 (async()=>{
-  let browser,version=null;
+  let browser,version=null,bundleSha256=null;
   try{
     const file=process.env.QA_BUNDLE||path.join(temp,'game.html');
     if(!process.env.QA_BUNDLE)execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),[path.join(root,'build_offline.py'),'--output',file],{stdio:'inherit'});
+    bundleSha256=createHash('sha256').update(fs.readFileSync(file)).digest('hex');
     const url=pathToFileURL(file).href;
     browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true,args:['--disable-webgl','--mute-audio']});
     version=browser.version();console.log(`Chromium ${version}; axe-core ${require('axe-core/package.json').version}; local offline bundle`);
     for(const [w,h,touch] of viewports)await checkScreens(browser,url,w,h,touch);
-    assert.equal(records.length,26,'Expected all thirteen screens in both viewports');
+    assert.equal(records.length,50,'Expected all 25 screens in both viewports');
     assert.deepEqual(errors,[],'Page/console/request errors during audit');assert.deepEqual(external,[],'Unexpected external request');
     const significant=records.flatMap(s=>s.violations.filter(v=>v.impact==='critical'||v.impact==='serious').map(v=>({viewport:s.viewport,state:s.state,id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.summary}))})));
     if(significant.length) console.error(JSON.stringify(significant,null,2));
@@ -95,7 +137,7 @@ async function checkScreens(browser,url,width,height,touch){
     assert.equal(significant.length,0,'Critical/serious accessibility findings need correction');
   }finally{
     if(browser)await browser.close();
-    if(reportPath)fs.writeFileSync(reportPath,JSON.stringify({browser:version,axe:require('axe-core/package.json').version,records,errors,external},null,2));
+    if(reportPath)fs.writeFileSync(reportPath,JSON.stringify({browser:version,bundleSha256,axe:require('axe-core/package.json').version,records,errors,external},null,2));
     fs.rmSync(temp,{recursive:true,force:true});
   }
 })().catch(err=>{console.error(err);process.exitCode=1;});

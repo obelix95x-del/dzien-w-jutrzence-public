@@ -3,9 +3,12 @@
   'use strict';
   const core=global.SchoolMovementCore||(typeof module==='object'&&module.exports?require('./movement-core.js'):null);
   if(!core)throw new Error('Movement core must load before player.js');
+  const Geometry=global.SchoolNavigationGeometry||(typeof module==='object'&&module.exports?require('./navigation-geometry.js'):null);
+  const Planner=global.SchoolNavigationPlanner||(typeof module==='object'&&module.exports?require('./navigation-planner.js'):null);
+  if(!Geometry||!Planner)throw new Error('Navigation modules must load before player.js');
   const {profile,clamp,num,wrap}=core;
   const TAU=2*Math.PI,R=profile.capsuleRadius,EYE=profile.eyeHeight,
-    SEAT_EYE=profile.seatHeight,NAV_R=R+profile.navigationSkin,walkingSpeed=profile.walkSpeed;
+    SEAT_EYE=profile.seatHeight,walkingSpeed=profile.walkSpeed;
   const dynamicInteraction=p=>p?.kind==='teacher'||!!p?.npcId;
   const movement = new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
   function create(canvas,world,options={}) {
@@ -56,12 +59,12 @@
       viewOffset=Math.sin(viewPhase)*viewAmplitude;syncHeight();
     }
 
-    // The floors are separate fictional walkable meshes, linked exclusively through stairs.
-    const floorZones=(world.floorZones||[]).filter(q=>q&&Number.isInteger(q.id)&&[q.minX,q.maxX,q.minZ,q.maxZ].every(Number.isFinite)&&q.maxX>q.minX&&q.maxZ>q.minZ);
-    function zoneAt(x,z){return floorZones.find(q=>x>=q.minX-1e-8&&x<=q.maxX+1e-8&&z>=q.minZ-1e-8&&z<=q.maxZ+1e-8)||null;}
+    // Geometry and planner hold only the immutable fictional world; this
+    // controller supplies the explicit live pose and dynamic interaction goal.
+    const geometry=Geometry.create(world),planner=Planner.create(world,geometry);
+    const {floorZones,rooms,regions,colliders,restrictToRooms,zoneAt,baseY,
+      sameZone,blocked,lineClear,insideCampus,pathClear}=geometry;
     function getFloor(){return zoneAt(camera.x,camera.z)?.id??0;}
-    function baseY(x,z){return num(zoneAt(x,z)?.y,0);}
-    function sameZone(x,z,tx,tz){if(!floorZones.length)return true;const a=zoneAt(x,z);return !!a&&a===zoneAt(tx,tz);}
     function crouchRequested(){return keys.has('KeyC')||keys.has('ControlLeft')||keys.has('ControlRight')||touchCrouch||padCrouch;}
     function isCrouched(){return crouchAmount>.05||(!freeSeat&&crouchRequested()&&jumpTime<0);}
     function stanceBlocksGuide(){return !!freeSeat||crouchRequested()||crouchAmount>.05;}
@@ -93,17 +96,6 @@
     }
     function useStairs(item){const link=stairLink(item);if(!allow()||!link||getFloor()!==link.a.id||getNear()!==link.p)return false;clearInput();return setRoom(link.p.targetX,link.p.targetZ,link.p.targetYaw);}
 
-    const colliders=(world.colliders||[]).filter(b=>Number.isFinite(b.x+b.z+b.w+b.d)&&b.w>0&&b.d>0)
-      .map(b=>({l:b.x-b.w*.5,r:b.x+b.w*.5,n:b.z-b.d*.5,f:b.z+b.d*.5}));
-    // Pad broad-phase buckets enough to certify an entire short navigation edge.
-    const spatial=new Map(),cell=4,indexRadius=NAV_R+.8;
-    for (const b of colliders) for(let i=Math.floor((b.l-indexRadius)/cell);i<=Math.floor((b.r+indexRadius)/cell);i++) for(let j=Math.floor((b.n-indexRadius)/cell);j<=Math.floor((b.f+indexRadius)/cell);j++){
-      const k=i+';'+j;let list=spatial.get(k);if(!list)spatial.set(k,list=[]);list.push(b);
-    }
-    function blocked(x,z,r=R,ignored=null) {
-      const bs=spatial.get(Math.floor(x/cell)+';'+Math.floor(z/cell));if(!bs)return false;
-      for(const b of bs){if(b===ignored)continue;const dx=x-clamp(x,b.l,b.r), dz=z-clamp(z,b.n,b.f);if(dx*dx+dz*dz<r*r-1e-10)return true;} return false;
-    }
     function place(x,z){
       if(!Number.isFinite(x)||!Number.isFinite(z))return false;const zone=zoneAt(x,z);if(floorZones.length&&!zone)return false;
       if(!blocked(x,z)){camera.x=x;camera.z=z;return true;}
@@ -121,29 +113,6 @@
     const now=()=>win.performance?win.performance.now():Date.now();
     function pause(){if(!allow())return;const t=now();if(t-pauseAt<250)return;pauseAt=t;clear();if(options.onPause)options.onPause();}
     function unlock(){if(doc.pointerLockElement===canvas&&doc.exitPointerLock){ignoreUnlock=true;try{doc.exitPointerLock();}catch(e){ignoreUnlock=false;}}}
-    function lineClear(x,z,tx,tz,r=R,ignored=null){
-      // Exact swept-circle test (segment distance to a rectangle). Sampling alone can
-      // miss a grazed convex corner between samples, particularly while sprinting.
-      const dx=tx-x,dz=tz-z,len2=dx*dx+dz*dz,rr=r*r-1e-10;
-      if(len2<1e-15)return !blocked(x,z,r,ignored);
-      const minx=Math.min(x,tx)-r,maxx=Math.max(x,tx)+r,minz=Math.min(z,tz)-r,maxz=Math.max(z,tz)+r;
-      const pointDist=(px,pz,b)=>{const a=px-clamp(px,b.l,b.r),c=pz-clamp(pz,b.n,b.f);return a*a+c*c;};
-      const cornerDist=(px,pz)=>{const t=clamp(((px-x)*dx+(pz-z)*dz)/len2,0,1),a=x+t*dx-px,c=z+t*dz-pz;return a*a+c*c;};
-      const test=b=>{
-        if(b===ignored)return false;
-        if(b.r<minx||b.l>maxx||b.f<minz||b.n>maxz)return false;
-        if(pointDist(x,z,b)<rr||pointDist(tx,tz,b)<rr)return true;
-        if(cornerDist(b.l,b.n)<rr||cornerDist(b.l,b.f)<rr||cornerDist(b.r,b.n)<rr||cornerDist(b.r,b.f)<rr)return true;
-        let enter=0,exit=1;
-        if(Math.abs(dx)>1e-12){const t1=(b.l-x)/dx,t2=(b.r-x)/dx;enter=Math.max(enter,Math.min(t1,t2));exit=Math.min(exit,Math.max(t1,t2));}else if(x<b.l||x>b.r)return false;
-        if(Math.abs(dz)>1e-12){const t1=(b.n-z)/dz,t2=(b.f-z)/dz;enter=Math.max(enter,Math.min(t1,t2));exit=Math.min(exit,Math.max(t1,t2));}else if(z<b.n||z>b.f)return false;
-        return enter<=exit;
-      };
-      const ix0=Math.floor(Math.min(x,tx)/cell),ix1=Math.floor(Math.max(x,tx)/cell),iz0=Math.floor(Math.min(z,tz)/cell),iz1=Math.floor(Math.max(z,tz)/cell);
-      if((ix1-ix0+1)*(iz1-iz0+1)>20){for(const b of colliders)if(test(b))return false;}
-      else for(let ix=ix0;ix<=ix1;ix++)for(let iz=iz0;iz<=iz1;iz++){const bs=spatial.get(ix+';'+iz);if(bs)for(const b of bs)if(test(b))return false;}
-      return true;
-    }
     // Teachers are symbolic mobile avatars: only their position in this fictional game
     // changes. The canonical interaction object supplies identity/subject information.
     function getInteractionPosition(target){
@@ -219,7 +188,7 @@
     function sitOnSeat(target){
       if(!allow()||freeSeat||lessonSeat||jumpTime>=0)return false;const nearby=nearestSeat();
       if(!nearby||nearby.id!==target?.id||blocked(camera.x,camera.z))return false;
-      const previous=getStandingPose();clear();routeMemo=null;freeSeat={id:nearby.id,previous};
+      const previous=getStandingPose();clear();planner.resetRoute();freeSeat={id:nearby.id,previous};
       camera.x=nearby.x;camera.z=nearby.z;camera.yaw=targetYaw=wrap(nearby.yaw);camera.pitch=targetPitch=0;syncHeight();syncSeatControls();
       options.onToast?.('Siedzisz. Naciśnij E lub F, aby wstać.');return true;
     }
@@ -232,66 +201,6 @@
     function getNear(){if(freeSeat)return {id:'stand-up',kind:'stand',label:'Wstań'};const {x,z}=camera;if(navTarget){const preferred=getFloorTransition(navTarget)||navTarget;if(canInteractAt(preferred,x,z))return preferred;}const item=getNearAt(x,z),seat=nearestSeat(x,z);const pos=item?getInteractionPosition(item):null;return seat&&(!pos||seat.distance+.18<Math.hypot(pos.x-x,pos.z-z))?seat:item;}
     function clearInput(){clear();unlock();}
 
-    // Route planning operates only on the fictional world generated by the game.
-    // Build an occupancy lattice lazily; each destination has a reverse distance field.
-    // Grid edges and pruned waypoints are checked against the same physical colliders
-    // used for walking, with a small additional safety clearance at door corners.
-    const navDirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-    let routeMemo=null;const fields=new Map(),navGrids=new Map();
-    const rooms=(world.rooms||[]).filter(r=>Number.isFinite(r.x+r.z+r.w+r.d)&&r.w>0&&r.d>0);
-    const regions=rooms.map(r=>[r.x-r.w*.5-1e-8,r.z-r.d*.5-1e-8,r.x+r.w*.5+1e-8,r.z+r.d*.5+1e-8]);
-    function insideCampus(x,z){if(!regions.length)return true;for(const b of regions)if(x>=b[0]&&z>=b[1]&&x<=b[2]&&z<=b[3])return true;return false;}
-    const restrictToRooms=rooms.length&&insideCampus(num(world.spawn?.x),num(world.spawn?.z))&&(world.interactables||[]).every(p=>insideCampus(p.x,p.z));
-    function pathClear(x,z,tx,tz,r=R){
-      if(!sameZone(x,z,tx,tz)||!lineClear(x,z,tx,tz,r))return false;
-      if(restrictToRooms){const n=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.16));for(let i=1;i<=n;i++)if(!insideCampus(x+(tx-x)*i/n,z+(tz-z)*i/n))return false;}return true;
-    }
-    function buildGrid(zone){
-      if(floorZones.length&&!zone)return null;const gridKey=zone?.id??'all';if(navGrids.has(gridKey))return navGrids.get(gridKey);
-      let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
-      function include(l,n,r,f){if(![l,n,r,f].every(Number.isFinite))return;left=Math.min(left,l);right=Math.max(right,r);top=Math.min(top,n);bottom=Math.max(bottom,f);}
-      if(zone)include(zone.minX,zone.minZ,zone.maxX,zone.maxZ);
-      else if(restrictToRooms){for(const r of rooms)include(r.x-r.w/2,r.z-r.d/2,r.x+r.w/2,r.z+r.d/2);}
-      else {for(const b of colliders)include(b.l,b.n,b.r,b.f);for(const p of world.interactables||[])include(p.x-2,p.z-2,p.x+2,p.z+2);include(camera.x-4,camera.z-4,camera.x+4,camera.z+4);}
-      if(!Number.isFinite(left))return null;
-      const dx=right-left+2,dz=bottom-top+2,step=Math.max(.31,Math.sqrt(dx*dz/35000),dx/350,dz/350);
-      left=Math.floor((left-.7)/step)*step;top=Math.floor((top-.7)/step)*step;
-      const width=Math.ceil((right+.7-left)/step)+1,height=Math.ceil((bottom+.7-top)/step)+1,count=width*height;
-      if(count>40000||count<1)return null;
-      const free=new Uint8Array(count),links=new Uint8Array(count);
-      function pos(i){return {x:left+i%width*step,z:top+Math.floor(i/width)*step};}
-      function index(x,z){const ix=Math.round((x-left)/step),iz=Math.round((z-top)/step);return ix>=0&&ix<width&&iz>=0&&iz<height?iz*width+ix:-1;}
-      // In an open cell, a disk of radius (capsule + longest edge) bounds every
-      // swept edge beginning there. Only narrow cells need an exact rectangle sweep.
-      // Cells sharing one convex room also cannot leave it along a straight edge.
-      const clearEdge=new Uint8Array(count),roomIndex=restrictToRooms?new Int32Array(count):null;
-      const edgeRadius=NAV_R+Math.SQRT2*step;
-      for(let i=0;i<count;i++){
-        const {x,z}=pos(i);
-        if(zone&&zoneAt(x,z)!==zone)continue;
-        if(roomIndex){
-          const room=regions.findIndex(b=>x>=b[0]&&z>=b[1]&&x<=b[2]&&z<=b[3]);
-          if(room<0)continue;
-          roomIndex[i]=room+1;
-        }
-        if(blocked(x,z,NAV_R))continue;
-        free[i]=1;
-        if(edgeRadius<=indexRadius&&!blocked(x,z,edgeRadius))clearEdge[i]=1;
-      }
-      // Every edge is validated once. Diagonals cannot squeeze through a blocked corner.
-      for(let i=0;i<count;i++)if(free[i]){
-        const x=i%width,z=Math.floor(i/width),a=pos(i);
-        for(const k of [0,2,4,5]){const [ox,oz]=navDirs[k],nx=x+ox,nz=z+oz;if(nx<0||nx>=width||nz<0||nz>=height)continue;
-          const j=nz*width+nx;if(!free[j])continue;
-          if(ox&&oz&&(!free[i+ox]||!free[i+oz*width]))continue;
-          if((!clearEdge[i]&&!clearEdge[j])||(roomIndex&&roomIndex[i]!==roomIndex[j])){
-            const b=pos(j);if(!pathClear(a.x,a.z,b.x,b.z,NAV_R))continue;
-          }
-          links[i]|=1<<k;links[j]|=1<<([1,0,3,2,7,6,5,4][k]);
-        }
-      }
-      const grid={left,top,width,height,count,step,free,links,pos,index,zone};navGrids.set(gridKey,grid);return grid;
-    }
     function matcher(target){const actual=(world.interactables||[]).find(p=>p===target||target.id!=null&&p.id===target.id);const moving=dynamicInteraction(actual);
       const point=moving?getInteractionPosition(actual):actual||target;if(!point)return null;const r=Math.max(.28,num(point.radius,1.2));
       const isGoal=(x,z,margin=0)=>{const pp=moving?getInteractionPosition(actual):point;return !!pp&&Math.hypot(x-pp.x,z-pp.z)<=r-Math.min(margin,r*.65)&&(!actual||canInteractAt(actual,x,z));};
@@ -300,87 +209,52 @@
       const bucket=.44,key=moving?[actual.id,'mobile',Math.floor(point.x/bucket),Math.floor(point.z/bucket),r,point.floor].join(':'):[actual?.id||'',point.x,point.z,r].join(':');
       return {point,r,isGoal,key,moving};
     }
-    function directApproach(m,x,z){
-      const p=m.point,dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);if(d<1e-8)return null;
-      // Prefer a point just inside the interaction boundary, not the object's centre.
-      // Never skip the swept capsule check, even when the centre is visible.
-      for(const gap of [Math.max(0,m.r-.22),m.r*.45,0]){const k=Math.max(0,d-gap)/d,px=x+dx*k,pz=z+dz*k;if(k<=1&&m.isGoal(px,pz)&&pathClear(x,z,px,pz,R))return {distance:Math.hypot(px-x,pz-z),next:{x:px,z:pz},length:1,approximate:true};}
-      return null;
+    function getRoute(target){
+      if(dead||stanceBlocksGuide()||!target)return null;
+      if(typeof target==='string')target=(world.interactables||[]).find(p=>p.id===target);
+      if(!target)return null;
+      const pos=getInteractionPosition(target);if(!pos)return null;
+      const across=!sameZone(camera.x,camera.z,pos.x,pos.z),via=across?getFloorTransition(target):null;
+      if(across&&!via)return null;
+      const route=planner.findRoute(camera,matcher(via||target));
+      return route&&via?{...route,needsStairs:true,via}:route;
     }
 
-    function distanceField(m){
-      if(!m)return null;let existing=fields.get(m.key);if(existing){fields.delete(m.key);fields.set(m.key,existing);return existing;}
-      const g=buildGrid(zoneAt(m.point.x,m.point.z));if(!g)return null;const {count,width,height,step,free,links,pos,left,top}=g;
-      const dist=new Float64Array(count),next=new Int32Array(count);dist.fill(Infinity);next.fill(-1);
-      // Priority heap ordered by distance. Stale entries are skipped; each field is compact.
-      const hi=[],hv=[];
-      function push(id,v){let a=hi.length;hi.push(id);hv.push(v);while(a){const p=(a-1)>>1;if(hv[p]<=v)break;hi[a]=hi[p];hv[a]=hv[p];a=p;}hi[a]=id;hv[a]=v;}
-      function pop(){const id=hi[0],v=hv[0],lastId=hi.pop(),lastVal=hv.pop();if(hi.length){let a=0;while(a*2+1<hi.length){let b=a*2+1;if(b+1<hi.length&&hv[b+1]<hv[b])b++;if(hv[b]>=lastVal)break;hi[a]=hi[b];hv[a]=hv[b];a=b;}hi[a]=lastId;hv[a]=lastVal;}return [id,v];}
-      const x0=clamp(Math.floor((m.point.x-m.r-left)/step),0,width-1),x1=clamp(Math.ceil((m.point.x+m.r-left)/step),0,width-1),z0=clamp(Math.floor((m.point.z-m.r-top)/step),0,height-1),z1=clamp(Math.ceil((m.point.z+m.r-top)/step),0,height-1);
-      let seeds=0;for(const margin of (m.moving?[.43,.2,0]:[.12,0])){for(let iz=z0;iz<=z1;iz++)for(let ix=x0;ix<=x1;ix++){const i=iz*width+ix;if(!free[i])continue;const p=pos(i);if(m.isGoal(p.x,p.z,margin)){dist[i]=0;next[i]=i;push(i,0);seeds++;}}if(seeds)break;}
-      if(seeds){while(hi.length){const [i,v]=pop();if(v!==dist[i])continue;const mask=links[i];for(let k=0;k<8;k++)if(mask&(1<<k)){const [ox,oz]=navDirs[k],j=i+ox+oz*width,nv=v+(k<4?step:Math.SQRT2*step);if(nv+1e-8<dist[j]){dist[j]=nv;next[j]=i;push(j,nv);}}}}
-      const f={dist,next,grid:g};fields.set(m.key,f);if(fields.size>5)fields.delete(fields.keys().next().value);return f;
+    // Only the static lattice is prewarmed; exact routes and dynamic goal fields
+    // are still calculated on demand. A browser without idle callbacks retains
+    // the identical synchronous path. Disposal always cancels pending work.
+    let idleTask=null,idleGeneration=0,navigationPrepared=false;
+    function prepareNavigation(budget=256){
+      if(dead)return {complete:true,ready:0,unavailable:0,total:0,worked:0};
+      const state=planner.prepare(camera,budget);
+      navigationPrepared=state.complete;
+      return state;
     }
-    function routePoints(m,retry=true){
-      const f=distanceField(m),g=f?.grid;if(!f||!g)return null;const {step,width,height,left,top,pos}=g;
-      const x=camera.x,z=camera.z,cx=Math.round((x-left)/step),cz=Math.round((z-top)/step),{dist,next}=f;
-      let best=-1,bestCost=Infinity;
-      // Connect the exact character position to a visible lattice point. This also handles
-      // hugging a wall, where rounding to the nearest grid coordinate can land inside it.
-      for(const size of [2,5]){for(let iz=Math.max(0,cz-size);iz<=Math.min(height-1,cz+size);iz++)for(let ix=Math.max(0,cx-size);ix<=Math.min(width-1,cx+size);ix++){
-        const i=iz*width+ix;if(!Number.isFinite(dist[i]))continue;const p=pos(i),cost=Math.hypot(p.x-x,p.z-z)+dist[i];if(cost>bestCost+1e-8)continue;if(pathClear(x,z,p.x,p.z,R)){bestCost=cost;best=i;}
-      }if(best>=0)break;}
-      if(best<0)return null;
-      const raw=[];let i=best;for(let n=0;n<g.count;n++){raw.push(pos(i));const j=next[i];if(j===i)break;if(j<0)return null;i=j;}
-      if(!raw.length)return null;if(m.moving&&!m.isGoal(raw[raw.length-1].x,raw[raw.length-1].z)){if(retry){fields.delete(m.key);return routePoints(m,false);}return null;}
-      // Pull taut line segments while preserving the door clearance. First segment may
-      // start right beside a wall; subsequent segments use the full extra clearance.
-      const points=[];let origin={x,z},k=0;
-      while(k<raw.length){let end=k;const lim=Math.min(raw.length-1,k+55),r=k===0?R:NAV_R;
-        for(let j=k+1;j<=lim;j++){if(pathClear(origin.x,origin.z,raw[j].x,raw[j].z,r))end=j;else if(j-end>4)break;}
-        if(!pathClear(origin.x,origin.z,raw[end].x,raw[end].z,r))return null;
-        points.push(raw[end]);origin=raw[end];k=end+1;
-      }return points;
-    }
-    function getRoute(target){
-      if(dead||stanceBlocksGuide()||!target)return null;if(typeof target==='string')target=(world.interactables||[]).find(p=>p.id===target);if(!target)return null;const pos=getInteractionPosition(target);if(!pos)return null;
-      const x=camera.x,z=camera.z,across=!sameZone(x,z,pos.x,pos.z),via=across?getFloorTransition(target):null;
-      if(across&&!via)return null;const m=matcher(via||target),result=r=>via?{...r,needsStairs:true,via}:r;if(!m)return null;
-      if(m.isGoal(x,z)){routeMemo=null;return result({distance:0,next:{x,z},length:0,approximate:true});}
-      // Keep following the verified polyline instead of repeating string-pulling every
-      // 32 cm. A manual detour or a moved destination invalidates this local corridor.
-      let memo=routeMemo;
-      if(memo&&memo.key===m.key){
-        const {points}=memo;
-        let i=memo.index,from=i?points[i-1]:memo.start;
-        // Only cut a bend when the next segment is physically clear from our exact pose.
-        while(i+1<points.length&&Math.hypot(points[i].x-x,points[i].z-z)<.15
-          &&pathClear(x,z,points[i+1].x,points[i+1].z,R)){from=points[i++];}
-        const to=points[i],dx=to.x-from.x,dz=to.z-from.z;
-        const u=clamp(((x-from.x)*dx+(z-from.z)*dz)/(dx*dx+dz*dz||1),0,1);
-        const drift=Math.hypot(x-from.x-u*dx,z-from.z-u*dz);
-        const remaining=Math.hypot(to.x-x,to.z-z);
-        if(drift<.65&&remaining>.008&&(!m.moving||m.isGoal(points[points.length-1].x,points[points.length-1].z))
-          &&pathClear(x,z,to.x,to.z,R)){
-          memo.index=i;
-          return result({distance:remaining+memo.tail[i],next:{...to},length:points.length-i,approximate:true});
+    function scheduleNavigation(){
+      if(dead||doc.hidden||navigationPrepared||idleTask!==null||options.prewarmNavigation===false||typeof win.requestIdleCallback!=='function')return;
+      const generation=idleGeneration;
+      idleTask=win.requestIdleCallback(deadline=>{
+        if(generation!==idleGeneration)return; // canceled callback, not the current handle
+        idleTask=null;
+        if(dead||doc.hidden)return;
+        // Tight chunks cap work per idle slice; deadline checks are between
+        // chunks, and a pending grid can be completed synchronously by getRoute.
+        for(let i=0;i<8&&deadline.timeRemaining()>1;i++){
+          if(prepareNavigation(128).complete)return;
         }
-      }
-      routeMemo=null;
-      const direct=directApproach(m,x,z);
-      if(direct)return result(direct);
-      const points=routePoints(m);
-      if(!points?.length)return null;
-      const tail=new Float64Array(points.length);
-      for(let i=points.length-2;i>=0;i--)
-        tail[i]=tail[i+1]+Math.hypot(points[i+1].x-points[i].x,points[i+1].z-points[i].z);
-      routeMemo={key:m.key,start:{x,z},points,index:0,tail};
-      return result({distance:Math.hypot(points[0].x-x,points[0].z-z)+tail[0],next:{...points[0]},length:points.length,approximate:true});
+        scheduleNavigation();
+      });
     }
+    function pauseNavigation(){
+      idleGeneration++;
+      if(idleTask!==null&&typeof win.cancelIdleCallback==='function')win.cancelIdleCallback(idleTask);
+      idleTask=null;
+    }
+    function cancelNavigation(){pauseNavigation();planner.dispose();}
 
     function interact(){if(!allow())return null;const item=getNear();if(item?.kind==='stand')return leaveFreeSeat()?item:null;if(item?.kind==='seat')return sitOnSeat(item)?item:null;if(item&&options.onInteract){clear();unlock();options.onInteract(item);}return item;}
     function reset(){const p=world.spawn||{};if(!setRoom(num(p.x),num(p.z),num(p.yaw)))setRoom(0,0,0);}
-    function setRoom(x,z,yaw){if(!place(x,z))return false;lessonSeat=freeSeat=null;routeMemo=null;clear();syncHeight();camera.pitch=targetPitch=0;targetYaw=camera.yaw=wrap(num(yaw,camera.yaw));return true;}
+    function setRoom(x,z,yaw){if(!place(x,z))return false;lessonSeat=freeSeat=null;planner.resetRoute();clear();syncHeight();camera.pitch=targetPitch=0;targetYaw=camera.yaw=wrap(num(yaw,camera.yaw));return true;}
     function getStandingPose(){return {x:camera.x,z:camera.z,yaw:camera.yaw,pitch:camera.pitch};}
     // Save the upright position, never a temporary seated lesson camera.
     function getPose(){return lessonSeat?{...lessonSeat.previous}:freeSeat?{...freeSeat.previous}:getStandingPose();}
@@ -398,11 +272,11 @@
       const candidates=[];for(const back of [1.05,.72,1.4,.35])for(const side of [0,.38,-.38,.76,-.76])candidates.push({x:p.x-fx*back+rx*side,z:p.z-fz*back+rz*side});
       candidates.push({x:previous.x,z:previous.z});let chosen=null;for(const q of candidates)if(suitable(q.x,q.z)){chosen=q;break;}
       if(!chosen)return false;
-      clearInput();routeMemo=null;lessonSeat={itemId:p.id,roomId:room.id,previous,started:now(),sawPause:!live||!!doc.hidden||!focusActive||!!(options.canInput&&!options.canInput())};
+      clearInput();planner.resetRoute();lessonSeat={itemId:p.id,roomId:room.id,previous,started:now(),sawPause:!live||!!doc.hidden||!focusActive||!!(options.canInput&&!options.canInput())};
       camera.x=chosen.x;camera.z=chosen.z;camera.yaw=targetYaw=yaw;camera.pitch=targetPitch=.10;syncHeight();return true;
     }
     function leaveLessonSeat(){
-      if(!lessonSeat)return false;const p=lessonSeat.previous;lessonSeat=null;clearInput();routeMemo=null;
+      if(!lessonSeat)return false;const p=lessonSeat.previous;lessonSeat=null;clearInput();planner.resetRoute();
       if(!setRoom(p.x,p.z,p.yaw)){restorePose(p);return true;}camera.pitch=targetPitch=clamp(num(p.pitch),-1.03,1.08);return true;
     }
     function restorePose(pose){
@@ -419,19 +293,15 @@
       else if(restrictToRooms){l=Infinity;r=-Infinity;n=Infinity;f=-Infinity;for(const b of regions){l=Math.min(l,b[0]);n=Math.min(n,b[1]);r=Math.max(r,b[2]);f=Math.max(f,b[3]);}}
       else {for(const b of colliders){l=Math.min(l,b.l-2);n=Math.min(n,b.n-2);r=Math.max(r,b.r+2);f=Math.max(f,b.f+2);}for(const p of world.interactables||[]){if(Number.isFinite(p.x+p.z)){l=Math.min(l,p.x-2);n=Math.min(n,p.z-2);r=Math.max(r,p.x+2);f=Math.max(f,p.z+2);}}}
       if(x<l-2.4||x>r+2.4||z<n-2.4||z>f+2.4)return fallback();
-      let field=null;
+      const reachGoal=matcher({x:sx,z:sz,radius:.65});
       function safe(px,pz){
         if(px<l||px>r||pz<n||pz>f||(floorZones.length&&zoneAt(px,pz)!==zone)||(restrictToRooms&&!insideCampus(px,pz))||blocked(px,pz))return false;
         if(Math.hypot(px-sx,pz-sz)<15&&pathClear(px,pz,sx,sz,R))return true;
-        if(!field)field=distanceField(matcher({x:sx,z:sz,radius:.65}));
-        const grid=field?.grid;if(!field||!grid)return false;const {left,top,step,width,height,pos}=grid,cx=Math.round((px-left)/step),cz=Math.round((pz-top)/step);
-        for(const size of [2,5])for(let iz=Math.max(0,cz-size);iz<=Math.min(height-1,cz+size);iz++)for(let ix=Math.max(0,cx-size);ix<=Math.min(width-1,cx+size);ix++){
-          const i=iz*width+ix;if(!Number.isFinite(field.dist[i]))continue;const q=pos(i);if(pathClear(px,pz,q.x,q.z,R))return true;
-        }return false;
+        return planner.canReach({x:px,z:pz},reachGoal,camera);
       }
       let px=x,pz=z,kind='exact';
       if(!safe(px,pz)){let found=false;for(let ring=1;ring<=20&&!found;ring++){const d=ring*.12,steps=Math.max(8,Math.ceil(TAU*d/.16));for(let j=0;j<steps;j++){const a=j*TAU/steps,xx=x+Math.sin(a)*d,zz=z+Math.cos(a)*d;if(safe(xx,zz)){px=xx;pz=zz;found=true;break;}}}if(!found)return fallback();kind='nearby';}
-      clearInput();routeMemo=null;camera.x=px;camera.z=pz;syncHeight();camera.yaw=targetYaw=wrap(num(pose.yaw,sy));camera.pitch=targetPitch=clamp(num(pose.pitch,0),-1.03,1.08);
+      clearInput();planner.resetRoute();camera.x=px;camera.z=pz;syncHeight();camera.yaw=targetYaw=wrap(num(pose.yaw,sy));camera.pitch=targetPitch=clamp(num(pose.pitch,0),-1.03,1.08);
       return {restored:true,kind,pose:getPose()};
     }
     const writable=t=>t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -452,7 +322,8 @@
       if(e.code==='KeyE'&&!e.repeat){e.preventDefault();markLocal('keyboard');interact();}
     });
     listen(win,'keyup',e=>{keys.delete(e.code);if(e.code==='KeyG'&&assistSource==='keyboard')stopAssist();});listen(win,'blur',()=>{focusActive=false;clearInput();});listen(win,'focus',()=>{focusActive=true;disarmPad();});
-    listen(doc,'visibilitychange',()=>{if(doc.hidden){clear();unlock();}});
+    listen(doc,'visibilitychange',()=>{if(doc.hidden){clear();unlock();pauseNavigation();}else scheduleNavigation();});
+    listen(win,'pagehide',pauseNavigation);listen(win,'pageshow',scheduleNavigation);
     function look(dx,dy,touch=false){if(!allow()||!Number.isFinite(dx+dy))return;if(Math.abs(dx)+Math.abs(dy)>.001){markLocal(touch?'touch':'mouse');localLookAt=now();}const scale=(touch?.0043:.0029)*settings.sensitivity;
       targetYaw=wrap(targetYaw+clamp(dx,-200,200)*scale);targetPitch=clamp(targetPitch-clamp(dy,-180,180)*scale*(settings.invertY?-1:1),-1.03,1.08);}
     listen(canvas,'pointerdown',e=>{if(!allow()||e.button!==0||drag||doc.pointerLockElement===canvas)return;
@@ -535,7 +406,7 @@
         const start=route[0];w.route=route;w.routeKey=key;w.index=route.length>1?1:0;w.dir=1;w.wait=.3+(i%5)*.11;w.speedNow=0;w.legDistance=0;
         n.x=start.x;n.z=start.z;n.y=baseY(n.x,n.z);n.floor=zoneAt(n.x,n.z)?.id??num(source.floor,0);n.moving=false;n.moveSpeed=n.walkBlend=n.turning=0;n.stride=i*.87;n.walkPhase=n.stride%TAU;n.teachingSubject=alternate?subject:null;
         if(route.length>1)n.yaw=Math.atan2(route[1].x-n.x,route[1].z-n.z);
-        if(navTarget?.id===n.id)stopAssist();for(const k of fields.keys())if(k.startsWith(n.id+':mobile:'))fields.delete(k);routeMemo=null;changed++;
+        if(navTarget?.id===n.id)stopAssist();planner.invalidateMoving(n.id);changed++;
       }return changed;
     }
     // Fictional pedestrian animation: accelerate/brake, turn before walking, and
@@ -579,11 +450,28 @@
         const nx=next.x-t.x,nz=next.z-t.z,len=Math.hypot(nx,nz);
         if(len>.012)exitSpeed=w.speed*clamp((dx*nx+dz*nz)/(dist*len),0,1);
       }
+      // A non-solid pedestrian yields instead of walking through a stationary
+      // viewpoint. Test only nearby, visible same-floor actors; the route remains
+      // authored and the player never acquires an additional collision obstacle.
+      let available=dist;
+      if(p.kind!=='teacher'){
+        const px=camera.x-p.x,pz=camera.z-p.z,near2=px*px+pz*pz;
+        const radius=.68;
+        if(near2<2.1*2.1&&sameZone(p.x,p.z,camera.x,camera.z)){
+          const along=(px*dx+pz*dz)/dist,perp2=Math.max(0,near2-along*along);
+          if(along>0&&perp2<radius*radius&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
+            available=Math.min(dist,Math.max(0,along-Math.sqrt(radius*radius-perp2)));
+            if(available<dist)exitSpeed=0;
+          }
+        }
+      }
       const alignment=clamp((Math.cos(wrap(heading-p.yaw))-.45)/.55,0,1);
-      const goal=Math.min(w.speed*alignment,Math.sqrt(exitSpeed*exitSpeed+2*2.7*dist));
+      const goal=Math.min(w.speed*alignment,Math.sqrt(exitSpeed*exitSpeed+2*2.7*available));
       const before=w.speedNow;w.speedNow=clamp(before+clamp(goal-before,-2.7*dt,2.1*dt),0,w.speed);
-      // Do not slide sideways/backwards while turning in place.
-      const step=Math.min(dist,(before+w.speedNow)*.5*dt*alignment);
+      // Do not slide sideways/backwards while turning in place. A hard cap on
+      // travel guarantees the pedestrian never takes an overshooting step.
+      const requested=(before+w.speedNow)*.5*dt*alignment,step=Math.min(available,requested);
+      if(available<dist&&requested>=available-1e-8)w.speedNow=0;
       if(step<1e-7){gait(0);continue;}
       const xx=p.x+dx/dist*step,zz=p.z+dz/dist*step;
       if(!sameZone(p.x,p.z,xx,zz)||!lineClear(p.x,p.z,xx,zz,.17)){
@@ -592,10 +480,10 @@
       p.x=xx;p.z=zz;w.legDistance+=step;
       if(floorZones.length){p.y=baseY(xx,zz);p.floor=zoneAt(xx,zz)?.id??p.floor;}gait(step);
     }}
-    function slide(dx,dz){const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.065));let sx=dx/steps,sz=dz/steps;
-      for(let i=0;i<steps;i++){let x=camera.x,z=camera.z;if(sameZone(x,z,x+sx,z+sz)&&lineClear(x,z,x+sx,z+sz)){camera.x=x+sx;camera.z=z+sz;continue;}
-        if(sameZone(x,z,x+sx,z)&&lineClear(x,z,x+sx,z))camera.x+=sx;else{sx=0;vx=0;}if(sameZone(camera.x,z,camera.x,z+sz)&&lineClear(camera.x,z,camera.x,z+sz))camera.z+=sz;else{sz=0;vz=0;}
-      }syncHeight();}
+    function slide(dx,dz){
+      const moved=geometry.slide(camera.x,camera.z,dx,dz);
+      camera.x=moved.x;camera.z=moved.z;if(moved.blockedX)vx=0;if(moved.blockedZ)vz=0;syncHeight();
+    }
     const PAD_MOVE_DEAD=.18,PAD_LOOK_DEAD=.20;
     function padAxes(ax,ay,deadzone){ax=clamp(num(ax),-1,1);ay=clamp(num(ay),-1,1);const mag=Math.hypot(ax,ay);if(mag<=deadzone)return [0,0];const scaled=(Math.min(1,mag)-deadzone)/(1-deadzone);return [ax/mag*scaled,ay/mag*scaled];}
     function pollGamepad(localActive){
@@ -624,7 +512,7 @@
       let route=getRoute(navTarget);
       if(!route){if(dynamicInteraction(navTarget)&&(assistMissing+=t)<1.6){assistSpeed=0;vx=vz=0;updateViewMotion(t,0);return true;}stopAssist();options.onToast?.('Nie znaleziono przejścia. Podejdź do korytarza i spróbuj ponownie.');return true;}assistMissing=0;
       let x=camera.x,z=camera.z,dx=route.next.x-x,dz=route.next.z-z,d=Math.hypot(dx,dz);
-      if(d<.045){routeMemo=null;route=getRoute(navTarget);if(route){dx=route.next.x-x;dz=route.next.z-z;d=Math.hypot(dx,dz);}}
+      if(d<.045){planner.resetRoute();route=getRoute(navTarget);if(route){dx=route.next.x-x;dz=route.next.z-z;d=Math.hypot(dx,dz);}}
       if(!route||route.distance<=0||d<1e-6){stopAssist();if(route?.needsStairs&&route.distance===0)options.onToast?.('Schody. Naciśnij E lub użyj przycisku interakcji, aby zmienić piętro.');return true;}
       // Actual first-person walk: limited turn rate, acceleration and braking; no teleport.
       // Movement uses the checked local waypoint, not the straight line to the destination.
@@ -635,7 +523,7 @@
       vx=vz=0;const len=Math.min(d,assistSpeed*t);if(len>0)slide(dx/d*len,dz/d*len);
       const actual=Math.hypot(camera.x-x,camera.z-z);updateViewMotion(t,actual);
       if(len>.006&&actual<len*.15)assistStall+=t;else assistStall=0;
-      if(assistStall>1.1){routeMemo=null;stopAssist();options.onToast?.('Zatrzymano prowadzenie przy przeszkodzie. Zrób krok samodzielnie.');}
+      if(assistStall>1.1){planner.resetRoute();stopAssist();options.onToast?.('Zatrzymano prowadzenie przy przeszkodzie. Zrób krok samodzielnie.');}
       return true;
     }
     function update(dt,active=true){
@@ -700,9 +588,9 @@
     // the canvas can precede requestAnimationFrame. Activation never polls an
     // already held pad or advances the simulation.
     function setActive(active=true){if(!active){update(0,false);return false;}if(dead)return false;live=true;return allow();}
-    function dispose(){if(dead)return;dead=true;clear();unlock();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
-    reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C (WASD) / Ctrl (strzałki) lub X / □',seat:'E / F: usiądź lub wstań',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
-    return {camera,npcs,controls,startJump,update,setActive,isCrouched,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
+    function dispose(){if(dead)return;dead=true;clear();unlock();cancelNavigation();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
+    reset();scheduleNavigation();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C (WASD) / Ctrl (strzałki) lub X / □',seat:'E / F: usiądź lub wstań',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
+    return {camera,npcs,controls,startJump,update,setActive,prepareNavigation,isCrouched,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
   }
   global.SchoolPlayer={create};
 })(window);

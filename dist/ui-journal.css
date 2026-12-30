@@ -89,3 +89,15 @@
  .atlas-objective,.compact-schedule>li.current{outline:2px solid Highlight;outline-offset:-2px}
  .day-stats>div,.settings-block,.compact-schedule>li{border:1px solid CanvasText;background:Canvas;color:CanvasText}
 }
+
+/* Optional school-day guide. Recommendation text never claims attendance or XP. */
+.guide-topic{display:grid;gap:3px;margin:6px 0;color:var(--ui-ink);line-height:1.38}
+.guide-topic strong{font-size:.92rem;font-weight:700}
+.guide-topic small{color:var(--ui-muted);font-size:.79rem}
+.guide-optional{margin:12px 0}
+#guide-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:7px}
+.guide-card{border:1px solid var(--ui-line);background:#f8f6e8;border-radius:var(--ui-radius);padding:10px 12px;min-width:0;display:grid;gap:5px}
+.guide-card strong{font-size:.92rem;line-height:1.38;overflow-wrap:anywhere}
+.guide-card p{color:var(--ui-muted);font-size:.82rem;line-height:1.35;margin:0}
+.guide-card button{min-height:44px;margin:2px 0 0;width:100%;text-align:center;justify-content:center}
+@media(max-width:650px){.guide-topic strong{font-size:.86rem}.guide-topic small{font-size:.76rem}#day-actions>button{flex-basis:46%}}
