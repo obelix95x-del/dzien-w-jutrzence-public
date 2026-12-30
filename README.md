@@ -1,6 +1,6 @@
 # Dzień w Jutrzence — fikcyjny symulator szkoły 3D
 
-Samodzielna gra edukacyjna: 33 fikcyjne postacie, 46 lekcji, 16 przedmiotów, dziennik, ćwiczenia, plan dnia i galeria postaci. Wszystkie osoby, wnętrza, miejsca i plany są wymyślone. Gra nie przedstawia rzeczywistej szkoły.
+Samodzielna gra edukacyjna: 34 fikcyjne postacie, 46 lekcji, 16 przedmiotów, dziennik, ćwiczenia, plan dnia i galeria postaci. Wszystkie osoby, wnętrza, miejsca i plany są wymyślone. Gra nie przedstawia rzeczywistej szkoły.
 
 ## Uruchomienie
 
@@ -13,7 +13,7 @@ python -m http.server 8000 --directory dist
 Następnie otwórz http://localhost:8000. Wersja offline w jednym pliku:
 
 ```bash
-python build_offline.py --version v27
+python build_offline.py --version v28
 ```
 
 Projektant fikcyjnej sali jest osobnym plikiem `dist/projektant.html`, dostępnym również ze strony startowej wersji katalogowej.
@@ -24,7 +24,7 @@ Projektant fikcyjnej sali jest osobnym plikiem `dist/projektant.html`, dostępny
 - Spacja: skok; C/Ctrl: kucanie; F: siadanie; Esc: dziennik.
 - Ekran startowy i dziennik: **Trening bez ocen**. Wybierz przedmiot, filtruj tematy, użyj podpowiedzi i sprawdź rozwiązanie. Ten tryb nie zmienia ocen, XP ani planu dnia.
 - Dziennik: **Szlak nauki** i podpowiedzi kolejnych działań. Wczytywanie i eksport zapisów zachowują zgodność z wcześniejszymi wersjami. Dane są lokalne; nie ma kont uczniowskich ani połączenia z prawdziwym dziennikiem.
-- Galeria: płynny obrót, kółko myszy/suwak przybliżenia, wybór jakości i reset.
+- Galeria: płynny obrót, kółko myszy/suwak przybliżenia, wybór jakości, reset i opcjonalny podgląd trzech zwykłych przekąsek dla każdej fikcyjnej postaci. Bolek ma osobny, animowany efekt opadających fikcyjnych banknotów.
 - Na telefonie: osobne przyciski biegu i skoku, interfejs dotykowy oraz układ adaptacyjny.
 
 ## Rozwój w VS Code

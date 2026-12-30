@@ -50,7 +50,11 @@ assert.equal(stage.tabIndex,0);
 button.emit("click");tick();assert.equal(frames.length,1);assert.equal(callbacks.size,0);tick();assert.equal(frames.length,1);
 assert.equal(observed,1);assert.equal(resizeCount,1);assert.equal(quality.at(-1),"high");
 const initialDistance=frames.at(-1).camera.z;
-const precision=controls.children[1].children[0],qualityPicker=controls.children[2].children[0],reset=controls.children[3];
+// These controls must be addressed by identity, not sibling order. The
+// gallery also includes optional pose/prop controls and may reorder them.
+const controlById=(node,id)=>node.id===id?node:node.children.map(child=>controlById(child,id)).find(Boolean);
+const precision=controlById(controls,"gallery-precision"),qualityPicker=controlById(controls,"gallery-quality"),reset=controlById(controls,"gallery-reset-view");
+assert.ok(precision&&qualityPicker&&reset);
 precision.value="125";precision.emit("input");tick();
 assert(frames.at(-1).camera.z<initialDistance*.8&&frames.at(-1).camera.z>initialDistance);
 settle();assert(Math.abs(frames.at(-1).camera.z-initialDistance*.8)<1e-8);

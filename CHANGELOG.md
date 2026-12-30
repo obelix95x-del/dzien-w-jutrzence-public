@@ -62,3 +62,8 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Dopracowane oświetlenie, niebo, materiały oraz obniżenie kosztu grafiki; płynny obrót i regulacja przybliżenia galerii, detale odzieży fikcyjnych awatarów w ujęciach bliskich.
 - Projektant fikcyjnej sali: trzy autorskie aranżacje, materiały podłogi, wygodniejsze sterowanie dotykowe, cofanie i bezpieczniejszy import. Dostępny bezpośrednio ze strony startowej.
 - Poprawione mobilne przyciski, układ interfejsu i nawigacja klawiaturą. Zachowana fikcyjna geografia, anonimowość postaci oraz kompatybilność poprzednich zapisów.
+
+## v28 — 30 grudnia 2026
+- Fikcyjne awatary mogą trzymać trzy autorskie modele przekąsek (chipsy, frytki, burger) podczas przerw; ruch ręki i łokcia płynnie podnosi rekwizyt, a ograniczenie ruchu zatrzymuje animację. Galeria umożliwia neutralny podgląd u każdej postaci.
+- Dwa fikcyjne awatary uczniów: Kacper (zachowany stabilny identyfikator) i nowy Bolek z elegancką garderobą. Dane osobowe, autentyczne wizerunki i plany rzeczywistej szkoły nie są częścią gry. Bolek otrzymał również dekoracyjny efekt opadających fikcyjnych banknotów; podgląd w galerii jest opcjonalny.
+- Przerwy na przekąskę nie zmieniają ocen, XP, zapisu ani zachowania pozostałych postaci.

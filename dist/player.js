@@ -434,9 +434,9 @@
       listen(guideButton,'blur',()=>{if(touchGuideKey!==null)stopAssist();});
       listen(guideButton,'click',swallow);listen(guideButton,'contextmenu',e=>{swallow(e);if(assistSource==='touch')stopAssist();});
     }
-    const npcs=(world.npcs||[]).map((p,i)=>({id:p.id,name:p.name,role:p.role,color:p.color,kind:p.kind,staffName:p.staffName,teacherKey:p.teacherKey,subjects:Array.isArray(p.subjects)?p.subjects.slice():undefined,appearance:p.appearance,x:num(p.x),z:num(p.z),y:floorZones.length?baseY(num(p.x),num(p.z)):num(p.y),floor:zoneAt(num(p.x),num(p.z))?.id??num(p.floor,0),yaw:num(p.yaw),stride:i*.87,moving:false,walkPhase:(i*.87)%TAU,walkBlend:0,moveSpeed:0,turning:0}));
+    const npcs=(world.npcs||[]).map((p,i)=>({id:p.id,name:p.name,role:p.role,color:p.color,kind:p.kind,staffName:p.staffName,teacherKey:p.teacherKey,subjects:Array.isArray(p.subjects)?p.subjects.slice():undefined,appearance:p.appearance,fictionalCash:p.fictionalCash===true,snackKind:p.snackBreaks===true?'chips':null,snackTime:0,x:num(p.x),z:num(p.z),y:floorZones.length?baseY(num(p.x),num(p.z)):num(p.y),floor:zoneAt(num(p.x),num(p.z))?.id??num(p.floor,0),yaw:num(p.yaw),stride:i*.87,moving:false,walkPhase:(i*.87)%TAU,walkBlend:0,moveSpeed:0,turning:0}));
     const npcById=new Map(npcs.map(p=>[p.id,p]));
-    const walkers=(world.npcs||[]).map((p,i)=>{const route=[{x:num(p.x),z:num(p.z)},...(p.waypoints||[]).filter(q=>Number.isFinite(q.x)&&Number.isFinite(q.z))];return {route,defaultRoute:route,routeKey:'default',index:route.length>1?1:0,dir:1,speed:clamp(num(p.speed,.58+(i%4)*.105),.35,1.2),wait:.35+(i%5)*.49,speedNow:0,legDistance:0};});
+    const walkers=(world.npcs||[]).map((p,i)=>{const route=[{x:num(p.x),z:num(p.z)},...(p.waypoints||[]).filter(q=>Number.isFinite(q.x)&&Number.isFinite(q.z))];return {route,defaultRoute:route,routeKey:'default',index:route.length>1?1:0,dir:1,speed:clamp(num(p.speed,.58+(i%4)*.105),.35,1.2),wait:p.snackBreaks===true?5:.35+(i%5)*.49,snackBreaks:p.snackBreaks===true,snackIndex:0,speedNow:0,legDistance:0};});
     let teachingSubject=null;
     function setTeachingSubject(subject){
       subject=typeof subject==='string'&&subject.length>0&&subject.length<80?subject:null;if(dead||subject===teachingSubject)return 0;teachingSubject=subject;
@@ -473,12 +473,13 @@
       if(p.kind==='teacher'&&sameZone(p.x,p.z,camera.x,camera.z)&&Math.hypot(p.x-camera.x,p.z-camera.z)<.95&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
         w.speedNow=0;if(Math.hypot(p.x-camera.x,p.z-camera.z)>.14)turn(Math.atan2(camera.x-p.x,camera.z-p.z),2.6);gait(0);continue;
       }
-      if(w.wait>0){w.wait=Math.max(0,w.wait-dt);w.speedNow=0;gait(0);continue;}
+      if(w.wait>0){w.wait=Math.max(0,w.wait-dt);w.speedNow=0;gait(0);if(w.snackBreaks&&p.snackKind){p.snackTime+=dt;if(w.wait===0){p.snackKind=null;p.snackTime=0;}}continue;}
+      p.snackKind=null;p.snackTime=0;
       const t=w.route[w.index],dx=t.x-p.x,dz=t.z-p.z,dist=Math.hypot(dx,dz);
       if(dist<.012){
         // Both ends pause briefly, but a straight intermediate segment can be
         // traversed continuously. Duplicate start waypoints are harmless.
-        if(w.index===w.route.length-1||w.index===0){w.dir=w.index===0?1:-1;w.wait=.8+((i+w.index)%3)*.51;w.speedNow=0;}
+        if(w.index===w.route.length-1||w.index===0){w.dir=w.index===0?1:-1;w.wait=.8+((i+w.index)%3)*.51;w.speedNow=0;if(w.snackBreaks){w.snackIndex=(w.snackIndex+1)%3;p.snackKind=['chips','fries','burger'][w.snackIndex];p.snackTime=0;w.wait=5;}}
         else if(w.legDistance>.02&&((i+w.index)%5===0)){w.wait=.28+(i%3)*.10;w.speedNow=0;}
         w.index+=w.dir;w.legDistance=0;gait(0);continue;
       }

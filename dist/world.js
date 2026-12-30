@@ -766,9 +766,12 @@ function cleaningStaff(id,name,x,z,floor,ends,color){
 }
 cleaningStaff('cleaner-one','Pani Ada',-1.2,15,0,[[-1.2,15],[-1.2,17],[-1.2,19]],'#64877d');
 cleaningStaff('cleaner-two','Pani Ewa',43,8,1,[[43,8],[43,11],[43,14]],'#957388');
-// Original fictional pupil; a common surname is a game nickname, not any real pupil.
-npcs.push({id:'student-k',kind:'student',name:'Kuba',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,yaw:0,color:'#6e8498',floor:0,fictional:true,waypoints:[{x:1.05,z:19.5},{x:1.05,z:21.5},{x:1.05,z:23.5}],speed:.72});
-interactables.push({id:'student-k',kind:'npc',npcId:'student-k',label:'Porozmawiaj: Kuba',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,floor:0,radius:1.5,description:'Całkowicie wymyślona postać gry, bez odniesienia do prawdziwego ucznia.',dialogue:[{line:'Cześć! Widzimy się na przerwie?',choices:[{label:'Pogadajmy o piłce',reply:'Chętnie! Harry Kane świetnie ustawia się do strzału.'},{label:'Idę na lekcję',reply:'Powodzenia na zajęciach!'}]}]});
+// Original fictional pupil. Friendly dialogue and optional snack breaks are invented for the game.
+npcs.push({id:'student-k',kind:'student',name:'Kacper',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,yaw:0,color:'#6e8498',floor:0,fictional:true,snackBreaks:true,waypoints:[{x:1.05,z:19.5},{x:1.05,z:21.5},{x:1.05,z:23.5}],speed:.72});
+interactables.push({id:'student-k',kind:'npc',npcId:'student-k',label:'Porozmawiaj: Kacper',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,floor:0,radius:1.5,description:'Całkowicie wymyślona postać gry, bez odniesienia do prawdziwego ucznia.',dialogue:[{line:'Cześć! Widzimy się na przerwie?',choices:[{label:'Pogadajmy o piłce',reply:'Chętnie! Harry Kane świetnie ustawia się do strzału.'},{label:'Co masz na przekąskę?',reply:'Dziś wybieram chipsy, frytki albo burgera. Na przerwie mamy czas na odpoczynek.'},{label:'Idę na lekcję',reply:'Powodzenia na zajęciach!'}]}]});
+// A second invented pupil, with a dressy wardrobe and an interest in design.
+npcs.push({id:'student-bolek',kind:'student',name:'Bolek',role:'Uczeń • klub projektowy • fikcyjna postać',x:3.4,z:-5.2,yaw:-Math.PI/2,color:'#263a55',floor:0,fictional:true,fictionalCash:true,waypoints:[]});
+interactables.push({id:'student-bolek',kind:'npc',npcId:'student-bolek',label:'Porozmawiaj: Bolek',role:'Uczeń • fikcyjna postać',x:3.4,z:-5.2,floor:0,radius:1.55,description:'Fikcyjny awatar zainteresowany eleganckim wzornictwem i projektami.',dialogue:[{line:'Cześć! W klubie projektowym przygotowujemy własne pomysły na stroje i akcesoria.',choices:[{label:'Opowiedz o swoim stylu',reply:'Lubię granatową marynarkę, klasyczne buty i prosty zegarek.'},{label:'Co robicie na kole?',reply:'Projektujemy rzeczy, porównujemy ich koszty i uczymy się planować budżet.'},{label:'Do zobaczenia!',reply:'Miłego dnia!'}]}]});
 // Assign teaching rooms evenly, five per level. Retain the former lower rooms as recreation and study spaces.
 const relocated={agora:extension[0],kod:extension[1],sztuka:extension[2]};
 for(const [id,dest] of Object.entries(relocated)){

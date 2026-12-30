@@ -2,16 +2,17 @@
  * +Z forward; shoulders y=1.37, elbows 1.115, hips .82, knees .49 are the
  * renderer's shared animation pivots. Distinct wardrobes do not depict real people. */
 (function(global){'use strict';
- const C={skin:24,metal:26,cloth:27,shoe:28};
+ const C={skin:24,metal:26,cloth:27,shoe:28,food:29};
  const clamp=(n,m,M)=>Math.max(m,Math.min(M,n));
  const color=(x,d='#778895')=>typeof x==='string'&&/^#[a-f\d]{6}$/i.test(x)?x:d;
  function shade(c,m){c=color(c);return '#'+[1,3,5].map(i=>clamp(Math.round(parseInt(c.slice(i,i+2),16)*m),0,255).toString(16).padStart(2,'0')).join('');}
  function build(api,profile={},detail=1){
-  const put=api.put;const level=clamp(Number(detail)||1,.4,1.8),fine=level>=.92,high=level>=1.25;
+  let put=api.put;const level=clamp(Number(detail)||1,.4,1.8),fine=level>=.92,high=level>=1.25;
   const width=clamp(Number(profile.build)||1,.84,1.38),adult=profile.adult!==false;
   const fullness=clamp((width-1.18)/.20,0,1);
   const skin=color(profile.skin,'#cf9e82'),shirt=color(profile.shirt,'#e1e4dc'),jacket=color(profile.jacket,'#657c88'),pants=color(profile.pants,'#454e5e'),shoes=color(profile.shoes,'#444a4d'),accent=color(profile.accent,'#d7c6a9');
   const outfit=profile.outfit||'shirt',accessory=profile.accessory||'none';
+  const snack=['snack-chips','snack-burger','snack-fries'].includes(accessory);
   const open=outfit==='blazer'||outfit==='cardigan',hood=outfit==='hoodie',sport=outfit==='sports',knit=outfit==='sweater'||hood,short=outfit==='polo'||outfit==='tee',hasJacket=open||knit||sport;
   const outer=hasJacket?jacket:shirt;
   const fit=(key)=>clamp(Number(profile[key])||1,.90,1.10);
@@ -216,7 +217,7 @@
   // A continuous deltoid/sleeve bell curves up and inward into the sloped
   // shoulder. Elbows project behind and wrists return ahead of that line.
   const armX=w(.179)*shoulderFit,armEnd=w(.249)*Math.sqrt(shoulderFit);
-  for(const s of [-1,1]){const b=s<0?3:4,offset=s*(armEnd-armX),broad=(r)=>r*Math.sqrt(width),carrying=(accessory==='book'||accessory==='clipboard')&&s>0;
+  for(const s of [-1,1]){const b=s<0?3:4,offset=s*(armEnd-armX),broad=(r)=>r*Math.sqrt(width),carrying=(accessory==='book'||accessory==='clipboard'||snack)&&s>0;
    const wx=s*armEnd,wz=.022+(carrying?.017:0), sleeveMat=short?shirt:outer;
    const row=(h,r,d,fx,z,fold=0,crimp=0)=>[h,broad(r),d,offset*fx,z,fold*s,crimp,.0011*Math.abs(fold*80)];
    const armRows=[row(.904,.025,.030,1,wz),row(.94,.031,.034,.985,wz-.003),row(.981,.034,.039,.965,wz-.005),row(1.038,.047,.05,.86,wz-.019),row(1.081,.049,.048,.8,-.012),row(1.112,.043,.05,.74,-.023),row(1.14,.051,.056,.69,-.021),row(1.22,.058,.068,.51,-.015),row(1.312,.067,.067,.28,-.011),row(1.351,.061,.061,.07,-.009),row(1.382,.044,.052,-.15,-.005),row(1.398,.023,.032,-.34,-.004)];
@@ -235,7 +236,81 @@
    tube(wx,wz,[[.847,.009,.008,-s*.017,.042],[.861,.012,.013,-s*.019,.041],[.887,.014,.014,-s*.012,.029],[.896,.008,.010,-s*.007,.023]],skin,C.skin,b,8,true);
    if(accessory==='watch'&&s===-1){tube(wx,wz,[[.915,.034,.038],[.928,.036,.04]],shade(shoes,.74),C.shoe,b,10);prism(wx+s*.034,.921,wz,.008,.027,.030,'#aebbbb',C.metal,b);prism(wx+s*.039,.921,wz,.004,.021,.022,'#33414b',C.metal,b);}
   }
-  if(accessory==='bag'){
+  if(snack){
+   // An everyday, unbranded snack prop for any fictional avatar. It is
+   // integral to the existing right-hand rig, not a second animated object.
+   // Shared grip: the right wrist's centre is at (armEnd,.88,.039).
+   const x=armEnd-.035,z=.065,yGrip=.84,K=C.food,B=4;
+   // The opening points towards the wrist's forward/hand direction in bind
+   // pose. Raising or lowering the arm keeps it upright enough to read as
+   // a held snack rather than swinging an upside-down carton past the face.
+   const transmit=put,tilt=1.9,cTilt=Math.cos(tilt),sTilt=Math.sin(tilt);
+   put=(p,n,c,k,ao,b)=>{
+    const y=p[1]-yGrip,dp=p[2]-z;
+    transmit([p[0],yGrip+cTilt*y-sTilt*dp,z+sTilt*y+cTilt*dp],
+      [n[0],cTilt*n[1]-sTilt*n[2],sTilt*n[1]+cTilt*n[2]],c,k,ao,b);
+   };
+   if(accessory==='snack-chips'){
+    // Open foil pouch: broad front/back faces, folded corners, crimped base
+    // and a narrow, dark opening with a few crisps peeking over the edge.
+    const film='#427882',edge='#8fb7af',paper='#f2d89b';
+    tube(x,z,[[.771,.027,.014],[.777,.034,.02],[.792,.038,.024],[.844,.039,.030],
+      [.882,.036,.025],[.903,.031,.013]],film,K,B,10,false,{q:.59});
+    tube(x,z,[[.77,.028,.015],[.775,.035,.020],[.782,.0355,.022]],edge,K,B,9,false,{q:.58});
+    tube(x,z,[[.893,.034,.018],[.901,.032,.015],[.907,.032,.015]],edge,K,B,9,false,{q:.57});
+    tube(x,z,[[.886,.029,.012],[.897,.029,.012]],'#344747',K,B,8,true,{q:.78});
+    // A restrained geometric colour field, no brand names or commercial logo.
+    quad([x-.026,.807,z+.027],[x+.026,.807,z+.027],[x+.026,.833,z+.030],[x-.026,.833,z+.030],paper,K,B);
+    if(fine){
+     quad([x-.023,.835,z+.031],[x+.023,.835,z+.031],[x+.023,.841,z+.031],[x-.023,.841,z+.031],'#d0b369',K,B);
+     for(const side of [-1,1])quad([x+side*.031,.789,z+.018],[x+side*.035,.840,z+.019],[x+side*.030,.886,z+.014],[x+side*.028,.836,z+.023],edge,K,B);
+    }
+    const count=fine?3:2;
+    for(let i=0;i<count;i++){
+     const cx=x+(i-(count-1)/2)*.017,cy=.906+.003*(i%2),cz=z+.004-.007*(i%2),rx=.014,ry=.020+(i%2)*.005;
+     oval(cx,cy,cz,rx,ry,.004,i%2?'#cc933a':'#e2af55',K,B,7);
+    }
+   }else if(accessory==='snack-burger'){
+    // The familiar layered sandwich silhouette, with rounded buns rather
+    // than uniform discs. Small changes in texture hue show the layers.
+    tube(x,z,[[.788,.027,.026],[.792,.040,.039],[.803,.048,.045],[.812,.046,.043]],'#bd803d',K,B,13,true,{q:.98});
+    tube(x,z,[[.810,.045,.043],[.815,.047,.045,0,0,0,0,.0013],[.826,.047,.044,0,0,0,0,.0014],[.829,.043,.041]],'#795037',K,B,12,true);
+    tube(x,z,[[.829,.047,.045,0,0,.0016,.002,.0017],[.833,.048,.046,0,0,.0018,.0016,.0012],[.838,.043,.041]],'#648645',K,B,13,true);
+    // Folded cheese corner; no razor sharp protruding polygons.
+    quad([x-.037,.834,z-.034],[x+.034,.837,z-.039],[x+.035,.831,z+.034],[x-.039,.836,z+.037],'#e8b84e',K,B);
+    tube(x,z,[[.838,.044,.043],[.846,.051,.048,0,.001],[.858,.047,.046,0,.001],[.871,.032,.031,0,.001],[.876,.010,.009,0,.001]],'#daa15c',K,B,16,true);
+    if(fine){
+     // Pale sesame-like flecks close to the browned upper surface.
+     for(const [a,b,y] of [[-.020,-.016,.867],[-.021,.011,.872],[.003,.022,.874],[.023,.008,.872],[.014,-.017,.874],[-.009,-.009,.877]]){
+      const cx=x+a,cz=z+b;quad([cx-.002,y,cz],[cx+.001,y+.0005,cz-.0018],[cx+.003,y+.0005,cz],[cx,y,cz+.0018],'#f0d7a1',K,B);
+     }
+    }
+   }else{
+    // An open, unbranded tapered carton. Higher back lip and dark interior
+    // leave individual potato pieces visible even at the lowest detail.
+    const kraft='#c69c61',inside='#85643e',fold='#ad7d49';
+    const bottom=[[x-.024,.775,z-.020],[x+.024,.775,z-.020],[x+.024,.775,z+.020],[x-.024,.775,z+.020]];
+    const top=[[x-.035,.866,z-.030],[x+.035,.866,z-.030],[x+.038,.842,z+.030],[x-.038,.842,z+.030]];
+    for(let i=0;i<4;i++){const j=(i+1)%4;quad(bottom[j],bottom[i],top[i],top[j],i===0?fold:kraft,K,B);
+      const inset=P=>[x+(P[0]-x)*.91,P[1]-.001,z+(P[2]-z)*.90];
+      quad(top[j],top[i],inset(top[i]),inset(top[j]),'#e4c38f',K,B);
+      quad(inset(bottom[i]),inset(bottom[j]),inset(top[j]),inset(top[i]),inside,K,B);
+    }
+    quad(...bottom,'#a87d4d',K,B);
+    const sticks=fine?9:5;
+    for(let i=0;i<sticks;i++){
+     const cx=x+(i%3-1)*.017+.003*Math.sin(i*1.7),cz=z+(Math.floor(i/3)-1)*.015,
+      y0=.813+(i%2)*.002,y1=.902+.013*Math.sin(i*2.7),dx=.004*Math.sin(i*4.1),dz=.005*Math.cos(i*2.1),
+      r=.0044,coal=i%3===0?'#dca044':i%3===1?'#edbd65':'#f0cb78';
+     const points=[[cx-r,y0,cz-r],[cx+r,y0,cz-r],[cx+r,y0,cz+r],[cx-r,y0,cz+r]];
+     const tips=points.map(v=>[v[0]+dx,y1,v[2]+dz]);
+     for(let k=0;k<4;k++){const next=(k+1)%4;quad(points[next],points[k],tips[k],tips[next],k%2?coal:shade(coal,.9),K,B);}
+     quad(...tips.slice().reverse(),shade(coal,1.08),K,B);
+     quad(...points,shade(coal,.85),K,B);
+    }
+   }
+   put=transmit;
+  }else if(accessory==='bag'){
    // Rounded backpack with a small exterior pocket and shoulder straps.
    tube(0,-.159,[[.92,w(.103),.049],[.96,w(.138),.081],[1.09,w(.153),.09],[1.24,w(.144),.089],[1.307,w(.104),.061]],shade(accent,.84),C.cloth,0,16);
    if(fine){tube(0,-.226,[[.95,w(.079),.022],[1.00,w(.111),.046],[1.10,w(.115),.044],[1.14,w(.093),.027]],shade(accent,.75),C.cloth,0,12);for(const s of [-1,1])line([[s*.128,1.385],[s*.146,1.32],[s*.147,1.25],[s*.131,1.15],[s*.123,1.08],[s*.139,.968]],shade(accent,.77),C.cloth,0,.018);}
