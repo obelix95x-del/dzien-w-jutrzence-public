@@ -1552,3 +1552,139 @@ form.teacher-help-card input[type=search]:focus-visible{outline:2px solid #09789
 .gallery-actions{display:flex;gap:8px;flex-wrap:wrap}
 .gallery-actions button{flex:1}
 #gallery-walk[aria-pressed="true"]{background:#dcece4;border-color:#50947c}
+
+/* Strefa sterowania: JS obsługuje gesty, CSS rozmieszcza ich cele.
+   Wcześniejsza reguła dla wszystkich bezpośrednich przycisków nakładała
+   „Skok” na „Bieg”. Siatka rezerwuje osobne pole dla każdej akcji. */
+#touch-pad:not([hidden]):has(> .school-thumbstick) {
+  --stick: 90px;
+  --action: 66px;
+  display: grid;
+  grid-template: "guide crouch" auto "stick jump" 44px "stick sprint" 44px /
+      var(--stick) var(--action);
+  align-items: stretch;
+  gap: 6px;
+  width: max-content;
+  height: max-content;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+#touch-pad:has(> .school-thumbstick) > * {
+  /* Sterowanie tworzy elementy z pozycjami inline. Wyłączamy tylko
+     pozycjonowanie; transformacja gałki pozostaje pod kontrolą gracza. */
+  position: static !important;
+  inset: auto !important;
+  min-width: 0;
+}
+#touch-pad > .school-thumbstick {
+  grid-area: stick;
+  align-self: end;
+  width: var(--stick, 90px) !important;
+  height: var(--stick, 90px) !important;
+}
+#touch-pad > button:not([data-dir]):not(.school-jump-btn) { grid-area: sprint; }
+#touch-pad > .school-jump-btn { grid-area: jump; }
+#touch-pad > .school-guide-wrap { grid-area: guide; align-self: end; }
+#touch-pad > div:has(> button[aria-pressed]):not(.school-guide-wrap) { grid-area: crouch; align-self: end; }
+#touch-pad > .school-guide-wrap button,
+#touch-pad > div:has(> button[aria-pressed]) button {
+  width: 100% !important;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#touch-pad button[aria-pressed="true"] {
+  outline: 2px solid #fff3bb;
+  outline-offset: -4px;
+  background: #194533 !important;
+}
+@media (pointer:coarse) {
+  #interact-hint {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    max-width: min(280px, calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)) - 174px));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #interact-btn.interact { max-width: 100%; }
+}
+/* Niski ekran poziomy: tylko dwa rzędy, nadal bez nakładania. */
+@media (pointer:coarse) and (max-height:420px) and (min-width:520px) {
+  #touch-pad:not([hidden]):has(> .school-thumbstick) {
+    grid-template: "stick guide crouch" 44px "stick sprint jump" 44px / var(--stick) var(--action) var(--action);
+  }
+  #interact-hint {
+    max-width: min(280px, calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)) - 246px));
+  }
+}
+
+/* Karty ustawiają elementy jeden pod drugim. Ogólne flex-wrap z .action-row
+   wcześniej wypychało opis do drugiej, niewidocznej kolumny. */
+#room-rows > .action-row { flex-wrap: nowrap; }
+#room-rows > .action-row > :is(button,small) { max-width: 100%; overflow-wrap: anywhere; }
+
+/* Katalog jest dostępny bez spaceru po świecie. Dłuższe polskie nazwy
+   tematów zawijają się, a wyszukiwanie i filtry mają podpisy także na telefonie. */
+#lesson-content:has(> #study-results) > .control-field {
+  display: inline-grid; gap: 5px; width: calc(50% - 6px); vertical-align: top;
+  font-size: .88rem; font-weight: 720; color: var(--panel-ink);
+}
+#lesson-content > .control-field:has(#study-subject) { margin-inline-end: 12px; }
+#study-subject, #study-search { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; }
+#study-results { grid-template-columns: repeat(auto-fit, minmax(min(224px,100%),1fr)); }
+#study-results > .choice { overflow-wrap: anywhere; min-width: 0; }
+#study-count { font-variant-numeric: tabular-nums; }
+#menu-content [aria-labelledby="journal-trail"] progress { width: 100%; height: 10px; accent-color: var(--leaf); }
+@media (min-width:1000px) {
+  #journal-tabs:has(> :nth-child(8)) { grid-template-columns: repeat(8, minmax(0,1fr)); }
+}
+@media (max-width:480px) {
+  #lesson-content:has(> #study-results) > .control-field { display: grid; width: 100%; margin: 0 0 8px; }
+}
+.launch-actions > #designer-link {
+  min-height: 45px; padding: 12px 15px; border: 1px solid #98a68e;
+  border-radius: 8px; font-size: .91rem; line-height: 1.28; font-weight: 680;
+  text-decoration: none; text-align: center;
+}
+.launch-actions > #designer-link:hover { background: #e8eddf; border-color: var(--leaf); }
+
+/* Ten sam wyraźny fokus na jasnym papierze i na tle sceny 3D. */
+:is(.launch-actions, .character-gallery, .paper-header, #hud, #touch-pad) :is(button,input,select,a[href]):focus-visible {
+  outline: 3px solid #123f75;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fffdf6;
+}
+#game:focus-visible { outline: 3px solid #ffdc84; outline-offset: -3px; }
+.character-gallery { overscroll-behavior: contain; scroll-padding-block-start: 5rem; }
+.gallery-controls { min-width: 0; }
+.gallery-controls input[type="range"], .gallery-controls select,
+.gallery-actions button, .close-x, .hud-menu { min-height: 44px; }
+.close-x, .hud-menu { min-width: 44px; }
+#gallery-walk[aria-pressed="true"] { border-color: #286649; box-shadow: inset 0 0 0 1px #286649; }
+@media (max-width:600px), (max-height:480px) {
+  .character-gallery { --gallery-pad: 14px; padding: 0 var(--gallery-pad) var(--gallery-pad); }
+  .gallery-head {
+    position: sticky; top: 0; z-index: 1;
+    align-items: center; padding-block: 9px;
+    background: #f8faf8; border-bottom: 1px solid #b9c9bc;
+  }
+  .gallery-head .kicker { margin-bottom: 0; }
+  .gallery-head h2 { margin: 0; }
+  .gallery-stage { min-height: 140px; }
+}
+@media (max-width:420px) {
+  .launch-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .launch-actions > :is(button, #designer-link) { width: 100%; min-height: 46px; white-space: normal; text-align: center; }
+  .launch-actions > .primary:not([hidden]):first-child,
+  .launch-actions > [hidden]:first-child + .primary { grid-column: 1 / -1; }
+  .launch-actions:not(:has(#continue-btn:not([hidden]))) > #designer-link:last-child { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion:reduce) {
+  button:active:enabled { translate: none; }
+}
+@media (forced-colors:active) {
+  #game:focus-visible,
+  :is(.launch-actions, .character-gallery, .paper-header, #hud, #touch-pad) :is(button,input,select,a[href]):focus-visible {
+    outline-color: Highlight; box-shadow: none;
+  }
+  #touch-pad button[aria-pressed="true"], #gallery-walk[aria-pressed="true"] { border: 2px solid Highlight; }
+}
