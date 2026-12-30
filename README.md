@@ -13,3 +13,7 @@ Sterowanie WASD, mysz, E, Shift, G. Zapisy są wyłącznie lokalne.
 - node tests/characters.cjs
 - node tests/v13-materials.cjs
 - python build_offline.py --version v13
+
+## Wersja 14
+Plac zabaw, fikcyjne alejki wokół budynku, ogród i skok (Spacja / B / przycisk dotykowy).
+Test: node tests/outdoors.cjs

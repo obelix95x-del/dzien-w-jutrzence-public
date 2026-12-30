@@ -19,44 +19,114 @@ const W=13.7,H=3.65,C=2.85,L=42,S=8.4;
 b(0,-.165,14,39,.2,56,'#9cc393','floor');b(0,-.057,-5.7,33.8,.09,11.4,'#c8c0ab','floor');b(0,-.007,-5.5,5.25,.04,11.1,'#eedbb2','floor');
 for(const x of [-2.7,2.7])b(x,.006,-5.48,.10,.045,10.94,P.paper,'floor');
 for(const x of [-10.8,11]){b(x,0,-6,8.0,.11,4.0,'#8fb596','floor');b(x,.09,-8.04,8.2,.17,.13,'#c8b49a');b(x,.09,-3.96,8.2,.17,.13,'#c8b49a');for(const off of [-2.1,2.0])tree(x+off,-6.2,Math.abs(off));bench(x,-3.15);}
-// New imaginary courtyard recreation area, on an otherwise unused patch of ground.
-// This little playground is artistic game scenery, not a reconstruction, build plan, or physical safety model.
-// All colorful equipment is static decoration; the player interacts only with its normal game sign.
+// V14: wholly invented recreation scenery. No rendering of an actual playground or safety blueprint.
+// Equipment is decorative; only the harmless game and rest station are interactive.
 const playX=-10.8,playZ=-9.65;
-b(playX,.007,playZ,7.40,.035,2.65,'#82b7a9','floor');
-for(let i=0;i<6;i++)b(playX+(i-2.5)*1.13,.027,playZ,1.03,.012,2.44,['#95c3b4','#b3ccad','#c6bd91','#a1b9cc','#bcb0cb','#b1c9a7'][i],'floor');
-for(const side of [-1,1])b(playX,.038,playZ+side*1.25,7.28,.013,.055,'#e1e6cd','floor');
-// Stylized swing artwork: stationary frame, two coloured seats and broad clear surroundings.
-const swingX=-12.93,swingZ=-9.65;
-for(const dx of [-.99,.99]){
-  b(swingX+dx,.83,swingZ,.12,1.66,.12,'#b87760','furniture');
-  b(swingX+dx,.11,swingZ,.25,.19,.52,'#d7c3a2','furniture');
+const playgroundPalette={navy:'#315d71',teal:'#398e88',yellow:'#e9bf62',red:'#dd9078',blue:'#7babc8',white:'#fdf3dd',wood:'#c69b72',base:'#819c8e'};
+// Angled pieces are decorative meshes with independent static collision envelopes, not real equipment specifications.
+function playTilt(x,y,z,w,h,d,color,rotZ=0,rotX=0,kind='furniture'){
+ b(x,y,z,w,h,d,color,kind);const q=boxes[boxes.length-1];q.rotZ=rotZ;q.rotX=rotX;q.playArt=true;
 }
-b(swingX,1.67,swingZ,2.10,.14,.15,'#527d7a','furniture');
+b(playX,.007,playZ,7.40,.035,2.65,'#527c77','floor');
+b(playX,.025,playZ,7.21,.012,2.46,'#9cc7b7','floor');
+for(let i=0;i<6;i++)b(playX+(i-2.5)*1.13,.034,playZ,1.065,.01,2.30,['#a5c9b8','#c2d4a9','#dfc98b','#9dbbcf','#c8b8d5','#b0cdae'][i],'floor');
+for(const side of [-1,1]){b(playX,.045,playZ+side*1.17,7.15,.011,.052,'#fdf3df','floor');for(let i=0;i<12;i++)b(playX+(i-5.5)*.57,.052,playZ+side*1.02,.32,.007,.035,'#ffffff','floor');}
+// Swings: two seats, soft angular steel supports and capped hangers.
+const swingX=-12.93,swingZ=-9.65;
+for(const dx of [-.97,.97]){
+  for(const dz of [-.34,.34]){
+    playTilt(swingX+dx,.88,swingZ+dz*.47,.11,1.76,.11,playgroundPalette.navy,0,dz<0?-.24:.24);
+    b(swingX+dx,.11,swingZ+dz,.26,.12,.23,playgroundPalette.teal,'furniture');
+    b(swingX+dx,.14,swingZ+dz,.21,.08,.19,'#95a8af','furniture');
+  }
+  b(swingX+dx,.61,swingZ,.095,.07,.63,playgroundPalette.yellow,'furniture');
+  b(swingX+dx,1.78,swingZ,.20,.17,.19,playgroundPalette.yellow,'furniture');
+}
+b(swingX,1.78,swingZ,2.14,.13,.14,playgroundPalette.navy,'furniture');
 for(const dx of [-.46,.46]){
-  for(const off of [-.17,.17])b(swingX+dx+off,1.02,swingZ,.035,1.23,.035,'#748e87','furniture');
-  b(swingX+dx,.40,swingZ,.49,.11,.34,dx<0?'#d7af62':'#85a9bf','furniture');
+  for(const off of [-.17,.17]){
+    b(swingX+dx+off,1.16,swingZ,.025,1.12,.025,'#687a7f','furniture');
+    b(swingX+dx+off,1.69,swingZ,.07,.08,.07,'#b1c2c6','furniture');
+  }
+  b(swingX+dx,.52,swingZ,.50,.085,.33,dx<0?playgroundPalette.yellow:playgroundPalette.red,'furniture');
+  b(swingX+dx,.482,swingZ,.48,.045,.30,'#354c50','furniture');
+  for(const off of [-.20,.20])b(swingX+dx+off,.56,swingZ,.035,.035,.32,playgroundPalette.white,'furniture');
 }
 block(swingX,swingZ,2.20,1.05);
-// Little decorative slide/playhouse silhouette: chunky painted panels and a short terraced ramp.
+// Little fictional playhouse with open railings and a flowing two-segment slide silhouette.
 const slideX=-10.18,slideZ=-10.29;
-b(slideX,.45,slideZ,.79,.90,.70,'#719eae','furniture');b(slideX,.93,slideZ,.88,.12,.79,'#d9b469','furniture');
-for(const dz of [-.32,.32])b(slideX,1.12,slideZ+dz,.10,.55,.09,'#b97766','furniture');
-b(slideX,1.41,slideZ,.96,.13,.86,'#ab83a5','roof');
-for(let i=0;i<4;i++){const hh=[.73,.54,.35,.16][i];b(slideX+.45+i*.22,hh/2,slideZ,.235,hh,.54,'#c7a86f','furniture');b(slideX+.45+i*.22,hh+.01,slideZ,.24,.035,.56,'#b7d2c3','furniture');}
+for(const dx of [-.34,.34])for(const dz of [-.29,.29]){
+  b(slideX+dx,.61,slideZ+dz,.095,1.21,.095,playgroundPalette.navy,'furniture');
+  b(slideX+dx,1.20,slideZ+dz,.14,.12,.14,playgroundPalette.yellow,'furniture');
+}
+b(slideX,.76,slideZ,.84,.12,.73,playgroundPalette.wood,'furniture');
+b(slideX,.86,slideZ,.84,.045,.73,'#f0c990','furniture');
+for(const dz of [-.32,.32]){
+  b(slideX,1.02,slideZ+dz,.86,.27,.055,playgroundPalette.teal,'furniture');
+  b(slideX,1.19,slideZ+dz,.86,.075,.09,playgroundPalette.white,'furniture');
+  for(const dx of [-.22,0,.22])b(slideX+dx,1.06,slideZ+dz,.045,.23,.09,playgroundPalette.yellow,'furniture');
+}
+for(const side of [-1,1])playTilt(slideX+side*.26,1.50,slideZ,.65,.085,.86,playgroundPalette.blue,side<0?.39:-.39,0,'roof');
+b(slideX,1.62,slideZ,.11,.08,.88,playgroundPalette.navy,'roof');
+for(const side of [-1,1])b(slideX,1.41,slideZ+side*.37,.83,.082,.08,playgroundPalette.yellow,'roof');
+// Smooth decorative slide, blue trough and rounded-looking side edges, with no climb mechanic.
+for(const [x,y,w,angle] of [[slideX+.51,.71,.40,-.42],[slideX+.86,.47,.47,-.68],[slideX+1.105,.19,.28,-.45]]){
+ playTilt(x,y,slideZ,w,.075,.48,'#d9b36b',angle);
+ playTilt(x,y+.045,slideZ,w,.035,.38,'#e9cc84',angle);
+ for(const side of [-1,1])playTilt(x,y+.085,slideZ+side*.235,w,.10,.045,playgroundPalette.navy,angle);
+}
 block(-9.74,slideZ,1.79,1.02);
-// A real walkable strip remains between equipment and the rest point; the bench is purely decorative.
+// A painted mini hopscotch art trail below the game sign; digits are drawn in the scenery.
+const digitArt=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001010010010','111101111101111'];
+for(let i=0;i<8;i++){
+ const xx=-8.26+(i%2)*.34,zz=-10.73+Math.floor(i/2)*.34;
+ b(xx,.061,zz,.31,.009,.31,[playgroundPalette.blue,playgroundPalette.yellow,playgroundPalette.red,playgroundPalette.teal][i%4],'floor');
+ const pix=digitArt[i+1];for(let j=0;j<15;j++)if(pix[j]==='1')b(xx+(j%3-1)*.040,.069,zz+(Math.floor(j/3)-2)*.035,.035,.008,.031,playgroundPalette.white,'floor');
+}
+// Keep the previous bench footprint and walkable strip; richer slats, armrests and woven shade.
 bench(-10.45,-8.66,1.84);
-for(let j=0;j<3;j++)b(-8.04-j*.38,.041,-8.82,.29,.012,.29,['#d2a285','#a6b1cd','#d8c07e'][j],'floor');
+for(let i=0;i<4;i++)b(-10.45,.535,-8.66+(i-1.5)*.095,1.76,.035,.075,i%2?'#b78d69':'#d0aa83','furniture');
+for(const side of [-1,1]){b(-10.45+side*.84,.65,-8.66,.08,.27,.08,playgroundPalette.navy,'furniture');b(-10.45+side*.84,.79,-8.66,.09,.07,.43,playgroundPalette.teal,'furniture');}
 const playSignX=-8.55,playSignZ=-9.48;
-solid(playSignX,.56,playSignZ,.13,1.12,.13,'#6c8c82','furniture');
-b(playSignX,.16,playSignZ,.36,.15,.25,'#b8baa4','furniture');
-plaque(playSignX+.10,1.42,playSignZ,1,0,1.45,.42,'PLAC ZABAW',P.white,'#527e75');
-plaque(playSignX+.10,1.08,playSignZ,1,0,1.45,.29,'STREFA REKREACJI',P.ink,'#e4d7b6');
-// Soft world perimeter, courtyard only; the rendered low fence marks the accessible edge.
-for(const x of [-17,17]){solid(x,.37,-5.6,.18,.72,11.6,'#d7c5ad');for(let z=-10.8;z<=0;z+=2.65)b(x,.58,z,.21,1.15,.21,'#8e7968');}
-solid(0,.35,-11.35,34.2,.7,.2,'#d7c5ad');for(let x=-15.7;x<16;x+=2.65)b(x,.58,-11.35,.2,1.15,.2,'#8e7968');
-for(const s of [-1,1])solid(s*(W+17)/2,.40,0,17-W,.80,.22,'#d7c5ad');
+solid(playSignX,.56,playSignZ,.13,1.12,.13,playgroundPalette.navy,'furniture');
+b(playSignX,.16,playSignZ,.36,.15,.25,playgroundPalette.base,'furniture');
+plaque(playSignX+.10,1.05,playSignZ,1,0,.98,.30,'PLAC ZABAW',P.white,playgroundPalette.teal);
+plaque(playSignX+.10,.80,playSignZ,1,0,.98,.22,'KLASY • ODPOCZYNEK',P.ink,'#f7dda4');
+// Fictional outdoor loop: a continuous garden walk around the invented building,
+// no replication of real entry points or security layout.
+b(0,-.17,18,40,.20,62,'#9cc393','floor');
+for(const side of [-1,1]){
+ const x=side*16.8;
+ b(x,-.027,21,3.55,.055,49.5,'#c8d0bc','floor');
+ b(x,.005,21,2.95,.015,48.9,'#dfe0cd','floor');
+ for(let z=2;z<44;z+=2.2)b(x,.016,z,2.9,.012,.05,'#b3c5b3','floor');
+ for(let z=4;z<43;z+=6.8){tree(side*19,z,1.1);b(side*19,.02,z,1.25,.04,1.25,'#8da88c','floor');}
+ solid(side*19.7,.35,18,.18,.7,58.7,'#b2c4ac');
+ for(let z=-10;z<46;z+=4.5)b(side*19.7,.54,z,.23,1.05,.23,'#859e88');
+ room('aleja-'+(side<0?'zachod':'wschod'),'Aleja ogrodowa',side*16.8,21,6,49.5);
+}
+solid(0,.35,-11.35,39.6,.7,.2,'#b2c4ac');
+solid(0,.35,46.6,39.6,.7,.2,'#b2c4ac');
+b(0,-.027,44.1,36.8,.055,3.4,'#c8d0bc','floor');b(0,.005,44.1,35.9,.015,2.8,'#dfe0cd','floor');
+for(let x=-16;x<=16;x+=2.2)b(x,.014,44.1,.05,.01,2.75,'#b3c5b3','floor');
+for(const x of [-10.5,0,10.5]){tree(x,46.05,.78);b(x,.03,45.9,1.3,.055,.65,'#82a78e','floor');}
+bench(-4.4,45.3,1.8);bench(4.4,45.3,1.8);
+// Invented mosaic gardens and decorative wall bands, not windows or actual building access.
+for(const side of [-1,1]){
+ b(side*13.85,.45,21,.07,.45,42,'#8da99e','wall');
+ b(side*13.85,3.38,21,.07,.15,42,'#96b6aa','wall');
+ for(let z=5;z<41;z+=7){
+  b(side*13.87,1.88,z,.09,1.35,2.60,'#d7e4dc','wall');
+  for(let i=0;i<5;i++){const y=1.48+i*.19;for(let j=0;j<7;j++)if((i+j)%3!==1)b(side*13.94,y,z+(j-3)*.33,.028,.15,.25,['#8ab5a4','#ded0a0','#83a9bf'][(i+j)%3],'wall');}
+  b(side*14.25,.13,z,.44,.25,.95,'#ad9b7c','furniture');
+  b(side*14.25,.27,z,.40,.05,.91,'#795d49','furniture');
+  for(let k=0;k<4;k++){const zz=z+(k-1.5)*.21;b(side*14.25,.42,zz,.20,.27,.25,'#78a776','plant');b(side*14.25,.58,zz,.12,.08,.13,['#e2ae74','#e8cfd2','#dba3a2','#f2d881'][k],'furniture');}
+ }
+}
+b(0,.52,42.15,27.3,.52,.06,'#91aa9e','wall');b(0,3.39,42.15,27.3,.13,.06,'#96b6aa','wall');
+for(const x of [-9,-3,3,9]){b(x,1.9,42.17,2.64,1.35,.09,'#d6e4dc','wall');for(let i=0;i<5;i++)for(let j=0;j<7;j++)if((i+j)%3!==1)b(x+(j-3)*.32,1.5+i*.19,42.23,.25,.15,.03,['#8ab5a4','#ded0a0','#83a9bf'][(i+j)%3],'wall');}
+room('ogrod-zaciszny','Ogród szkolny (fikcyjny)',0,44.25,39.2,4.5);
+point('ogrod-odpoczynek','rest','Ogród • odpoczynek',0,43.8,1.5,'Fikcyjna zielona strefa przerwy. Odpocznij lub obejdź budynek wirtualną alejką.');
 // Exterior art direction uses an invented blue and cream palette.
 // This is a new, invented elevation; the openings and all collision footprints stay fictional and unchanged.
 const exterior={cream:'#e3edf0',inset:'#91b3c9',salmon:'#597fa2',base:'#8796aa',white:'#fbf7f0',frame:'#e9e9de',glass:'#a6bac0',roof:'#3e5b72',roofAlt:'#486b83',trim:'#54788e'};
@@ -82,7 +152,7 @@ for(const side of [-1,1]){
 b(0,3.27,-.82,5.24,.22,2.15,exterior.roof,'roof');b(0,3.40,-1.83,5.24,.16,.13,exterior.trim,'roof');b(0,3.61,0,27.7,.24,.47,exterior.cream,'roof');b(0,3.28,0,3.1,.73,.23,exterior.cream,'wall');
 plaque(0,3.45,-1.94,0,-1,5.22,.55,'SZKOŁA • JUTRZENKA',exterior.white,exterior.roof);plaque(-3.0,1.85,-.31,0,-1,1.35,.70,'SZKOŁA',exterior.trim,exterior.cream);
 point('wejscie','entrance','Wejdź do szkoły',0,-.88,1.95,'Przed Tobą przestronny hol. Za drzwiami zaczyna się Twój szkolny dzień.');
-room('dziedziniec','Dziedziniec',0,-5.65,34,11.3);room('hol','Aleja pracowni',0,21,5.7,42);
+room('dziedziniec','Dziedziniec',0,-5.65,39.6,11.3);room('hol','Aleja pracowni',0,21,5.7,42);
 b(0,-.035,21,2*C,.075,42,'#e6d9ba','floor');b(0,.008,21,1.35,.022,41.7,'#ede1c5','floor');for(const x of [-2.02,2.02])b(x,.012,21,.07,.025,41.7,'#78978a','floor');
 b(0,H+.05,21,2*C+.08,.15,42,'#f3eddf','roof');
 const spec=[
@@ -512,7 +582,7 @@ b(-C+.13,1.94,lowerStair.z,.039,2.38,1.75,'#41645f','wall');
 plaque(-C+.185,2.52,lowerStair.z,1,0,1.77,.43,'01 • PIĘTRO ↑',P.white,P.navy);plaque(-C+.185,2.08,lowerStair.z,1,0,1.7,.32,'SCHODY – WEJDŹ',P.white,P.pine);b(lowerStair.x,.035,lowerStair.z,.79,.016,1.30,'#a4bca7','floor');
 interactables.push({id:'stairs-up',kind:'stairs',label:'Wejdź na piętro',x:lowerStair.x,z:lowerStair.z,radius:1.55,description:'Fikcyjne schody w grze — przejdź na oddzielną górną kondygnację.',targetId:'stairs-down',targetFloor:1,targetX:43,targetZ:2.1,targetYaw:0});
 // Attach a default level tag only after the entire original ground-floor scene has been built.
-const floors=[{id:0,label:'Parter',minX:-17,maxX:17,minZ:-11.4,maxZ:42.1,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:17.2,y:3.9}];
+const floors=[{id:0,label:'Parter',minX:-19.8,maxX:19.8,minZ:-11.4,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:17.2,y:3.9}];
 const lists=[boxes,colliders,rooms,interactables,npcs,signs];const split=lists.map(list=>list.length);
 for(const list of lists)for(const e of list)e.floor=0;
 // Upper floor: original fictional plan. West/east wing and an open hall with large bright windows.

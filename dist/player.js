@@ -32,7 +32,7 @@
     // A very small render-only vertical gait cue. Horizontal capsule coordinates,
     // yaw/pitch, interaction distances and saved pose remain completely independent.
     let motionQuery=null;try{motionQuery=win.matchMedia?.('(prefers-reduced-motion: reduce)')||null;}catch(e){}
-    let motionPreference=typeof options.reducedMotion==='boolean'?options.reducedMotion:null,systemReduced=!!motionQuery?.matches,viewPhase=0,viewAmplitude=0,viewOffset=0;
+    let motionPreference=typeof options.reducedMotion==='boolean'?options.reducedMotion:null,systemReduced=!!motionQuery?.matches,viewPhase=0,viewAmplitude=0,viewOffset=0,jumpTime=-1,jumpLift=0;
     function reducedMotion(){return motionPreference===null?systemReduced:motionPreference;}
     function resetViewMotion(){viewPhase=viewAmplitude=viewOffset=0;}
     function getReducedMotion(){return {preference:motionPreference,effective:reducedMotion()};}
@@ -52,7 +52,11 @@
     function getFloor(){return zoneAt(camera.x,camera.z)?.id??0;}
     function baseY(x,z){return num(zoneAt(x,z)?.y,0);}
     function sameZone(x,z,tx,tz){if(!floorZones.length)return true;const a=zoneAt(x,z);return !!a&&a===zoneAt(tx,tz);}
-    function syncHeight(){camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:EYE+(reducedMotion()?0:viewOffset));}
+    function syncHeight(){camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:EYE+(reducedMotion()?0:viewOffset)+jumpLift);}
+    // A small virtual camera hop. Horizontal capsule/obstacles stay unchanged; no jumping over walls.
+    function startJump(){if(!allow()||jumpTime>=0)return false;jumpTime=0;jumpLift=0;return true;}
+    function clearJump(){jumpTime=-1;jumpLift=0;}
+    function stepJump(dt){if(jumpTime<0)return;jumpTime+=dt;const fraction=jumpTime/.62;if(fraction>=1){clearJump();return;}jumpLift=(reducedMotion()?.12:.36)*4*fraction*(1-fraction);}
     function stairLink(item){
       if(!floorZones.length||!item?.id)return null;
       const p=(world.interactables||[]).find(q=>q.id===item.id&&q.kind==='stairs');if(!p||!p.targetId||![p.targetX,p.targetZ,p.targetYaw].every(Number.isFinite))return null;
@@ -90,7 +94,7 @@
     const motionChanged=e=>{systemReduced=!!e.matches;if(reducedMotion()){resetViewMotion();syncHeight();}};
     if(motionQuery?.addEventListener)listen(motionQuery,'change',motionChanged);else if(motionQuery?.addListener){motionQuery.addListener(motionChanged);listeners.push(()=>motionQuery.removeListener(motionChanged));}
     function stickCenter(){stickX=stickY=0;if(stickKnob)stickKnob.style.transform='translate(0px,0px)';}
-    function clear(){stopAssist();resetViewMotion();syncHeight();disarmPad();keys.clear();contacts.clear();stickCenter();stickId=null;drag=null;sprintTouch=sprintLatched=false;vx=vz=0;targetYaw=camera.yaw;targetPitch=camera.pitch;}
+    function clear(){stopAssist();clearJump();resetViewMotion();syncHeight();disarmPad();keys.clear();contacts.clear();stickCenter();stickId=null;drag=null;sprintTouch=sprintLatched=false;vx=vz=0;targetYaw=camera.yaw;targetPitch=camera.pitch;}
     const allow=()=>!dead&&live&&!lessonSeat&&!doc.hidden&&focusActive&&(!options.canInput||options.canInput());
     const now=()=>win.performance?win.performance.now():Date.now();
     function pause(){if(!allow())return;const t=now();if(t-pauseAt<250)return;pauseAt=t;clear();if(options.onPause)options.onPause();}
@@ -309,6 +313,7 @@
     const writable=t=>t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     listen(win,'keydown',e=>{if(e.defaultPrevented||!allow()||writable(e.target)||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
       if(movement.has(e.code)){e.preventDefault();if(!e.repeat||keys.has(e.code))markLocal('keyboard');if(settings.sprintToggle&&e.code.startsWith('Shift')&&!e.repeat&&!keys.has(e.code))sprintLatched=!sprintLatched;if(!e.repeat||keys.has(e.code))keys.add(e.code);return;}
+      if(e.code==='Space'){e.preventDefault();if(!e.repeat){markLocal('keyboard');startJump();}return;}
       if(e.code==='KeyG'){e.preventDefault();if(!e.repeat&&!keys.size&&!contacts.size&&stickId===null&&!drag){markLocal('keyboard');startAssist('keyboard');}return;}
       if(e.code==='KeyM'&&!e.repeat&&typeof options.onMap==='function'){e.preventDefault();markLocal('keyboard');clearInput();options.onMap();return;}
       if(e.code==='Escape'){e.preventDefault();if(!e.repeat){markLocal('keyboard');unlock();pause();}return;}
@@ -350,10 +355,12 @@
       }
       // Nested wrapper is deliberately separate from the direct sprint-button styling.
       // It occupies its own row above the entire touch pad (including compact layouts).
+      const jumpButton=doc.createElement('button');jumpButton.type='button';jumpButton.textContent='Skok';jumpButton.setAttribute('aria-label','Skok');jumpButton.className='school-jump-btn';jumpButton.style.cssText='position:absolute;left:103px;bottom:52px;min-width:50px;min-height:44px;touch-action:none;border:1px solid white;border-radius:20px;background:#315c6b;color:white;font:650 14px system-ui;';pad.appendChild(jumpButton);added.push(jumpButton);
+      listen(jumpButton,'click',e=>{e.preventDefault?.();e.stopPropagation?.();if(allow()){markLocal('touch');startJump();}});
       guideWrap=doc.createElement('div');guideWrap.className='school-guide-wrap';guideWrap.style.cssText='position:absolute;left:0;bottom:calc(100% + 8px);pointer-events:auto;touch-action:none;';
       guideButton=doc.createElement('button');guideButton.className='school-guide-btn';guideButton.type='button';guideButton.style.cssText='box-sizing:border-box;width:104px;min-height:44px;padding:8px 10px;border:1px solid #fffdf5d9;border-radius:20px;box-shadow:0 3px 12px #163c3540;background:#234b40e8;color:#fffdf0;font:650 14px system-ui;touch-action:none;user-select:none;-webkit-touch-callout:none;';
       guideButton.title='Przytrzymaj, aby iść do celu';guideWrap.appendChild(guideButton);pad.appendChild(guideWrap);added.push(guideWrap);
-      function layoutGuide(){const short=Number.isFinite(win.innerHeight)&&win.innerHeight<=320&&win.innerWidth>=620;guideWrap.style.left=short?'104px':'0';guideWrap.style.bottom=short?'52px':'calc(100% + 8px)';}
+      function layoutGuide(){const short=Number.isFinite(win.innerHeight)&&win.innerHeight<=320&&win.innerWidth>=620;guideWrap.style.left=short?'167px':'0';guideWrap.style.bottom=short?'0':'calc(100% + 8px)';}
       layoutGuide();listen(win,'resize',layoutGuide);syncGuideControl();
       function beginTouchGuide(){if(!allow()||!navTarget||keys.size||contacts.size||stickId!==null||sprintTouch||drag)return false;markLocal('touch');return startAssist('touch');}
       function swallow(e){if(e.cancelable!==false)e.preventDefault?.();e.stopPropagation?.();}
@@ -449,7 +456,7 @@
       const identity=pad.index+'|'+pad.id;if(identity!==padIdentity){if(inputSource==='gamepad')vx=vz=0;padIdentity=identity;disarmPad();}padConnected=true;
       const button=i=>{const b=pad.buttons[i];return typeof b==='number'?b>=.5:!!(b&&(b.pressed||b.value>=.5));};
       const [mx,my]=padAxes(pad.axes[0],pad.axes[1],PAD_MOVE_DEAD),[lx,ly]=padAxes(pad.axes[2],pad.axes[3],PAD_LOOK_DEAD);
-      const use=button(0),pausePressed=button(9),sprint=button(4)||button(10),assist=button(3),up=button(12),down=button(13),left=button(14),right=button(15),mask=(use?1:0)|(pausePressed?2:0)|(sprint?4:0)|(assist?8:0);
+      const use=button(0),jump=button(1),pausePressed=button(9),sprint=button(4)||button(10),assist=button(3),up=button(12),down=button(13),left=button(14),right=button(15),mask=(use?1:0)|(pausePressed?2:0)|(sprint?4:0)|(assist?8:0)|(jump?16:0);
       const neutral=!mx&&!my&&!lx&&!ly&&!mask&&!up&&!down&&!left&&!right;
       if(localActive){disarmPad();return null;}
       if(!padReady){if(neutral){padReady=true;padMask=0;}return null;}
@@ -457,7 +464,7 @@
       if(settings.sprintToggle&&(edges&4))padSprintLatched=!padSprintLatched;
       let lateral=mx+Number(right)-Number(left),forward=-my+Number(up)-Number(down);const mag=Math.max(1,Math.hypot(lateral,forward));lateral/=mag;forward/=mag;
       if(!neutral){inputSource='gamepad';}
-      return {lateral,forward,lx,ly,interact:!!(edges&1),pause:!!(edges&2),assist,assistPressed:!!(edges&8),sprint:settings.sprintToggle?padSprintLatched:sprint};
+      return {lateral,forward,lx,ly,interact:!!(edges&1),jump:!!(edges&16),pause:!!(edges&2),assist,assistPressed:!!(edges&8),sprint:settings.sprintToggle?padSprintLatched:sprint};
     }
     function forgetPad(){if(assistSource==='gamepad')stopAssist();if(inputSource==='gamepad'){vx=vz=0;inputSource='keyboard';}padConnected=false;padIdentity=null;disarmPad();}
     listen(win,'gamepadconnected',forgetPad);listen(win,'gamepaddisconnected',forgetPad);
@@ -487,9 +494,9 @@
         if(resumed&&(lessonSeat.sawPause||now()-lessonSeat.started>500))leaveLessonSeat();
         if(lessonSeat){syncHeight();return;}}
       syncHeight();
-      if(!allow()){if(prev){clear();unlock();}else{disarmPad();resetViewMotion();syncHeight();}return;}stepNPCs(t);
+      if(!allow()){if(prev){clear();unlock();}else{disarmPad();clearJump();resetViewMotion();syncHeight();}return;}stepJump(t);syncHeight();stepNPCs(t);
       const g= pollGamepad(keys.size>0||contacts.size>0||stickId!==null||sprintTouch||!!drag||now()-localLookAt<130);
-      if(g?.pause){unlock();pause();return;}
+      if(g?.pause){unlock();pause();return;}if(g?.jump){stopAssist();startJump();}
       if(g?.interact){stopAssist();const selected=interact();if(selected||!allow())return;}
       const padManual=!!(g&&(g.lateral||g.forward||g.lx||g.ly||g.sprint));
       if(!g?.assist){assistPadBlocked=false;if(assistSource==='gamepad')stopAssist();}
@@ -513,8 +520,8 @@
       const px=camera.x,pz=camera.z;slide(dx,dz);updateViewMotion(t,Math.hypot(camera.x-px,camera.z-pz));
     }
     function dispose(){if(dead)return;dead=true;clear();unlock();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
-    reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
-    return {camera,npcs,controls,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getReducedMotion,setReducedMotion};
+    reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
+    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getReducedMotion,setReducedMotion};
   }
   global.SchoolPlayer={create};
 })(window);
