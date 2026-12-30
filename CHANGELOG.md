@@ -30,3 +30,8 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - W fikcyjnym modelu: pięć sal dydaktycznych na parterze i pięć na piętrze, przeniesione trzy pracownie; 16 przedmiotów i 46 lekcji bez zmian. Pokój nauczycielski z wyposażeniem i interakcją na piętrze. 87 miejsc siedzących.
 - Rzeczywiste przechodzenie po 24 stopniach z płynną zmianą wysokości. Bez teleportacji między piętrami w normalnej nawigacji, także przy prowadzeniu G; zapis pozycji na schodach działa. Układ jest wymyślony na potrzeby gry, nie odzwierciedla prawdziwego budynku.
 - Test stairs.cjs: wejście, zejście, ciągłość ruchu klawiaturą, automatyczne prowadzenie, obie kondygnacje, pokój kadry i zapis. Testy release, seating, outdoors, crouch, support-staff, gallery i modeli przechodzą.
+
+## v21 — 30 grudnia 2026
+- Właściwe piętro nad parterem w jednym fikcyjnym budynku, bez bocznego skrzydła z przejściem. Schody w środku głównego holu, otwór w stropie i balustrady. 24 stopnie i ciągła wysokość kamery, zachowane 5+5 sal i pokój kadry.
+- Logiczne warstwy kolizji mają wspólną fizyczną przestrzeń 3D; przejście między nimi bez skoku położenia widocznego dla gracza. Nawigacja G, zapis pozycji na schodach, siadanie i ruch postaci sprawdzone.
+- Browser: zweryfikowano elewację dwóch kondygnacji, podejście od przodu, wejście W na piętro i zejście S. Test stairs.cjs potwierdza ciągłość fizycznej pozycji, obie strony i ochronę otworu.
