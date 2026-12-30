@@ -238,10 +238,13 @@ function mount(initial="today"){
 
 
  soundPanel($("sound-settings"));
- const travelToggle=button(settings().autoAdvance?"Wyłącz pomoc w dojściu":"Włącz pomoc w dojściu",()=>setTravel(!settings().autoAdvance),"secondary",prefsActions);
+ const travelLabel=enabled=>enabled?"Wyłącz szybkie przejście w atlasie":"Włącz szybkie przejście w atlasie";
+ const travelToggle=button(travelLabel(settings().autoAdvance),()=>setTravel(!settings().autoAdvance),"secondary",prefsActions);
+ travelToggle.id="settings-fast-travel";travelToggle.setAttribute("aria-describedby","settings-fast-travel-help");
+ const travelHelp=document.createElement("p");travelHelp.id="settings-fast-travel-help";travelHelp.textContent="Pokazuje dodatkowe przyciski przejścia w atlasie. Zwykłe prowadzenie (G / Prowadź) działa niezależnie.";prefsActions.insertAdjacentElement("afterend",travelHelp);
  function setTravel(enabled){
   updateSettings({autoAdvance:enabled});
-  travelToggle.textContent=enabled?"Wyłącz pomoc w dojściu":"Włącz pomoc w dojściu";
+  travelToggle.textContent=travelLabel(enabled);
   const atlasToggle=$("atlas-fast-travel");if(atlasToggle)atlasToggle.checked=enabled;
   for(const node of document.querySelectorAll(".atlas-travel"))node.hidden=!enabled;
  }
@@ -263,7 +266,7 @@ function mount(initial="today"){
   });pendingSaveNotice="";
  }
  button("Powrót do ekranu startowego",()=>{leaveGame();},"secondary",sessionActions);
- const rlist=$("room-list");rlist.innerHTML='<header class="atlas-heading"><h3>Atlas miejsc</h3><p>Wyznacz trasę · w grze przytrzymaj G lub Prowadź.</p></header><div class="atlas-query"><label class="atlas-search">Szukaj miejsca<input id="room-filter" type="search" placeholder="np. matematyka" autocomplete="off"></label><label>Piętro<select id="room-floor"><option value="">Wszystkie</option></select></label><label>Rodzaj<select id="room-category"><option value="">Wszystkie</option><option value="learn">Nauka</option><option value="people">Postacie</option><option value="practice">Warsztaty</option><option value="break">Przerwa</option><option value="campus">Kampus</option></select></label></div><label class="atlas-travel-option"><input id="atlas-fast-travel" type="checkbox"> Szybkie przejście do miejsca</label><div class="atlas-summary"><span id="room-count" role="status"></span><button type="button" id="room-clear" class="secondary" hidden>Wyczyść filtry</button></div><div id="room-rows"></div>';
+ const rlist=$("room-list");rlist.innerHTML='<header class="atlas-heading"><h3>Atlas miejsc</h3><p id="atlas-fast-travel-help">Nazwa miejsca wyznacza trasę. Przytrzymaj G lub Prowadź. Tylko dodatkowy przycisk przejścia przenosi postać.</p></header><div class="atlas-query"><label class="atlas-search">Szukaj miejsca<input id="room-filter" type="search" placeholder="np. matematyka" autocomplete="off"></label><label>Piętro<select id="room-floor"><option value="">Wszystkie</option></select></label><label>Rodzaj<select id="room-category"><option value="">Wszystkie</option><option value="learn">Nauka</option><option value="people">Postacie</option><option value="practice">Warsztaty</option><option value="break">Przerwa</option><option value="campus">Kampus</option></select></label></div><label class="atlas-travel-option"><input id="atlas-fast-travel" type="checkbox" aria-describedby="atlas-fast-travel-help"> Pokaż przyciski szybkiego przejścia</label><div class="atlas-summary"><span id="room-count" role="status"></span><button type="button" id="room-clear" class="secondary" hidden>Wyczyść filtry</button></div><div id="room-rows"></div>';
  const atlasToggle=$("atlas-fast-travel");atlasToggle.checked=settings().autoAdvance;atlasToggle.addEventListener("change",()=>setTravel(atlasToggle.checked));
  const search=$("room-filter"),rowsEl=$("room-rows"),floorFilter=$("room-floor"),categoryFilter=$("room-category");
  for(const zone of world.floorZones||[]){

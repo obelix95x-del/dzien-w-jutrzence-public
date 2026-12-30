@@ -8,12 +8,60 @@
   const forwardDirs=[0,2,4,5],reverseDirs=[1,0,3,2,7,6,5,4];
   const validPoint=p=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.z);
   const validGoal=m=>!!m&&validPoint(m.point)&&Number.isFinite(m.r)&&m.r>=0&&typeof m.key==='string'&&typeof m.isGoal==='function';
-  function create(world,geometry){
+  // Bump whenever the deterministic static grid builder/packing changes.
+  const bakeVersion='jutr-grid-rle-2';
+  let defaultBaked=root.SchoolNavigationBaked||null;
+  if(!defaultBaked&&typeof module==='object'&&module.exports){try{defaultBaked=require('./navigation-baked.js');}catch{}}
+  function geometrySignature(g){
+    // Exact equality, not a potentially colliding geometry hash. Only explicit
+    // authored floors can be baked; origin-dependent fallback grids stay live.
+    if(!g.floorZones.length)return null;
+    // Collision booleans are independent of collider iteration order. Use
+    // numeric tuple order (no locale/machine-dependent sort), but retain floor
+    // and region order because overlapping authored regions have precedence.
+    const boxes=g.colliders.map(b=>[b.l,b.r,b.n,b.f]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]||a[3]-b[3]);
+    const navProfile={capsuleRadius:profile.capsuleRadius,navigationSkin:profile.navigationSkin};
+    return JSON.stringify([bakeVersion,navProfile,g.indexRadius,!!g.restrictToRooms,
+      g.floorZones.map(q=>[q.id,q.minX,q.maxX,q.minZ,q.maxZ]),boxes,g.restrictToRooms?g.regions:[]]);
+  }
+  // Deterministic bounded PackBits-like byte packets: low seven bits are
+  // count-1, high bit distinguishes a repeated byte from a literal span.
+  function pack(bytes){
+    let encoded='',i=0;
+    function run(start){let n=1;while(n<128&&start+n<bytes.length&&bytes[start+n]===bytes[start])n++;return n;}
+    while(i<bytes.length){const n=run(i);if(n>=3){encoded+=String.fromCharCode(128+n-1,bytes[i]);i+=n;continue;}
+      const start=i;i+=n;
+      while(i<bytes.length&&i-start<128){const more=run(i);if(more>=3||i-start+more>128)break;i+=more;}
+      encoded+=String.fromCharCode(i-start-1);for(let j=start;j<i;j++)encoded+=String.fromCharCode(bytes[j]);
+    }
+    return root.btoa(encoded);
+  }
+  function packedReader(text,count){
+    // In the worst encodable form each byte has its own literal header.
+    if(typeof text!=='string'||count<1||count>40000||text.length>4*Math.ceil(2*count/3))return null;
+    let encoded;try{encoded=root.atob(text);}catch{return null;}
+    let at=0,left=0,repeated=false,value=0;
+    function read(){
+      if(!left){if(at>=encoded.length)return -1;const control=encoded.charCodeAt(at++);left=(control&127)+1;repeated=!!(control&128);
+        if(repeated){if(at>=encoded.length)return -1;value=encoded.charCodeAt(at++);}
+        else if(at+left>encoded.length)return -1;
+      }
+      left--;return repeated?value:encoded.charCodeAt(at++);
+    }
+    return {read,done:()=>at===encoded.length&&left===0};
+  }
+  // Accident/corruption check for the exact packed record, not authentication.
+  // Reproducible build check also compares the entire generated file byte-for-byte.
+  function checksum(record){
+    const text=JSON.stringify([record.id,record.left,record.top,record.width,record.height,record.step,record.free,record.links]);
+    let h=0x811c9dc5;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),0x01000193);return (h>>>0).toString(16).padStart(8,'0');
+  }
+  function create(world,geometry,baked=defaultBaked){
     const {floorZones,rooms,regions,colliders,restrictToRooms,indexRadius,zoneAt,sameZone,blocked,pathClear}=geometry;
     let routeMemo=null,workItems=0,searches=0;
     const fields=new Map(),navGrids=new Map(),pending=new Map(),unavailable=new Set();
 
-    function createGridWork(zone,origin){
+    function gridSpec(zone,origin){
       if(floorZones.length&&!zone)return null;
       let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
       function include(l,n,r,f){if(![l,n,r,f].every(Number.isFinite))return;left=Math.min(left,l);right=Math.max(right,r);top=Math.min(top,n);bottom=Math.max(bottom,f);}
@@ -25,8 +73,16 @@
       left=Math.floor((left-.7)/step)*step;top=Math.floor((top-.7)/step)*step;
       const width=Math.ceil((right+.7-left)/step)+1,height=Math.ceil((bottom+.7-top)/step)+1,count=width*height;
       if(count>40000||count<1)return null;
-      const free=new Uint8Array(count),links=new Uint8Array(count);
+      return {left,top,width,height,count,step,zone};
+    }
+    function makeGrid(spec,free=new Uint8Array(spec.count),links=new Uint8Array(spec.count)){
+      const {left,top,width,step}=spec;
       function pos(i){return {x:left+i%width*step,z:top+Math.floor(i/width)*step};}
+      return {...spec,free,links,pos};
+    }
+    function createGridWork(zone,origin){
+      const spec=gridSpec(zone,origin);if(!spec)return null;
+      const grid=makeGrid(spec),{width,height,count,step,free,links,pos}=grid;
       // In an open cell, a disk of radius (capsule + longest edge) bounds every
       // swept edge beginning there. Only narrow cells need an exact rectangle sweep.
       // Cells sharing one convex room also cannot leave it along a straight edge.
@@ -57,7 +113,6 @@
           links[i]|=1<<k;links[j]|=1<<reverseDirs[k];
         }
       }
-      const grid={left,top,width,height,count,step,free,links,pos,zone};
       let progress=0;
       function advance(budget){
         const beginning=progress,end=Math.min(2*count,progress+budget);
@@ -70,26 +125,71 @@
 
     }
     function keyOf(zone){return zone?.id??'all';}
+    let bakedGrids=0;
+    const bakedRecords=new Map();
+    function loadBaked(data){
+      // Exact geometry identity first, before allocating any graph bytes.
+      // Keep only small encoded records until the floor is requested or idle-prepared.
+      if(!data||data.version!==bakeVersion||!Array.isArray(data.grids)||data.grids.length!==floorZones.length||!floorZones.length||data.signature!==geometrySignature(geometry))return;
+      for(const zone of floorZones){const records=data.grids.filter(r=>r?.id===zone.id);if(records.length===1)bakedRecords.set(keyOf(zone),records[0]);}
+    }
+    loadBaked(baked);
+    function createBakedWork(zone,origin,rec){
+      const spec=gridSpec(zone,origin);if(!spec||rec.left!==spec.left||rec.top!==spec.top||rec.width!==spec.width||rec.height!==spec.height||rec.step!==spec.step||typeof rec.free!=='string'||typeof rec.links!=='string')return null;
+      const cap=4*Math.ceil(2*spec.count/3);if(rec.free.length>cap||rec.links.length>cap||rec.checksum!==checksum(rec))return null;
+      const freeReader=packedReader(rec.free,spec.count),linkReader=packedReader(rec.links,spec.count);if(!freeReader||!linkReader)return null;
+      const grid=makeGrid(spec),{width,height,count,free,links}=grid;let progress=0,failed=false;
+      // Validate reciprocal backward edges against already-decoded neighbors,
+      // forward edges against occupancy and boundary/diagonal constraints.
+      function validMask(i,mask){
+        if(!free[i]&&mask)return false;const x=i%width,z=Math.floor(i/width);
+        let expected=0;
+        if(x>0&&(links[i-1]&1))expected|=2;
+        if(z>0){if(links[i-width]&4)expected|=8;if(x+1<width&&(links[i-width+1]&64))expected|=32;if(x>0&&(links[i-width-1]&16))expected|=128;}
+        if((mask&170)!==expected)return false;
+        if((mask&1)&&(x+1>=width||!free[i+1]))return false;
+        if((mask&4)&&(z+1>=height||!free[i+width]))return false;
+        if((mask&16)&&(x+1>=width||z+1>=height||!free[i+1]||!free[i+width]||!free[i+width+1]))return false;
+        if((mask&64)&&(x===0||z+1>=height||!free[i-1]||!free[i+width]||!free[i+width-1]))return false;
+        return true;
+      }
+      function advance(budget){
+        const beginning=progress,end=Math.min(2*count,progress+budget);
+        while(progress<end&&!failed){
+          const i=progress++,value=(i<count?freeReader:linkReader).read();
+          if(i<count){if(value<0||value>1){failed=true;break;}free[i]=value;if(progress===count&&!freeReader.done())failed=true;}
+          else{const j=i-count;if(value<0||!validMask(j,value)){failed=true;break;}links[j]=value;if(progress===2*count&&!linkReader.done())failed=true;}
+        }
+        return progress-beginning;
+      }
+      return {grid,baked:true,advance,get failed(){return failed;},get done(){return !failed&&progress===2*count;},get remaining(){return 2*count-progress;}};
+    }
     function obtain(zone,origin){
       const key=keyOf(zone);
       if(pending.has(key))return pending.get(key);
-      const work=createGridWork(zone,origin);
+      const record=bakedRecords.get(key);let work=null;
+      if(record){bakedRecords.delete(key);work=createBakedWork(zone,origin,record);}
+      if(!work)work=createGridWork(zone,origin);
       if(work)pending.set(key,work);
       return work;
     }
     function finish(zone,work,budget){
-      const key=keyOf(zone);
-      workItems+=work.advance(budget);
-      if(work.done){navGrids.set(key,work.grid);pending.delete(key);}
-      return work.done;
+      const key=keyOf(zone),worked=work.advance(budget);
+      workItems+=worked;
+      if(work.failed)pending.delete(key);
+      else if(work.done){navGrids.set(key,work.grid);pending.delete(key);if(work.baked)bakedGrids++;}
+      return worked;
     }
     function buildGrid(zone,origin){
       const key=keyOf(zone);
       if(navGrids.has(key))return navGrids.get(key);
-      const work=obtain(zone,origin);
-      if(!work)return null;
-      finish(zone,work,work.remaining);
-      return work.grid;
+      // A structurally corrupt baked record is discarded once; the identical
+      // exact builder can finish synchronously, with no partly decoded graph.
+      for(let attempt=0;attempt<2;attempt++){
+        const work=obtain(zone,origin);if(!work)return null;
+        finish(zone,work,work.remaining);if(work.done)return work.grid;if(!work.failed)return null;
+      }
+      return null;
     }
 
     // Incremental preparation has an item budget, not an elapsed-time guess.
@@ -104,10 +204,12 @@
         const key=keyOf(zone);
         if(navGrids.has(key)||unavailable.has(key))continue;
         if(left===0)break;
-        const work=obtain(zone,origin);
-        if(!work){unavailable.add(key);continue;}
-        const n=Math.min(work.remaining,left);
-        finish(zone,work,n);left-=n;
+        while(left>0&&!navGrids.has(key)){
+          const work=obtain(zone,origin);
+          if(!work){unavailable.add(key);break;}
+          const n=Math.min(work.remaining,left),worked=finish(zone,work,n);left-=worked;
+          if(!work.failed)break;
+        }
       }
       return {complete:zones.every(zone=>navGrids.has(keyOf(zone))||unavailable.has(keyOf(zone))),ready:navGrids.size,
         unavailable:unavailable.size,total:zones.length,worked:workItems-start};
@@ -226,9 +328,19 @@
       for(const k of fields.keys())if(k.startsWith(id+':mobile:'))fields.delete(k);
       resetRoute();
     }
-    function dispose(){resetRoute();fields.clear();navGrids.clear();pending.clear();unavailable.clear();}
-    function stats(){return {workItems,searches,readyGrids:navGrids.size,pendingGrids:pending.size,fields:fields.size};}
-    return Object.freeze({prepare,findRoute,canReach,resetRoute,invalidateMoving,dispose,stats});
+    function dispose(){resetRoute();fields.clear();navGrids.clear();pending.clear();unavailable.clear();bakedRecords.clear();bakedGrids=0;}
+    function stats(){return {workItems,searches,readyGrids:navGrids.size,pendingGrids:pending.size,fields:fields.size,bakedGrids};}
+    // Used by the reproducible build-time generator only. Refuse to export
+    // partial or origin-dependent grids.
+    function exportBaked(){
+      const signature=geometrySignature(geometry);if(!signature||navGrids.size!==floorZones.length)return null;
+      const grids=[];for(const zone of floorZones){const g=navGrids.get(keyOf(zone));if(!g)return null;
+        const rec={id:zone.id,left:g.left,top:g.top,width:g.width,height:g.height,step:g.step,free:pack(g.free),links:pack(g.links)};
+        grids.push({...rec,checksum:checksum(rec)});
+      }
+      return {version:bakeVersion,signature,grids};
+    }
+    return Object.freeze({prepare,findRoute,canReach,resetRoute,invalidateMoving,dispose,stats,exportBaked});
   }
   const api=Object.freeze({create});
   if(typeof module==='object'&&module.exports)module.exports=api;

@@ -7,6 +7,8 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { execFileSync } = require('node:child_process');
 const { chromium } = require('playwright-core');
+const {createFailureArtifacts,readBundleHash}=require('../scripts/qa-failure-artifacts.cjs');
+const failureArtifacts=createFailureArtifacts('browser');let bundleHash=null;
 const {runExtraFlows}=require('./qa-extra-flows.cjs');
 // Root enables this only after actual trusted audio probe and clean integration.
 const includeAudio=true;
@@ -214,7 +216,7 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
       await require("./ui-journal-flow.cjs")({page,touch});
       await click(id('menu-btn')); await id('journal-tabs').waitFor({state:'visible'});
       await click(id('tab-settings'));
-      await click(page.getByRole('button',{name:'Włącz pomoc w dojściu',exact:true}));
+      await click(page.getByRole('button',{name:'Włącz szybkie przejście w atlasie',exact:true}));
       await click(id('tab-atlas'));
       await id('room-filter').fill('matematyka');
       await click(page.getByRole('button',{name:'Przejdź do: Matematyka',exact:true}));
@@ -250,7 +252,7 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
     assert.deepEqual(external, [], 'External resource requests'); assert.deepEqual(errors, [], 'Browser errors');
     console.log(`${name}: ${requests.length} requests (including reloads), ${external.length} external, ${errors.length} errors`);
     if(name==='standalone-touch') assert(requests.includes(url) && requests.every(x=>x===url||x.startsWith('data:')||x.startsWith('blob:')),'Standalone loaded an extra resource');
-  } catch(e) { console.error(`${name}: ${e.message}`); await snapshot(page,name+'-failure').catch(()=>{}); console.error(name,errors,external); throw e; }
+  } catch(e) { await failureArtifacts.capture(page,{scenario:name,browser:browser.version(),backend:requestedBackend,bundleSha256:bundleHash,counts:{external:external.length,errors:errors.length}},e); console.error(`${name}: ${e.message}`); await snapshot(page,name+'-failure').catch(()=>{}); console.error(name,errors,external); throw e; }
   finally {await ctx.close();}
 }
 // Two tabs read an empty slot. Free play in A wins; stale school mode in B must
@@ -259,7 +261,7 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
 async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined,
     headless:true, args:['--disable-webgl','--mute-audio']});
-  const errors=[], external=[];let requests=0,lastPage=null;
+  const errors=[], external=[];let requests=0,lastPage=null,lastCase='canvas-setup';
   try {
     console.log(`Chromium ${browser.version()}; actual Canvas paths (WebGL disabled)`);
     async function observedContext(options,entryUrl=url){
@@ -283,7 +285,8 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       });
       return context;
     }
-    if(!['posture','direct','compact','activity','recovery','homework','timeline','audio'].includes(selected)){
+    if(!['posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation'].includes(selected)){
+    lastCase='canvas-save-conflict';
     const ctx=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
     const b=await ctx.newPage(), a=await ctx.newPage();
     for (const p of [b,a]) {await p.goto(url); await p.waitForFunction(()=>window.SchoolGame?.sim);}
@@ -313,6 +316,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     await ctx.close();
     // Virtual-time lesson scenario requires a fresh context: installed fake
     // clock is deliberately isolated from all ordinary gameplay timing tests.
+    lastCase='canvas-timed-learning';
     const learningContext=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
     const lesson=await learningContext.newPage();
     await lesson.goto(url);
@@ -323,6 +327,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     await learningContext.close();
     // Fresh touch-enabled Canvas profile: extend the real scheduled-day path
     // through upstream meal and moving support-staff interactions.
+    lastCase='canvas-support';
     const support=await observedContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'no-preference',locale:'pl-PL'});
     const staff=await support.newPage();
     await staff.goto(url);
@@ -332,6 +337,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     const beforeMeal=await supportFlow({page:staff});
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
     await support.close();
+    lastCase='canvas-denied-meal';
     const deniedContext=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
     // The test context receives only our own synthetic save produced above;
     // the real app consumes it through its normal load/Continue flow.
@@ -349,7 +355,8 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     }
     // Incoming-v17.1 posture controls: separate fresh profiles keep prior
     // learning and synthetic denial clocks/storage from leaking into tests.
-    if(!['direct','compact','activity','recovery','homework','timeline','audio'].includes(selected))for(const touch of [false,true]){
+    if(!['direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation'].includes(selected))for(const touch of [false,true]){
+      lastCase=touch?'canvas-posture-touch':'canvas-posture-keyboard';
       const posture=await observedContext({viewport:touch?{width:390,height:844}:{width:960,height:640},
         isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL'});
       const page=await posture.newPage();await page.goto(url);
@@ -380,7 +387,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       // default CI matrix. It is not a user completion path.
       if(!selected)cases.push({name:'compact-unattended-synthetic',fn:day.skippedFixture,touch:false,entry:url});
       for(const {name,fn,touch,entry,duplicate=false} of cases){
-        assert(entry,'Expected exact standalone bundle for offline cases');
+        lastCase=name;assert(entry,'Expected exact standalone bundle for offline cases');
         const start=requests;
         const context=await observedContext({viewport:touch?{width:390,height:844}:{width:960,height:640},
           isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL'},entry);
@@ -406,15 +413,15 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
           assert.deepEqual(external,[],`${name}: unexpected request`);
           await snapshot(page,name);
           console.log(`${name}: ${requests-start} observed local requests, ${entry.startsWith('file:')?'offline standalone':'HTTP'}, no external requests or errors`);
-        }catch(e){await snapshot(page,name+'-failure').catch(()=>{});console.error(name,errors,external);throw e;}
+        }catch(e){await failureArtifacts.capture(page,{scenario:name,browser:browser.version(),backend:'Canvas 3D',bundleSha256:bundleHash,counts:{external:external.length,errors:errors.length}},e);await snapshot(page,name+'-failure').catch(()=>{});console.error(name,errors,external);throw e;}
         finally{await context.close();}
       }
     }
-    if(!selected||['activity','recovery','homework','timeline','audio'].includes(selected)){
+    if(!selected||['activity','recovery','homework','timeline','audio','navigation','baked-navigation'].includes(selected)){
       // All additional core scenarios share one isolation and observation
       // contract instead of duplicating browser lifecycle boilerplate.
       async function runCase({name,entry,touch=false,viewport,acceptDownloads=false,setupContext,setupPage,flow,after}){
-        assert(entry&&typeof flow==='function',`${name}: incomplete scenario definition`);
+        lastCase=name;assert(entry&&typeof flow==='function',`${name}: incomplete scenario definition`);
         const start=requests,context=await observedContext({viewport:viewport||(touch?{width:390,height:844}:{width:960,height:640}),
           isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL',acceptDownloads},entry);
         let page;
@@ -422,11 +429,11 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
           if(setupContext)await setupContext(context);
           page=await context.newPage();if(setupPage)await setupPage(page);
           await page.goto(entry);await page.waitForFunction(()=>window.SchoolGame?.sim);assert.match(await page.evaluate(()=>SchoolGame.renderer.mode),/^Canvas/);
-          await flow({page,touch,onEvidence:(stage,p)=>snapshot(p,`${name}-${stage}`)});
+          const flowResult=await flow({page,touch,onEvidence:(stage,p)=>snapshot(p,`${name}-${stage}`)});
           if(after){await snapshot(page,name+'-before-reload');await after({page,touch});}
           assert.deepEqual(errors,[],`${name}: browser errors`);assert.deepEqual(external,[],`${name}: external requests`);
-          await snapshot(page,name);console.log(`${name}: ${requests-start} observed local requests, no external requests or errors`);
-        }catch(e){if(page)await snapshot(page,name+'-failure').catch(()=>{});console.error(name,errors,external);throw e;}
+          await snapshot(page,name);console.log(`${name}: ${requests-start} observed local requests, no external requests or errors`);return flowResult;
+        }catch(e){await failureArtifacts.capture(page,{scenario:name,browser:browser.version(),backend:'Canvas 3D',bundleSha256:bundleHash,counts:{external:external.length,errors:errors.length}},e);if(page)await snapshot(page,name+'-failure').catch(()=>{});console.error(name,errors,external);throw e;}
         finally{await context.close();}
       }
       await runExtraFlows({selected,root,tmp,url,standaloneUrl,runCase,includeAudio});
@@ -434,6 +441,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
     console.log(`All Canvas paths: ${requests} local requests, ${external.length} external, ${errors.length} errors`);
   } catch(e){
+    await failureArtifacts.capture(lastPage,{scenario:lastCase,browser:browser.version(),backend:'Canvas 3D',bundleSha256:bundleHash,counts:{external:external.length,errors:errors.length}},e);
     if(lastPage&&!lastPage.isClosed())await snapshot(lastPage,'canvas-failure').catch(()=>{});
     console.error('Canvas path failure',errors,external);throw e;
   } finally {await browser.close();}
@@ -443,10 +451,11 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
   try {
     const file = process.env.QA_BUNDLE || path.join(tmp, 'game.html');
     if (!process.env.QA_BUNDLE) execFileSync(process.env.PYTHON || (process.platform==='win32'?'python':'python3'), [path.join(root,'build_offline.py'),'--output',file], {stdio:'inherit'});
+    bundleHash=readBundleHash(file);
     await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
     const selected = process.env.QA_CASE;
-    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture','direct','compact','activity','recovery','homework','timeline',...(includeAudio?['audio']:[])].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
-    if(!['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio'].includes(selected)) {
+    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture','direct','compact','activity','recovery','homework','timeline','navigation','baked-navigation',...(includeAudio?['audio']:[])].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
+    if(!['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation'].includes(selected)) {
       browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
         args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});
       console.log(`Chromium ${browser.version()}`);
@@ -456,6 +465,6 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       if(!selected||selected==='webgl1-file') await testEntry(browser,'webgl1-file',pathToFileURL(path.join(dist,'index.html')).href,false,false,'webgl1');
       await browser.close(); browser=null;
     }
-    if(!selected||['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio'].includes(selected)) await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{selected,standaloneUrl:pathToFileURL(file).href});
+    if(!selected||['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation'].includes(selected)) await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{selected,standaloneUrl:pathToFileURL(file).href});
   } finally {if(browser)await browser.close(); if(server.listening)await new Promise(ok=>server.close(ok)); fs.rmSync(tmp,{recursive:true,force:true});}
-})().catch(err=>{console.error(err);process.exitCode=1;});
+})().catch(err=>{failureArtifacts.report({scenario:'browser-setup',bundleSha256:bundleHash},err);console.error(err);process.exitCode=1;});

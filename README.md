@@ -15,10 +15,10 @@ Otwórz [http://localhost:8000](http://localhost:8000).
 Gra działa również bez sieci w samodzielnym pliku HTML:
 
 ```bash
-python build_offline.py --version v20
+python build_offline.py --version v21
 ```
 
-Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v20.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
+Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v21.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
 
 ## Sterowanie
 
@@ -43,7 +43,7 @@ npm run test:a11y
 
 Opcjonalnie `CHROME_PATH` wskaże lokalną przeglądarkę Chromium. Szczegóły: [procedura QA](tests/QA.md), [architektura i kompatybilność](docs/ARCHITECTURE.md).
 
-## Wersja 20 (interakcje i niezawodność)
+## Wersja 21 (nawigacja i wydawanie gry)
 
 Kolejna iteracja reworku: spójniejsze oświetlenie i oryginalna geometria wnętrz, ograniczanie zaległych klatek WebGL, udoskonalone wskaźniki i dostępność, z zachowaniem modułowych fundamentów v16 i równoległych zmian z main. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md).
 
@@ -56,3 +56,7 @@ W dzienniku **Dziś** można rozpocząć aktualną lekcję bez obowiązku chodze
 Wersja 19 rozwija autorskie modele i materiały fikcyjnych postaci, czytelność wejścia oraz ogranicza niepotrzebne zgłoszenia rysowania zasłoniętych postaci. Dowód pomijania jest konserwatywny: nie zmienia fizyki, znaczników ani zapisu. Zachowano WebGL 1/2 oraz awaryjny Canvas.
 
 W dzienniku można pobrać oddzielną kopię bieżącej sesji i, gdy jest dostępna, kopię chronionych danych. Podgląd nie zastępuje postępu. Dopiero wyraźne potwierdzenie zgodnej kopii próbuje zapisu, po sprawdzeniu nieaktualnych danych. Nieznane formaty pozostają do archiwizacji; nie obiecujemy ich automatycznej migracji.
+
+Siatka nawigacji statycznej jest powtarzalnie generowana z fikcyjnego świata. `npm run check:navigation` porównuje gotowe dane z bieżącą geometrią; na niezgodność w czasie gry planista odpowiada bezpiecznym obliczeniem od początku. Zwykłe wyznaczenie trasy nie przenosi gracza, a opcjonalne szybkie przejście wymaga osobnego przycisku w atlasie.
+
+Po pomyślnych testach CI przygotowujemy przenośny HTML i manifest źródeł z sumami SHA-256 jako artefakt workflow (bez automatycznej publikacji gry). Lokalnie z czystego commita: `python3 scripts/release-package.py --output preview-artifact`.

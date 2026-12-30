@@ -122,3 +122,7 @@
 .homework-overview-summary>#homework-overview-counts{color:var(--ui-ink);font-weight:650}
 .homework-overview-summary>.homework-summary-copy+.homework-summary-copy{margin-top:5px}
 @media(forced-colors:active){#homework-list>.homework-overview-summary{background:Canvas;border-color:CanvasText}.homework-overview-summary>.homework-summary-copy,.homework-overview-summary>#homework-overview-counts{color:CanvasText}}
+
+/* Explicit travel is independent of ordinary in-world guidance. */
+#settings-fast-travel-help{margin:0 0 8px;color:var(--ui-muted);font-size:.84rem;line-height:1.35;overflow-wrap:anywhere}
+@media(forced-colors:active){#settings-fast-travel-help,.atlas-heading #atlas-fast-travel-help{color:CanvasText}}

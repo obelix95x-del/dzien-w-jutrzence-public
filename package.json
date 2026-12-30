@@ -1,7 +1,7 @@
 {
   "name": "dzien-w-jutrzence-public",
   "private": true,
-  "version": "20.0.0",
+  "version": "21.0.0",
   "description": "Samodzielny, fikcyjny symulator szkolny 3D",
   "engines": {
     "node": ">=22"
@@ -13,7 +13,9 @@
     "check:types": "tsc -p tsconfig.json",
     "profile": "node scripts/qa-profile.cjs",
     "test:a11y": "node tests/qa-a11y.cjs",
-    "test:compat": "node tests/qa-compat.cjs"
+    "test:compat": "node tests/qa-compat.cjs",
+    "bake:navigation": "node scripts/bake-navigation.cjs",
+    "check:navigation": "node scripts/bake-navigation.cjs --check"
   },
   "devDependencies": {
     "axe-core": "4.14.1",

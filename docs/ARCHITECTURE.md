@@ -1,4 +1,4 @@
-# Architektura gry — v20
+# Architektura gry — v21
 
 ## Założenia
 
@@ -14,7 +14,7 @@
 | Katalog edukacyjny | `faculty.js`, `lessons.js`, `classroom.js`, `teacher-help.js` | Stabilne klucze i wartości, brak mutacji danych katalogowych w trakcie gry. Pomoc wyszukuje wyłącznie autorski bank, nie generuje odpowiedzi. |
 | Symulacja | `sim-domain.js`, `sim-codec.js`, `sim-storage.js`, `sim-selectors.js`, `sim.js`, `classroom-clock.js`, `activities.js`, `pe-physics.js` | Postęp, nagrody, lokalny zapis, warsztaty i czas. Logika możliwa do uruchomienia w testach bez renderera. |
 | Świat i modele | `world.js`, `character-profiles.js`, `character-head.js`, `character-body.js` | Geometria fikcyjnego świata, kolizje i stabilne profile postaci. |
-| Sterowanie i grafika | `movement-core.js`, `navigation-geometry.js`, `navigation-planner.js`, `player.js`, `art-assets.js`, `render-lighting.js`, `render-pacer.js`, `render-visibility.js`, `renderer.js`, `character-gallery.js`, `audio.js` | Przetwarzanie wejścia, kamera, animacja i renderowanie; zasoby GPU i audio zarządzane w swoim cyklu życia. |
+| Sterowanie i grafika | `movement-core.js`, `navigation-geometry.js`, `navigation-baked.js`, `navigation-planner.js`, `player.js`, `art-assets.js`, `render-lighting.js`, `render-pacer.js`, `render-visibility.js`, `renderer.js`, `character-gallery.js`, `audio.js` | Przetwarzanie wejścia, kamera, animacja i renderowanie; zasoby GPU i audio zarządzane w swoim cyklu życia. |
 | Interfejs | `index.html`, `style.css`, `ui-core.js`, `ui-shell.js`, `ui-journal.js/css`, `quiz-session.js`, `ui-learning.js/css`, `ui-save-recovery.js`, `ui-activities.js`, `main.js` | Polski interfejs, orkiestracja ekranów, dziennik, interakcje i przekazywanie zdarzeń do symulacji. |
 | Narzędzia | `build_offline.py`, `scripts/`, `tests/`, `.github/workflows/` | Powtarzalny pakiet offline, automatyczne testy jednostkowe i przeglądarkowe. |
 
@@ -47,6 +47,10 @@ Moduły pozostają klasycznymi skryptami ładowanymi w jawnej kolejności w HTML
 - `getHomeworkOverview` klasyfikuje zachowane i dostępne tematy przed ograniczeniem listy; widok otrzymuje najwyżej 12 aktywnych i 3 historyczne wiersze wraz z licznikami, nie cały rosnący dziennik. `getHomeworkTask` umożliwia sprawdzenie bieżącej pozycji przed otwarciem. Przy zmianie dnia lub przerwy sprawdzamy aktualny widok i deskryptor, reset kamery tylko po rzeczywistym przejściu nowego dnia.
 - Bank pomocy rozpoznaje wyłącznie własne autorskie odpowiedzi. Dodatkowe podpowiedzi to etykiety ogólnych pytań, nigdy odpowiedź na zmienione polecenie szczegółowe, bez nagrody za wyszukiwanie i bez generowania tekstu faktograficznego.
 - Proceduralne efekty dźwiękowe bez muzyki i zewnętrznych nagrań: strefy akustyczne według semantycznych identyfikatorów pomieszczeń, jeden oczekiwany najnowszy efekt przy odblokowaniu AudioContext, wcześniejsza generacja unieważniana przy pauzie/wyciszeniu. Dotychczasowy limit głosów zachowany. Test programowy nie oznacza oceny brzmienia na sprzęcie.
+
+### Statyczna siatka nawigacji
+
+`navigation-baked.js` to deterministyczny artefakt generowany przez `scripts/bake-navigation.cjs`, a nie drugie źródło semantyki kolizji. Podpis uwzględnia wyłącznie statyczną geometrię nawigacji, parametry kapsuły i wersję algorytmu, nie dekoracje ani modele postaci; kontrola struktury i sumy wykrywa przypadkowe uszkodzenia (nie jest to mechanizm uwierzytelniania danych). W razie braku/niezgodności lub uszkodzenia planista używa dotychczasowego obliczenia tej samej siatki. Test generatora `npm run check:navigation` porównuje dokładne bajty wygenerowanych danych; stała kolejność źródeł w HTML i pakiecie offline. Pomoc G nadal wymaga ruchu gracza, a opcjonalna dodatkowa kontrolka atlasu jawnie przenosi do celu.
 
 ## Zapis i prywatność
 

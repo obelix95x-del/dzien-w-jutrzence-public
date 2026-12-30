@@ -76,6 +76,20 @@ async function runExtraFlows({selected,root,tmp,url,standaloneUrl,runCase,includ
   await runCase({name:'timeline-max-day-offline',entry:standaloneUrl,touch:true,
    setupContext:ctx=>seedSave(ctx,standaloneUrl,{current}),flow:flow.maxDay});
  }
+ if(!selected||selected==='navigation'){
+  const flow=require('./ui-navigation-clarity-flow.cjs');
+  await runCase({name:'navigation-clarity-offline',entry:standaloneUrl,flow});
+ }
+ if(!selected||selected==='baked-navigation'){
+  const {prepareHealthy,firstFrame,prepareCorruption,corruptFallback}=require('./ui-baked-navigation-flow.cjs');
+  const entry=standaloneUrl,viewport={width:480,height:320};
+  // The actual user G key/motion runs on a real standalone Canvas renderer.
+  // Idle/RAF timing is deliberately held as a fault fixture; corrupted data
+  // is separately injected before startup on a fresh isolated profile.
+  const reference=await runCase({name:'baked-first-frame-offline',entry,viewport,setupPage:page=>prepareHealthy(page,entry),flow:firstFrame});
+  assert(reference&&typeof reference==='object','Expected exact baked route reference');
+  await runCase({name:'baked-corrupt-fallback-synthetic',entry,viewport,setupPage:page=>prepareCorruption(page,entry),flow:args=>corruptFallback({...args,reference})});
+ }
  if(includeAudio&&(!selected||selected==='audio')){
   const {observeAudio,runAudioFlow}=require('./ui-audio-flow.cjs');
   await runCase({name:'trusted-audio-offline',entry:standaloneUrl,setupPage:observeAudio,flow:runAudioFlow});

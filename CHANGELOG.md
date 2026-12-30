@@ -1,5 +1,11 @@
 # Zmiany w projekcie
 
+## v21 — deterministyczna nawigacja i powtarzalne wydawanie, 30 grudnia 2026
+
+- Statyczne siatki nawigacyjne generowane powtarzalnie z semantycznych colliderów, stref i parametrów kapsuły. Dekodowanie tylko potrzebnej kondygnacji, integralność przypadkowych uszkodzeń, kontrola wzajemności i podpis modelu geometrii/algorytmu; na brak/niezgodność bezpieczne obliczenie tej samej siatki w czasie gry. Żadne przeszkody nie zostały usunięte. Zachowana pełna zgodność tras i pozycji, a siatka nie zmienia się z samą dekoracją.
+- Atlas i ustawienia jasno rozróżniają wyznaczenie trasy od opcjonalnego, jawnego szybkiego przejścia. Domyślne wcześniejsze zachowanie i klucz ustawień zachowane.
+- Powtarzalna paczka z czystego commita: dwa identyczne buildy, manifest SHA-256 plików wejściowych i HTML, weryfikacja generatora nawigacji. CI po sukcesie może wystawić krótko przechowywany artefakt podglądu (bez wdrożenia). Po błędzie tylko zminimalizowany, walidowany raport i ewentualny zrzut z izolowanych, syntetycznych scenariuszy, bez profili, danych użytkownika i surowych logów.
+
 ## v20 — bezpieczne odzyskiwanie i interakcje, 30 grudnia 2026
 
 - Odrębny eksport chronionych surowych tekstów (obie historyczne pozycje) oraz bieżącej sesji. Jawny podgląd odczytywalnej kopii, rozpoznanie ograniczeń i potwierdzona próba zastąpienia. Nieczytelne/nowsze dane nie są automatycznie usuwane ani rozpoznawane na siłę; nieaktualny wybór pliku nie może zastąpić nowszego stanu. Brak obietnicy atomowej transakcji Web Storage lub zachowania bajtów dyskowych.

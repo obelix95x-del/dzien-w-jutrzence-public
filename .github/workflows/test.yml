@@ -20,6 +20,8 @@ jobs:
           node-version: '24'
       - name: Test domain, geometry and portable build
         run: npm test
+      - name: Verify deterministic static navigation data
+        run: npm run check:navigation
       - name: Install locked QA tools (dev only)
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check typed JavaScript contracts
@@ -34,6 +36,98 @@ jobs:
             ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium
           fi
       - name: Play a lesson on desktop and in the offline touch build
+        env:
+          QA_FAILURE_ARTIFACTS: ${{ runner.temp }}/jutrzenka-qa-failure
         run: npm run test:browser
       - name: Scan settled accessible UI (axe, desktop and touch)
+        env:
+          QA_FAILURE_ARTIFACTS: ${{ runner.temp }}/jutrzenka-qa-failure
         run: npm run test:a11y
+      - name: Package verified offline preview (no deployment)
+        run: python3 scripts/release-package.py --output preview-artifact
+      - name: Upload preview and source manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jutrzenka-preview-${{ github.sha }}
+          path: |
+            preview-artifact/Jutrzenka-3D-*.html
+            preview-artifact/manifest.json
+            preview-artifact/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+      - name: Validate minimal failure diagnostics
+        id: qa_failure_check
+        if: ${{ failure() }}
+        env:
+          QA_FAILURE_DIR: ${{ runner.temp }}/jutrzenka-qa-failure
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          root = Path(os.environ['QA_FAILURE_DIR'])
+          limits = {'browser-failure.json': 65536, 'browser-failure.png': 8388608,
+                    'a11y-failure.json': 65536, 'a11y-failure.png': 8388608}
+          if root.is_symlink():
+              raise SystemExit('Unsafe failure diagnostic directory')
+          if not root.exists():
+              raise SystemExit(0)
+          if not root.is_dir():
+              raise SystemExit('Unsafe failure diagnostic directory')
+          def keys(obj, expected):
+              return isinstance(obj, dict) and set(obj) == set(expected.split())
+          def label(value):
+              return value is None or isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9._ -]{1,100}', value)
+          def count(value):
+              return value is None or type(value) is int and value >= 0
+          def viewport(value):
+              return value is None or keys(value, 'width height') and all(type(n) is int and 0 < n <= 4096 for n in value.values())
+          def valid_report(value, kind):
+              if not keys(value, 'schema kind scenario state browser backend bundleSha256 viewport errorClass counts rules screenshot'):
+                  return False
+              if type(value['schema']) is not int or value['schema'] != 1 or value['kind'] != kind:
+                  return False
+              if not all(label(value[k]) for k in ('scenario', 'state', 'browser', 'backend')) or not viewport(value['viewport']):
+                  return False
+              h = value['bundleSha256']
+              if h is not None and not (isinstance(h, str) and re.fullmatch('[a-f0-9]{64}', h)):
+                  return False
+              if value['errorClass'] not in ('timeout', 'assertion', 'type-error', 'other') or not keys(value['counts'], 'external errors states') or not all(count(n) for n in value['counts'].values()):
+                  return False
+              rules = value['rules']
+              if not isinstance(rules, list) or len(rules) > 100 or not all(keys(row, 'id impact nodes state') and row['id'] is not None and all(label(row[k]) for k in ('id', 'impact', 'state')) and count(row['nodes']) for row in rules):
+                  return False
+              snap = value['screenshot']
+              return snap is None or keys(snap, 'scenario state viewport') and label(snap['scenario']) and label(snap['state']) and viewport(snap['viewport'])
+          for item in root.iterdir():
+              if item.name not in limits or item.is_symlink() or not item.is_file() or not 0 < item.stat().st_size <= limits[item.name]:
+                  raise SystemExit('Unsafe failure diagnostic file')
+          for kind in ('browser', 'a11y'):
+              report = root / (kind + '-failure.json')
+              image = root / (kind + '-failure.png')
+              if image.exists() and not report.exists():
+                  raise SystemExit('Unpaired failure screenshot')
+              if report.exists():
+                  try:
+                      value = json.loads(report.read_text(encoding='utf-8'))
+                  except (ValueError, UnicodeError):
+                      raise SystemExit('Invalid failure report')
+                  if not valid_report(value, kind) or (value['screenshot'] is not None) != image.exists():
+                      raise SystemExit('Invalid failure report schema')
+              if image.exists():
+                  with image.open('rb') as f:
+                      if f.read(8) != bytes([137,80,78,71,13,10,26,10]):
+                          raise SystemExit('Invalid failure image')
+          PY
+      - name: Upload failure-only synthetic QA diagnostics
+        if: ${{ failure() && steps.qa_failure_check.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jutrzenka-qa-failure-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/jutrzenka-qa-failure/browser-failure.json
+            ${{ runner.temp }}/jutrzenka-qa-failure/browser-failure.png
+            ${{ runner.temp }}/jutrzenka-qa-failure/a11y-failure.json
+            ${{ runner.temp }}/jutrzenka-qa-failure/a11y-failure.png
+          include-hidden-files: false
+          if-no-files-found: ignore
+          retention-days: 7
