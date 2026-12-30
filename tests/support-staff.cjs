@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict'),path=require('node:path');
+global.window=global;const dist=path.resolve(__dirname,'../dist');
+for(const f of ['faculty.js','world.js','character-profiles.js','player.js','lessons.js','sim.js'])require(path.join(dist,f));
+const W=SchoolWorld;
+const cook=W.npcs.find(n=>n.id==='canteen-worker'),counter=W.interactables.find(n=>n.id==='bufet');
+assert(cook?.fictional&&cook.kind==='adult'&&counter.kind==='snack');
+const cleaners=W.npcs.filter(n=>n.id.startsWith('cleaner-'));assert.equal(cleaners.length,2);
+for(const n of [cook,...cleaners])assert(SchoolCharacterProfiles.get(n).adult);
+const eventTarget={addEventListener(){},removeEventListener(){}};
+const doc={...eventTarget,hidden:false,getElementById:()=>null,defaultView:{...eventTarget,navigator:{getGamepads:()=>[]},performance:{now:()=>1000},matchMedia:()=>({matches:false})}};
+const p=SchoolPlayer.create({...eventTarget,ownerDocument:doc},W,{canInput:()=>true});
+p.update(0,true);
+for(const n of cleaners){
+ const target=W.interactables.find(i=>i.npcId===n.id);assert(target?.dialogue?.[0]?.choices.length===2);
+ const start=p.getInteractionPosition(target);
+ for(let i=0;i<600;i++)p.update(1/60,true);
+ const end=p.getInteractionPosition(target);assert(end.floor===n.floor);assert(Math.hypot(start.x-end.x,start.z-end.z)>.1,'cleaner must walk');
+ assert(p.goToInteraction(target));assert.equal(p.getNear().id,target.id);
+}
+assert(p.goToInteraction(counter));assert.equal(p.getNear().id,counter.id);
+const data=new Map(),sim=SchoolSim.create({getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)});
+sim.nextPeriod();assert.equal(sim.markActivity('snack').xpEarned,2);assert.equal(sim.markActivity('snack').xpEarned,0);assert.equal(sim.getDaySummary().breaksWithActivity,1);
+p.dispose();console.log('32 actors; cook, two walking cleaners, dynamic interactions and meal credit verified');

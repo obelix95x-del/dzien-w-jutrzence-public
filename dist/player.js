@@ -125,13 +125,13 @@
     // changes. The canonical interaction object supplies identity/subject information.
     function getInteractionPosition(target){
       if(!target)return null;const p=typeof target==='string'?(world.interactables||[]).find(q=>q.id===target):target;if(!p)return null;
-      if(p.kind==='teacher'){const n=npcById.get(p.npcId||p.id);if(!n||!Number.isFinite(n.x)||!Number.isFinite(n.z))return null;
+      if(p.kind==='teacher'||p.npcId){const n=npcById.get(p.npcId||p.id);if(!n||!Number.isFinite(n.x)||!Number.isFinite(n.z))return null;
         return {x:n.x,z:n.z,y:num(n.y,baseY(n.x,n.z)),floor:zoneAt(n.x,n.z)?.id??num(n.floor,0),radius:num(p.radius,1.45)};}
       if(!Number.isFinite(p.x)||!Number.isFinite(p.z))return null;return {x:p.x,z:p.z,y:baseY(p.x,p.z),floor:zoneAt(p.x,p.z)?.id??num(p.floor,0),radius:num(p.radius,1.9)};
     }
     function goToInteraction(item){
       if(dead||!item)return false;const p=(world.interactables||[]).find(q=>q===item||q.id===(typeof item==='string'?item:item.id));if(!p)return false;
-      if(p.kind!=='teacher')return setRoom(p.x,p.z,camera.yaw);
+      if(p.kind!=='teacher'&&!p.npcId)return setRoom(p.x,p.z,camera.yaw);
       const pos=getInteractionPosition(p),n=npcById.get(p.npcId||p.id);if(!pos||!n)return false;
       // A deliberate optional journal shortcut. Never place the camera in the symbolic
       // avatar or automatically open its dialogue. Prefer a comfortable face-to-face offset.
@@ -190,7 +190,7 @@
       }
       const grid={left,top,width,height,count,step,free,links,pos,index,zone};navGrids.set(gridKey,grid);return grid;
     }
-    function matcher(target){const actual=(world.interactables||[]).find(p=>p===target||target.id!=null&&p.id===target.id);const moving=actual?.kind==='teacher';
+    function matcher(target){const actual=(world.interactables||[]).find(p=>p===target||target.id!=null&&p.id===target.id);const moving=actual?.kind==='teacher'||!!actual?.npcId;
       const point=moving?getInteractionPosition(actual):actual||target;if(!point)return null;const r=Math.max(.28,num(point.radius,1.2));
       const isGoal=(x,z,margin=0)=>{const pp=moving?getInteractionPosition(actual):point;return !!pp&&Math.hypot(x-pp.x,z-pp.z)<=r-Math.min(margin,r*.65)&&(!actual||canInteractAt(actual,x,z));};
       // A teacher walks continuously. Share one obstacle field per small spatial bucket,
@@ -473,7 +473,7 @@
       if(!allow()){stopAssist();return true;}
       if(getNear()===navTarget){stopAssist();options.onToast?.('Jesteś na miejscu. Naciśnij E lub użyj przycisku interakcji.');return true;}
       let route=getRoute(navTarget);
-      if(!route){if(navTarget.kind==='teacher'&&(assistMissing+=t)<1.6){assistSpeed=0;vx=vz=0;updateViewMotion(t,0);return true;}stopAssist();options.onToast?.('Nie znaleziono przejścia. Podejdź do korytarza i spróbuj ponownie.');return true;}assistMissing=0;
+      if(!route){if((navTarget.kind==='teacher'||navTarget.npcId)&&(assistMissing+=t)<1.6){assistSpeed=0;vx=vz=0;updateViewMotion(t,0);return true;}stopAssist();options.onToast?.('Nie znaleziono przejścia. Podejdź do korytarza i spróbuj ponownie.');return true;}assistMissing=0;
       let x=camera.x,z=camera.z,dx=route.next.x-x,dz=route.next.z-z,d=Math.hypot(dx,dz);
       if(d<.045){routeMemo=null;route=getRoute(navTarget);if(route){dx=route.next.x-x;dz=route.next.z-z;d=Math.hypot(dx,dz);}}
       if(!route||route.distance<=0||d<1e-6){stopAssist();if(route?.needsStairs&&route.distance===0)options.onToast?.('Schody. Naciśnij E lub użyj przycisku interakcji, aby zmienić piętro.');return true;}

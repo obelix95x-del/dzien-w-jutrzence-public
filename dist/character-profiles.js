@@ -10,6 +10,10 @@ const eyePalette=['#617277','#646649','#584234','#708086','#796b45','#474b48','#
 // [height, build, head shape, hair style, skin index, hair index, iris index, glasses, wardrobe, shirt, outerwear, trousers, footwear, highlight, accessory]
 // These creative assignments are intentionally independent of an actual person's appearance.
 const cast={
+ 'canteen-worker':[1.78,1.10,'square','short',0,6,2,false,'shirt','#eee7d7','#dfded3','#4d5b5e','#4a4b45','#7d9c8b','none'],
+ 'cleaner-one':[1.63,1.02,'round','tied',3,4,0,false,'polo','#72988b','#62887d','#455257','#53615a','#b8c5a5','none'],
+ 'cleaner-two':[1.69,.99,'oval','bob',1,7,5,true,'shirt','#a18498','#866e91','#4b4d60','#59514a','#c0a497','none'],
+
  'kalina':[1.56,.91,'round','tied',3,2,6,false,'hoodie','#f0e2d2','#b96a55','#435866','#f0e6d3','#903f31','bag'],
  'maks':[1.63,.93,'narrow','crop',0,1,1,true,'sweater','#e7dece','#4b6f83','#39454f','#64716f','#b88555','book'],
  'lena':[1.54,.89,'oval','wavy',2,4,2,false,'cardigan','#dddcd2','#865763','#465750','#e2d2bc','#d1a361','bag'],
@@ -61,7 +65,7 @@ function genericProfile(npc,rand,adult){
 }
 // A known actor must not become a pupil if the gallery requests it by ID
 // before the world instance (which carries role metadata) has been visited.
-const otherAdultIds=new Set(['tamara','jan','rozmowa-radosz','rozmowa-melania']);
+const otherAdultIds=new Set(['tamara','jan','rozmowa-radosz','rozmowa-melania','canteen-worker','cleaner-one','cleaner-two']);
 const cache=new Map();
 const knownIds=Object.freeze(Object.keys(cast));
 function get(npc={},index=0){
