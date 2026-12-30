@@ -24,7 +24,7 @@ assert.deepEqual(SchoolFaculty.forSubject("english").map(x=>x.name),["Kadra Lamb
 assert.equal(SchoolFaculty.forSubject("biology")[0].name,"Kadra Kappa");
 assert.equal(SchoolFaculty.staff.find(x=>x.role.startsWith("Dyrektor")).name,"Dyrektor Alfa");
 const teacherNPCs=W.npcs.filter(x=>x.kind==="teacher"),teacherStations=W.interactables.filter(x=>x.kind==="teacher");
-assert.equal(teacherNPCs.length,13);assert.equal(teacherStations.length,13);assert.equal(W.interactables.length,58);assert(W.interactables.some(x=>x.kind==="playground"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="assembly"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="toilet"&&x.floor===1));assert(W.interactables.some(x=>x.kind==="washroom"&&x.floor===1));
+assert.equal(teacherNPCs.length,13);assert.equal(teacherStations.length,13);assert.equal(W.interactables.length,59);assert(W.interactables.some(x=>x.kind==="playground"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="assembly"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="toilet"&&x.floor===1));assert(W.interactables.some(x=>x.kind==="washroom"&&x.floor===1));
 assert.equal(new Set(teacherNPCs.map(x=>x.staffName)).size,13);
 for(const npc of teacherNPCs){const staff=SchoolFaculty.staff.find(p=>p.name===npc.staffName);assert(staff&&npc.fictional&&npc.waypoints.length>=2);assert.deepEqual(npc.subjects,[...staff.subjects]);assert(teacherStations.some(t=>t.id===npc.id&&t.npcId===npc.id));}
 assert.deepEqual(teacherNPCs.find(x=>x.staffName==="Kadra Kappa").subjects,["biology","geography","music","art"]);

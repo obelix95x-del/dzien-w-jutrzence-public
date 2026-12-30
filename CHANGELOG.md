@@ -15,3 +15,6 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 ## v16 - Canteen and support staff
 - Three fictional adult models, two walkers, staff badges, meal choices and break credit.
 - Added regression checks for all new actors and activities.
+
+## v17 - Fictional student
+- Original student model, broader build, walking and friendly school dialogue. No real likeness.
