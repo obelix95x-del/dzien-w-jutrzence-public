@@ -37,7 +37,7 @@ for(const script of scripts){
  const src=fs.readFileSync(path.join(dist,script),"utf8");
  new vm.Script(src,{filename:script});
 }
-for(const [a,b] of [["movement-core.js","player.js"],["ui-core.js","ui-journal.js"],["ui-core.js","ui-shell.js"],["art-assets.js","renderer.js"]]){
+for(const [a,b] of [["movement-core.js","player.js"],["ui-core.js","ui-journal.js"],["ui-core.js","ui-shell.js"],["art-assets.js","renderer.js"],["render-pacer.js","renderer.js"],["render-lighting.js","renderer.js"],["ui-core.js","ui-learning.js"]]){
  if(scripts.includes(a)&&scripts.includes(b))before(a,b);
 }
 // Verify content in its own realm with no DOM, storage, network or live time.

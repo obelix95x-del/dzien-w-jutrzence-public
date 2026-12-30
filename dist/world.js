@@ -23,15 +23,17 @@ const crowns=[
 function tree(x,z,seed){
  const index=Math.abs(Math.round(x*13)+Math.round(z*17))%crowns.length;
  const {height,width,lean,shade,leaf,tip}=crowns[index],k=.89+.09*seed,h=k*height,w=k*width;
- b(x,1.18*h,z,.31*k,2.4*h,.34*k,'#8f7158','plant');
+ const trunk=artBox(x,1.18*h,z,.31*k,2.4*h,.34*k,'#8e7158','plant');
+ Object.assign(trunk,{shape:'lathe',profile:[[0,1],[.22,.84],[1,.64]],sides:8});
  for(const side of [-1,1]){
   b(x+side*.21*w,1.90*h,z,.14*k,.97*h,.16*k,'#96765a','plant');
   boxes[boxes.length-1].rotZ=-side*.44;
  }
- b(x,2.63*h,z,2.23*w,1.40*h,1.81*w,shade,'plant');
- b(x+lean*w,3.35*h,z+.08*w,1.60*w,1.04*h,1.56*w,leaf,'plant');
- b(x-.65*w,2.81*h,z-.25*w,1.19*w,1.11*h,1.19*w,leaf,'plant');
- b(x+.58*w,2.94*h,z+.29*w,1.27*w,1.12*h,1.20*w,tip,'plant');
+ const spread=index===1?1.07:index===2?.90:1;
+ b(x+lean*.25*w,2.68*h,z,2.19*w*spread,1.38*h,1.84*w,shade,'plant');
+ b(x+lean*w,(3.27+.11*(index===2))*h,z+.08*w,1.66*w,1.08*h,1.60*w,leaf,'plant');
+ b(x-.62*w,(2.86-.07*(index===1))*h,z-.21*w,1.27*w*spread,1.17*h,1.24*w,leaf,'plant');
+ b(x+.55*w,(2.89+.10*(index===2))*h,z+.27*w,1.31*w,1.18*h,1.24*w,tip,'plant');
  block(x,z,.4,.4);
 }
 const W=13.7,H=3.65,C=2.85,L=42,S=8.4;
@@ -189,28 +191,29 @@ const spec=[
 ];
 const leaf=['#7b9f82','#d0a570','#d08976','#8ba4c0','#f0cd88','#ad97a9'];
 function bookcase(x,z,s,len=2.4){b(x,1.0,z,.55,2,len,P.edg);b(x-s*.28,1.0,z,.05,1.92,len-.12,P.navy);for(let k=0;k<3;k++){const y=.37+k*.54;b(x-s*.27,y,z,.22,.07,len,P.wood);for(let j=0;j<7;j++){const h=.26+((j*5+k*3)%6)*.026;const zp=z-len*.42+(j+.1)*len*.12;b(x-s*.35,y+.04+h/2,zp,.10,h,.14+.019*(j%3),leaf[(j+3*k)%6]);}}block(x,z,.72,len);}
-// Atelier kit, v16: one fictional room first so the old art remains an
-// honest A/B comparison. These pieces reuse the existing collision envelopes;
+// Atelier kit, v17 candidate: selected fictional teaching studios share
+// common furniture and framing; distant/other rooms do not gain mesh LODs. These pieces reuse the existing collision envelopes;
 // all styled surfaces are drawn-only. Dims are visual style, not a blueprint.
 const atelier={graphite:'#59676a',dark:'#37484b',oak:'#c3a17a',edge:'#936f51',paper:'#f3ede0',sage:'#90a69a',copper:'#b18b5c',ink:'#3d6261'};
 function artBox(x,y,z,w,h,d,color,kind='furniture',rotZ=0,rotX=0){
  b(x,y,z,w,h,d,color,kind);const part=boxes[boxes.length-1];
  if(rotZ)part.rotZ=rotZ;if(rotX)part.rotX=rotX;return part;
 }
-function atelierDesk(x,z,w,d){
+function atelierDesk(x,z,w,d,top=atelier.oak,fullProfile=false){
  // Slim oak worktop with a lighter edge band; welded U-frame underneath.
- Object.assign(artBox(x,.800,z,w,.049,d,atelier.oak),{shape:'bevel',bevel:.018});
- b(x,.768,z,w-.025,.018,d-.035,atelier.edge);
+ Object.assign(artBox(x,.808,z,w,.049,d,top),{shape:'bevel',bevel:.018});
+ b(x,.776,z,w-.025,.018,d-.035,atelier.edge);
  for(const q of [-1,1]){
   const xx=x+q*(w*.5-.092);
   for(const t of [-1,1]){
    const zz=z+t*(d*.5-.15);
-   Object.assign(artBox(xx,.399,zz,.056,.724,.054,atelier.graphite),{shape:'lathe',profile:[[0,.87],[1,1]],sides:8});
+   const leg=artBox(xx,.406,zz,.056,.738,.054,atelier.graphite);
+   if(fullProfile)Object.assign(leg,{shape:'lathe',profile:[[0,.87],[1,1]],sides:8});
    b(xx,.035,zz,.079,.065,.078,atelier.dark);
   }
   b(xx,.712,z,.062,.047,d-.26,atelier.graphite);
  }
- b(x,.585,z,w-.19,.041,.045,atelier.graphite);
+ b(x,.712,z,w-.185,.041,.045,atelier.graphite);
  block(x,z,w,d);
 }
 function atelierChair(x,z,s,seat){
@@ -228,16 +231,19 @@ function atelierChair(x,z,s,seat){
  b(x-s*.158,.398,z,.047,.049,.356,atelier.graphite);
  block(x,z,.49,.47);
 }
-function atelierWindow(s,z,y=1.98){
+function atelierWindow(s,z,y=1.98,rich=true){
  const x=s*(W-.12);
  // Deliberately opaque sky-colored school scenery. This is a painted
  // impression of the invented garden, never a reconstructed view outside.
  b(x,y,z,.140,1.56,1.86,atelier.ink,'furniture');
- b(x-s*.074,y,z,.050,1.43,1.73,atelier.paper,'furniture');
+ if(rich)b(x-s*.074,y,z,.050,1.43,1.73,atelier.paper,'furniture');
  b(x-s*.113,y,z,.032,1.29,1.57,'#a9c8d0','window');
- b(x-s*.136,y-.372,z,.012,.519,1.515,'#aec3aa','window');
- b(x-s*.144,y-.455,z-.39,.008,.182,.71,'#a1bbab','window');
- b(x-s*.144,y-.512,z+.39,.008,.142,.69,'#95b3a5','window');
+ b(x-s*.136,y-.372,z,.012,.519,1.515,'#b0c5ad','window');
+ // The graphic remains entirely on the opaque pane, not a landmark or view
+ // of real geography. Two sloping silhouettes sit inside the mullion frame.
+ const side=Math.round(z*10)%2===0?1:-1;
+ artBox(x-s*.144,y-.452,z-side*.35,.008,.18,.65,'#99b6a6','window',0,side*.16);
+ if(rich)artBox(x-s*.147,y-.506,z+side*.35,.006,.15,.68,'#8eaa9b','window',0,-side*.11);
  // Deep painted frame lips occlude the decorative skyline and respond to light.
  for(const side of [-1,1]){
   b(x-s*.17,y+side*.665,z,.087,.067,1.63,atelier.paper);
@@ -246,9 +252,9 @@ function atelierWindow(s,z,y=1.98){
  b(x-s*.17,y,z,.095,1.36,.063,atelier.paper);
  b(x-s*.18,y+.197,z,.098,.058,1.60,atelier.paper);
  b(x-s*.18,y-.765,z,.36,.076,1.90,atelier.oak);
- b(x-s*.16,y-.810,z,.225,.026,1.83,atelier.edge);
+ if(rich)b(x-s*.16,y-.810,z,.225,.026,1.83,atelier.edge);
 }
-function atelierBoard(s,z){
+function atelierBoard(s,z,caption,dual=false,rich=false,labelsAtTop=false){
  const x=s*(W-.19);
  // Deep frame with a ceramic green board, a ledge, a small eraser
  // and three chalks. Existing text plaques retain their positions.
@@ -259,14 +265,22 @@ function atelierBoard(s,z){
   b(x-s*.111,1.72,z+side*1.74,.092,1.61,.062,atelier.oak);
  }
  b(x-s*.15,.900,z,.29,.060,3.56,atelier.oak);
- b(x-s*.226,.950,z-.93,.12,.038,.19,'#cfb793');
- for(let i=0;i<3;i++)b(x-s*.226,.935,z+.73+i*.084,.02,.025,.060,['#f6ead3','#f1cb89','#abc8be'][i]);
- plaque(x-s*.123,1.91,z,-s,0,2.88,.46,'F = m · a','#f6edd6','#486f64');
+ if(rich){
+  b(x-s*.226,.950,z-.93,.12,.038,.19,'#cfb793');
+  for(let i=0;i<3;i++)b(x-s*.226,.935,z+.73+i*.084,.02,.025,.060,['#f6ead3','#f1cb89','#abc8be'][i]);
+ }
+ if(dual){
+  const tagY=labelsAtTop?2.36:.73;
+  b(x,tagY,z,.17,.22,3.54,atelier.edge,'board');
+  b(x-s*.15,tagY,z,.29,.21,3.40,atelier.oak,'board');
+ }
+ plaque(x-s*.123,1.91,z,-s,0,2.88,.46,caption,'#f6edd6','#486f64');
 }
-function atelierLight(x,z){
+function atelierLight(x,z,rich=true){
+ b(x,H-.025,z,1.66,.08,.28,atelier.dark,'furniture');
  b(x,H-.10,z,1.70,.10,.35,atelier.dark,'furniture');
  b(x,H-.160,z,1.60,.045,.300,'#e6dcc3','light');
- for(const s of [-1,1])b(x+s*.80,H-.145,z,.10,.07,.35,atelier.graphite);
+ if(rich)for(const s of [-1,1])b(x+s*.80,H-.145,z,.10,.07,.35,atelier.graphite);
 }
 function atelierWall(s,zc,z0,z1){
  const face=z1-.105;
@@ -285,8 +299,7 @@ function atelierWall(s,zc,z0,z1){
   artBox(x,2.77+(.05*((i%2)?1:-1)),face-.059,.23,.23,.027,['#e7c582','#647e77','#d9e3d6','#b38b63'][i],'board',Math.PI/4);
  }
 }
-function classBoard(s,z,c,caption){const x=s*(W-.19);b(x,1.70,z,.16,1.60,3.52,'#48605c','board');b(x-s*.095,1.70,z,.045,1.44,3.37,'#31665e','board');b(x-s*.14,.91,z,.23,.05,3.52,P.wood);plaque(x-s*.12,1.83,z,-s,0,2.98,.54,caption,'#f6edd6','#31665e');for(let i=0;i<3;i++)b(x-s*.14,1.39-i*.095,z-.31+i*.08,.03,.021,1.32-i*.19,'#9bc7ad','board');}
-function windowPlane(s,z,y=1.98){const x=s*(W-.12);b(x,y,z,.12,1.47,1.73,P.navy,'window');b(x-s*.08,y,z,.06,1.31,1.57,'#adced4','window');b(x-s*.133,y,z,.04,1.31,.064,P.white,'window');b(x-s*.15,y+.18,z,.04,.055,1.6,P.white,'window');b(x-s*.13,y-.76,z,.27,.10,1.82,P.white);}
+function classBoard(s,z,c,caption){atelierBoard(s,z,caption);}
 function littleMap(x,z,s){b(x,1.82,z,2.04,1.29,.085,'#728e9b','board');b(x,1.82,z+s*.065,1.93,1.17,.055,'#b7d5d9','board');for(const [dx,dy,w,h] of [[-.5,.10,.60,.39],[-.12,.28,.46,.31],[.22,.03,.73,.37],[.51,-.14,.36,.25],[-.28,-.35,.23,.28]])b(x+dx,1.82+dy,z+s*.107,w,h,.025,'#82a778','board');}
 function laptop(x,z,s){b(x,.89,z,.43,.045,.53,'#344e5b');b(x+s*.16,1.08,z,.07,.38,.50,'#2d4353');b(x+s*.12,1.09,z,.018,.30,.42,'#89bfc3','light');}
 function lamp(x,z){b(x,H-.10,z,1.70,.10,.35,'#c4c0ac','light');b(x,H-.17,z,1.55,.04,.24,'#fff5cd','light');}
@@ -317,11 +330,11 @@ function classroomBackdrop(r,zc){
  // Suspended acoustic fins follow the outer edge only, clear of the two lamps.
  for(const dz of [-2.25,0,2.25])b(s*(W-1.10),H-.16,zc+dz,1.60,.14,.11,'#bc9d75','roof');
 }
-function station(r,sub,j){const [id,label]=sub;const z=(r.i+.5)*S+(r.subjects.length===2?(j?1.84:-1.84):0);const x=r.s*(W-2.22);point(id,'lesson',label,x,z,1.77,`${r.label} · przy tym stanowisku rozpoczniesz lekcję: ${label}.`,id);const boardX=r.s*(W-.22);if(r.subjects.length===2){if(r.m==='lab')plaque(boardX-r.s*.36,.73,(r.i+.5)*S+(j?.86:-.86),-r.s,0,1.49,.20,label,P.ink,'#e7d8b8');else plaque(boardX,1.36,z,-r.s,0,1.43,.32,label,P.white,r.c);} }
+function station(r,sub,j){const [id,label]=sub;const z=(r.i+.5)*S+(r.subjects.length===2?(j?1.84:-1.84):0);const x=r.s*(W-2.22);point(id,'lesson',label,x,z,1.77,`${r.label} · przy tym stanowisku rozpoczniesz lekcję: ${label}.`,id);const boardX=r.s*(W-.22);if(r.subjects.length===2){plaque(boardX-r.s*.25,r.m==='lang'?2.36:.73,(r.i+.5)*S+(j?.86:-.86),-r.s,0,1.49,.20,label,P.ink,'#e7d8b8');} }
 for(const r of spec){
   const {s,c,m}=r,zc=(r.i+.5)*S,z0=r.i*S,x=s*(W+C)/2,ww=W-C,z1=z0+S;
   room(r.k,r.label,x,zc,ww,S,r.subjects[0]?.[0],s*Math.PI/2);
-  b(x,-.034,zc,ww,.073,S,m==='lab'?'#e4ddd0':m==='gym'?'#d9b786':r.i%2?'#e6dfc7':'#ead8ba','floor');
+  b(x,-.034,zc,ww,.073,S,m==='gym'?'#d9b786':m==='science'?'#dddcd4':m==='lab'?'#e4ddd0':m==='lang'?'#eadfd0':r.i%2?'#e4ddce':'#e4dbcb','floor');
   b(x,H+.08,zc,ww,.18,S,'#f1e9d8','roof');
   const corridorHalf=(S-2.85)/2;
   for(const zWall of [z0+corridorHalf/2,z1-corridorHalf/2]){
@@ -335,13 +348,10 @@ for(const r of spec){
   solid(s*W,H/2,zc,.22,H,S,P.milk);b(s*(W-.15),.41,zc,.09,.82,S,'#d7c6a9');
   if(r.i>0)solid(x,H/2,z0,ww,H,.15,P.milk);
   if(r.i===4)solid(x,H/2,z1,ww,H,.19,P.milk);
-  if(m==='lab'){
-   for(const dz of [-2.86,2.86])atelierWindow(s,zc+dz);
-   atelierLight(x,zc-2.30);atelierLight(x,zc+2.30);atelierWall(s,zc,z0,z1);
-  }else{
-   for(const dz of [-2.86,2.86])windowPlane(s,zc+dz);
-   lamp(x,zc-2.30);lamp(x,zc+2.30);
-  }
+  const rich=['lab','lang','science'].includes(m);
+  for(const dz of [-2.86,2.86])atelierWindow(s,zc+dz,1.98,rich);
+  atelierLight(x,zc-2.30,rich);atelierLight(x,zc+2.30,rich);
+  if(m==='lab')atelierWall(s,zc,z0,z1);
   classroomBackdrop(r,zc);
   if(m==='food'){
     for(const z of [zc-2.35,zc+2.35]){table(s*6.4,z,1.53,1.13,'#ceb16e');chair(s*7.52,z,s,'#6e9a80');chair(s*5.26,z,-s,'#6e9a80');}
@@ -361,11 +371,11 @@ for(const r of spec){
     // Desks are islands with clear aisles and a continuous cross-room path on the centre line.
     for(const row of [5.65,8.48])for(const dz of [-2.35,2.35]){
       const tx=s*row,tz=zc+dz;
-      if(m==='lab'){atelierDesk(tx,tz,.81,1.55);atelierChair(tx-s*.76,tz,s,r.c);}
+      if(['lab','lang','science'].includes(m)){atelierDesk(tx,tz,.81,1.55,m==='science'?'#d4d7c8':m==='lang'?'#cfae88':atelier.oak,m==='lab');atelierChair(tx-s*.76,tz,s,r.c);}
       else{table(tx,tz,.81,1.55,m==='science'?'#c4c6b4':'#cca273');chair(tx-s*.76,tz,s,m==='tech'?'#8aa5be':'#9daf9a');}
       if(m==='tech')laptop(tx,tz,s);else if(m==='science'){b(tx,.99,tz+.23,.17,.32,.16,'#82acac');b(tx,1.20,tz+.23,.087,.11,.08,'#a8c5c6');b(tx,.903,tz-.22,.28,.11,.24,'#cba77e');}else if(m==='art'){b(tx,.853,tz,.50,.025,.42,'#fff5dc');b(tx,.885,tz+.12,.29,.018,.035,c);}else{b(tx,.86,tz+.22,.31,.04,.39,leaf[r.i%leaf.length]);}
     }
-    if(m==='lab')atelierBoard(s,zc);else classBoard(s,zc,c,({science:'LABORATORIUM',lab:'F = m · a',tech:'ALGORYTM',lang:'SŁOWA / WORDS',map:'KIERUNKI ŚWIATA',history:'OŚ CZASU',art:'BARWY I DŹWIĘKI'})[m]);
+    atelierBoard(s,zc,({science:'LABORATORIUM',lab:'F = m · a',tech:'ALGORYTM',lang:'SŁOWA / WORDS',map:'KIERUNKI ŚWIATA',history:'OŚ CZASU',art:'BARWY I DŹWIĘKI'})[m],r.subjects.length===2,rich,m==='lang');
     if(m==='lang')bookcase(s*11.75,zc+3.46,s,1.12);
     if(m==='map'){littleMap(s*7.65,z1-.15,-1);plant(s*12.7,zc+3.26,.84);}
     if(m==='history'){b(s*8.46,1.86,z1-.14,4.24,.065,.055,c,'board');for(let i=0;i<5;i++)b(s*(6.55+.93*i),1.90,z1-.17,.13,.22,.07,leaf[i],'board');}
@@ -464,10 +474,19 @@ function lessonAnnex(id,label,x,z,s,tableX,accent,heading,sub,description){
   point(id,'lesson',label,x,z,1.50,description,id);
   table(tableX,z,.74,1.23,'#d7ba8e',.82);
   b(tableX,.875,z,.69,.020,1.18,accent,'board');
-  const back=tableX+s*.28;
-  for(const dz of [-.50,.50])b(back,1.22,z+dz,.052,.74,.052,P.steel);
-  plaque(back,1.59,z,-s,0,1.23,.31,heading,P.white,accent);
-  plaque(back,1.32,z,-s,0,1.23,.21,sub,P.ink,'#eee4c9');
+  if(id==='german'){
+    // An apron mounted to the existing desk exposes both the main board
+    // and retrieval cards from the approach line. The station is untouched.
+    const front=tableX-s*.33;
+    b(front,.65,z,.07,.35,1.12,accent,'board');
+    plaque(front-s*.045,.70,z,-s,0,1.04,.18,heading,P.white,accent);
+    plaque(front-s*.045,.53,z,-s,0,1.04,.14,sub,P.ink,'#eee4c9');
+  }else{
+    const back=tableX+s*.28;
+    for(const dz of [-.50,.50])b(back,1.22,z+dz,.052,.74,.052,P.steel);
+    plaque(back,1.59,z,-s,0,1.23,.31,heading,P.white,accent);
+    plaque(back,1.32,z,-s,0,1.23,.21,sub,P.ink,'#eee4c9');
+  }
   b(x,.020,z,.91,.012,.90,accent,'floor');b(x,.031,z,.78,.009,.77,'#e6d9bb','floor');
   b(x+s*.36,.039,z,.045,.009,.75,accent,'floor');
 }
@@ -588,8 +607,14 @@ function learningDisplay(x,z,topic,accent,normal=-1){
   b(x,1.28,z+normal*.075,2.22,.043,.14,'#c4a982','furniture');
 }
 function sillGreen(x,z,s,k=1){
-  // Tiny pot on an existing sill, not a freestanding obstacle.
-  b(x,1.39,z,.20*k,.16,.20*k,'#bb956e','plant');b(x,1.53,z,.05,.22,.05,'#648d64','plant');b(x-.025*s,1.63,z+.07,.17*k,.19,.15*k,'#8baa83','plant');b(x+.030*s,1.59,z-.07,.14*k,.15,.15*k,'#658f6c','plant');
+ const base=1.98-.765+.076/2;
+ b(x,base+.009,z,.242*k,.018,.235*k,'#af987b','furniture');
+ Object.assign(artBox(x,base+.091,z,.20*k,.146,.20*k,'#bd926d','furniture'),{shape:'lathe',profile:[[0,.70],[.16,.76],[.91,1],[1,.98]],sides:10});
+ b(x,base+.166,z,.184*k,.016,.184*k,'#725b47','furniture');
+ b(x,base+.238,z,.037,.15,.038,'#648d64','plant');
+ for(const [dx,dz,dy,w,h,d,c] of [[-.042,.062,.326,.15,.14,.12,'#8baa83'],[.053,-.061,.297,.13,.13,.14,'#658f6c']]){
+  b(x+s*dx*k,base+dy,z+dz*k,w*k,h*k,d*k,c,'plant');
+ }
 }
 for(const r of spec){
   const zc=(r.i+.5)*S,back=(r.i+1)*S-.18,s=r.s;
@@ -598,7 +623,7 @@ for(const r of spec){
   if(!['gym','food','library'].includes(r.m)){
     // Roller blind housings and one compact leafy window accent per teaching room.
     for(const dz of [-2.86,2.86])b(s*(W-.19),2.85,zc+dz,.12,.11,1.86,'#d7c8aa','furniture');
-    sillGreen(s*(W-.23),zc-2.30,s);
+    sillGreen(s*(W-.30),zc-2.30,s);
   }
 }
 // Book-club and canteen table settings, tucked entirely within existing desk footprints.
@@ -618,7 +643,7 @@ for(let i=1;i<5;i++)for(const s of [-1,1]){
   for(let j=0;j<3;j++){b(xx-s*.041,2.03,zz+(j-1)*.43,.026,.25,.35,'#f2e8d3','board');b(xx-s*.061,2.07,zz+(j-1)*.43,.012,.08,.22,['#88aba0','#ba9973','#a396b0'][(i+j)%3],'board');}
 }
 // A courtyard pinboard and two subject-club signs. The exhibits have no bearing on the location of the real school.
-plaque(10.0,1.82,.145,0,1,2.78,.52,'ENGLISH CLUB',P.white,'#914f46');plaque(10.0,1.39,.145,0,1,2.52,.31,'Speak a little every day!',P.ink,'#e5d7b8');
+plaque(11.18,1.82,.145,0,1,2.78,.52,'ENGLISH CLUB',P.white,'#914f46');plaque(11.18,1.39,.145,0,1,2.52,.31,'Speak a little every day!',P.ink,'#e5d7b8');
 plaque(-10.0,1.82,.145,0,1,2.78,.52,'KOŁO MAT-FIZ',P.white,'#3f888e');plaque(-10.0,1.39,.145,0,1,2.52,.31,'Zadanie tygodnia • klasa VIII',P.ink,'#e4d7b5');
 plaque(9.0,2.30,41.86,0,-1,2.8,.59,'KLUB CZYTELNIKA',P.white,'#667d96');
 plaque(4.0,3.10,-.18,0,-1,2.66,.44,'WITAJ W GRZE!',P.white,'#567b72');

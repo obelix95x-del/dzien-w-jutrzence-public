@@ -1,5 +1,14 @@
 # Zmiany w projekcie
 
+## v17 — światło, geometria i płynność, 30 grudnia 2026
+
+- Kolejka klatek WebGL 2 ma maksymalnie jeden oczekujący fence przy normalnym renderowaniu live, bez blokowania logiki ruchu. Następna dostępna klatka pokazuje aktualny stan, nie kolejkę starych klatek. Zmiana rozmiaru bufora po zakończeniu poprzedniej klatki; WebGL 1 stosuje ostrożną kadencję bez takiej samej gwarancji kolejki.
+- Wspólny lokalny model oświetlenia sal dla WebGL i Canvas; lampy i okna ograniczone do własnej fikcyjnej przestrzeni/piętra, nie uwzględniamy dekoracyjnego szklenia fasady jako lampy w innej sali. Delikatny gradient jasności oraz spójniejsze odcienie wnętrz bez deklarowania fotorealistycznego GI.
+- Rozszerzony autorski zestaw mebli i okien: 3 przykładowe pracownie, zróżnicowane korony i pnie drzew, czytelniejsze tablice i etykiety, mocowania i stoliki w spójnej stylistyce. 33 fikcyjne postacie, 59 stacji, zachowane collider, rozkład i zapisy.
+- W HUD aktualny kierunek, czytelne informacje o trasie i nazwane regiony. Skok i bieg mają niezależne obszary dotykowe, dostępne nazwy zawierają widoczną etykietę. Podczas utraty grafiki fizyczne poruszanie zostaje wstrzymane, dziennik pozostaje dostępny; po odtworzeniu wznowienie dopiero po przyjętej klatce. Wstrzymanie sterowania i lekcji przy ukryciu oraz BFCache.
+- Ścisłe typy UI core/shell oraz katalogu; osobna kontrola dostępności axe (z ograniczeniami automatycznego testu), rozszerzony profil GPU oraz realne scenariusze obsługi WebGL 1/2 i Canvas.
+- Scalone nowsze zmiany `main` (większy skok, fikcyjna kadra, posiłki i dodatkowy fikcyjny uczeń) z zachowaniem wcześniejszych fundamentów. Sprawdzone pojedyncze naliczenie punktów i zachowanie danych przy odmowie zapisu.
+
 ## v16 — fundamenty i referencyjny przekrój, 30 grudnia 2026
 
 - Klasyczne moduły `ui-core`, `ui-shell`, `ui-journal` i `ui-learning` izolują cykl życia, widoki i naukę od kompozycji w `main.js`. Osobne style dziennika i lekcji pozostają obsługiwane w jednym pliku offline.

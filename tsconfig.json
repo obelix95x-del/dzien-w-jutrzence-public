@@ -19,6 +19,9 @@
     "dist/teacher-help.js",
     "dist/faculty.js",
     "dist/classroom.js",
-    "types/catalog.d.ts"
+    "types/catalog.d.ts",
+    "dist/ui-core.js",
+    "dist/ui-shell.js",
+    "types/ui.d.ts"
   ]
 }

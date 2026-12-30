@@ -22,16 +22,16 @@ check({w:.54,h:.40,d:.54,shape:'lathe',profile:[[0,.67],[.1,.72],[.87,1],[1,.98]
 check({w:.055,h:.71,d:.055,shape:'lathe',profile:[[0,.9],[1,1]],sides:8},32);
 for(const shape of [{shape:'bevel',bevel:4},{shape:'bevel',bevel:0},{shape:'lathe',profile:[[0,1],[0,1]]},{shape:'lathe',profile:[[0,1],[1,1]],sides:999}])assert(!emitShape({w:1,h:1,d:1,...shape},1,()=>{throw Error('emits invalid shape')}));
 console.log('Primitive contract: valid outward closed topology, bounded extents, default/fallback validation.');
-// The first authored fixture is limited to one classroom's focal props.
+// Three focal classrooms, small sill plants and tree trunks use the bounded authored kit.
 // No runtime asset or detail-level mutation is needed to reproduce this data.
 global.window=global;require('../dist/faculty.js');require('../dist/world.js');
 const authored=SchoolWorld.boxes.filter(box=>box.shape);
-assert.equal(authored.length,28);
+assert.equal(authored.length,78);
 let triangles=0;
 for(const box of authored){
  let n=0;assert(emitShape(box,1,()=>n++));triangles+=n/3;
 }
-assert(triangles<=1050,'focal authored topology budget exceeded');
+assert.equal(triangles,3568,'bounded shared art kit topology');
 // Art-only geometry from v16 (338bd87), after the deliberate upstream
 // support-staff addition (1ba4e6a, exact 3 actors and 2 new interactions;
 // bufet label), followed by one fictional student and one station (f08501c).
@@ -48,4 +48,4 @@ const golden={
 };
 for(const [key,expected] of Object.entries(golden))
  assert.equal(createHash('sha256').update(JSON.stringify(SchoolWorld[key])).digest('hex'),expected,key+' changed in art-only checkpoint');
-console.log('28 authored shapes; 1040 triangles; approved 33-actor/59-station semantic baseline preserved.');
+console.log('78 authored shapes; 3568 triangles; approved 33-actor/59-station semantic baseline preserved.');

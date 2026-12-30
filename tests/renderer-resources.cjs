@@ -2,12 +2,14 @@
 // the CPU rasterizer; a real browser is still needed for shader compilation.
 'use strict';
 const assert = require('node:assert/strict');
+require('../dist/render-lighting.js');
+require('../dist/render-pacer.js');
 require('../dist/renderer.js');
 
 function fixture(mode) {
   const handles = new Map(), events = new Map(), stats = { uploads: [], pointers: 0, draws: [], fields: [], dynamic: [] };
   let id = 0, deletes = 0, bytes = 0;
-  let activeBuffer,activeVAO=null;const elements=new Map(),storage=new Map();
+  let activeBuffer,activeVAO=null,syncResult=11;const elements=new Map(),storage=new Map();
   const make = kind => { const h = {kind, id: ++id}; handles.set(h, kind); return h; };
   const drop = (kind,h) => {
     assert.equal(handles.get(h), kind, 'deleted an invalid '+kind);
@@ -15,7 +17,7 @@ function fixture(mode) {
   };
   const gl = {
     MAX_VIEWPORT_DIMS: 1, MAX_TEXTURE_SIZE: 2, MAX_RENDERBUFFER_SIZE: 3,
-    FRAMEBUFFER_COMPLETE: 4, ARRAY_BUFFER: 5,ELEMENT_ARRAY_BUFFER: 6, UNSIGNED_SHORT: 7, DYNAMIC_DRAW: 8, getParameter(n) { return n===1?[4096,4096]:2048; },
+    FRAMEBUFFER_COMPLETE: 4, ARRAY_BUFFER: 5,ELEMENT_ARRAY_BUFFER: 6, UNSIGNED_SHORT: 7, DYNAMIC_DRAW: 8,SYNC_GPU_COMMANDS_COMPLETE: 10,TIMEOUT_EXPIRED:11,ALREADY_SIGNALED:12,CONDITION_SATISFIED:13,WAIT_FAILED:14, getParameter(n) { return n===1?[4096,4096]:2048; },
     getShaderParameter:()=>true, getProgramParameter:()=>true,
     checkFramebufferStatus:()=>4,
     getAttribLocation:(_,n)=>['aPos','aUV','aNormal','aColor','aKind','aAO','aBone'].indexOf(n),
@@ -35,7 +37,12 @@ function fixture(mode) {
     'bindTexture','texImage2D','texParameteri','bindFramebuffer','framebufferTexture2D','bindRenderbuffer','framebufferRenderbuffer',
     'renderbufferStorage','enable','disable','clearColor','clear','viewport','depthFunc','enableVertexAttribArray','disableVertexAttribArray',
     'activeTexture','drawArrays','uniform1f','uniform2f','uniform3f','uniform4f','uniform1i','uniform4fv','uniform2fv','uniform3fv','pixelStorei'])gl[name]=()=>{};
-  if(mode==='webgl2')gl.bindVertexArray=v=>{activeVAO=v;};
+  if(mode==='webgl2'){
+   gl.bindVertexArray=v=>{activeVAO=v;};
+   gl.fenceSync=(kind,flags)=>{assert.equal(kind,10);assert.equal(flags,0);return make('Sync');};
+   gl.clientWaitSync=(h,flags,timeout)=>{assert.equal(handles.get(h),'Sync');assert.equal(flags,0);assert.equal(timeout,0);return syncResult;};
+   gl.deleteSync=h=>drop('Sync',h);gl.flush=()=>{};
+  }
   gl.drawArrays=(_,start,count)=>stats.draws.push(count);
   gl.drawElements=(_,count,type,offset)=>{
    assert.equal(type,7);assert.equal(offset,0);const data=storage.get(elements.get(activeVAO));
@@ -44,12 +51,13 @@ function fixture(mode) {
   };
   gl.texImage2D=(target,level,internal,w,h,border,format,type,data)=>{if(data instanceof Uint8Array)stats.fields.push({w,h,data});};
   gl.uniform2fv=(name,v)=>{if(name==='uFeet[0]')stats.feet=Array.from(v);};
+  gl.uniform3f=(name,x,y,z)=>{if(name==='uEye')stats.eye=[x,y,z];};
   const canvas = {
     clientWidth: 320, clientHeight: 200, width: 0,height: 0,
     getContext:(type)=>type===(mode==='webgl2'?'webgl2':'webgl')?gl:null,
     addEventListener:(type,fn)=>events.set(type,fn), removeEventListener:(type)=>events.delete(type),
   };
-  return {canvas,events,stats,handles,get deletes(){return deletes;},get bytes(){return bytes;}};
+  return {canvas,events,stats,handles,finish(){syncResult=12;},get deletes(){return deletes;},get bytes(){return bytes;}};
 }
 const world = {boxes:[
   {kind:'wall',x:0,y:1,z:4,w:1,h:2,d:1,color:'#aaa'},
@@ -154,5 +162,41 @@ for(const mode of ['webgl2','oes','manual']) {
     assert.equal(f.stats.dynamic.length,before,'portrait gallery must suppress support nameplates');
     r.dispose();assert.equal(f.handles.size,0,'nameplate atlas/buffers leaked');
   }finally{delete global.document;}
+}
+// Integration: a live frame holds a real renderer-resize request until its
+// sync signals. The caller supplies the newest camera, not an enqueued pose.
+{
+ const f=fixture('webgl2'), camera={x:0,y:1.55,z:0,pitch:0,yaw:0};
+ const r=SchoolRenderer.create(f.canvas,world);
+ assert.equal(r.renderFrame(camera),'drawn');
+ const draws=f.stats.draws.length,w=f.canvas.width;
+ r.setQuality('high');r.setDaylight('08:00');r.setReducedMotion(true);f.canvas.clientWidth=420;r.resize();
+ assert.equal(f.canvas.width,w,'backing surface changed while the prior frame is pending');
+ for(let i=0;i<10;i++)assert.equal(r.renderFrame({...camera,x:i}),'deferred');
+ assert.equal(f.stats.draws.length,draws);assert.equal(r.getRenderStats().inFlight,true);
+ f.finish();assert.equal(r.renderFrame({...camera,x:11}),'drawn');
+ assert(f.canvas.width>w);assert.equal(r.getRenderStats().completed,1);
+ assert.deepEqual(f.stats.eye,[11,camera.y,camera.z],'renderer must accept newest camera, not an old deferred pose');
+ // Diagnostic draws replace the completion marker, not accumulate handles.
+ r.render({...camera,x:12});assert.equal([...f.handles.values()].filter(k=>k==='Sync').length,1);
+ assert.equal(r.getRenderStats().inFlight,true);
+ f.handles.clear();f.events.get('webglcontextlost')({preventDefault(){}});
+ assert.equal(r.renderFrame(camera),'unavailable');f.events.get('webglcontextrestored')();assert.equal(r.renderFrame(camera),'drawn');
+ assert.equal(r.getQuality(),'high');assert.equal(r.getDaylight(),'08:00');assert.equal(r.getReducedMotion(),true);
+ assert.equal(r.getRenderStats().submitted,1,'restore begins a fresh gate epoch');
+ r.dispose();assert.equal(f.handles.size,0);
+}
+// A room-bearing scene uses the packed RGBA field, while the pure portrait
+// fixture above remains on its original single-channel contact texture.
+{
+ const f=fixture('webgl2'), camera={x:0,y:1.55,z:0,pitch:0,yaw:0};
+ const indoors={boxes:[{kind:'floor',x:0,y:0,z:4,w:4,h:.1,d:4,color:'#abc'},
+  {kind:'light',x:0,y:3,z:4,w:1,h:.08,d:.4,color:'#fff'}],
+  rooms:[{id:'room',x:0,z:4,w:4,d:4}],npcs:[]};
+ const r=SchoolRenderer.create(f.canvas,indoors);r.render(camera);
+ const field=f.stats.fields[0];assert.equal(field.data.length,field.w*field.h*4);
+ assert(field.data.some((v,i)=>i%4===1&&v>150),'no practical light energy in uploaded field');
+ assert(field.data.some((v,i)=>i%4===3&&v===255),'missing interior mask');
+ r.dispose();assert.equal(f.handles.size,0);
 }
 console.log('Renderer lifecycle: native VAO, OES and manual layouts passed; lazy foliage, shadow bake, context restore and disposal.');

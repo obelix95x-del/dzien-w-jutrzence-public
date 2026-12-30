@@ -64,7 +64,7 @@ async function startWithoutFirstFrame(page) {
   await page.locator('#menu-modal').waitFor({state:'hidden'});
   console.log('Keyboard startup: single M opens Atlas while first animation frame is held');
 }
-async function testEntry(browser, name, url, touch, deep) {
+async function testEntry(browser, name, url, touch, deep, requestedBackend='webgl2') {
   const ctx = await browser.newContext({viewport: touch ? {width: 390, height: 844} : {width: 960, height: 640},
     isMobile: touch, hasTouch: touch, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: 'pl-PL'});
   const page = await ctx.newPage();
@@ -78,6 +78,12 @@ async function testEntry(browser, name, url, touch, deep) {
   page.on('requestfailed', req => errors.push(`Failed: ${req.url()} (${req.failure()?.errorText})`));
   page.on('response', r => {if (r.status() >= 400) errors.push(`HTTP ${r.status()}: ${r.url()}`);});
   page.on('request', req => requests.push(req.url()));
+  if(requestedBackend==='webgl1')await page.addInitScript(()=>{
+    // Simulate an unavailable WebGL2 context; the actual WebGL1 driver and
+    // renderer still compile/draw real frames. This is not an older-device test.
+    const get=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};
+  });
   // Observe durable simulation writes without replacing storage semantics.
   await page.addInitScript(()=>{
     const write=Storage.prototype.setItem;
@@ -104,7 +110,7 @@ async function testEntry(browser, name, url, touch, deep) {
     await page.goto(url); await ready();
     const mode = await page.evaluate(() => SchoolGame.renderer.mode);
     console.log(`${name}: opened ${mode}`);
-    assert.match(mode, /^WebGL/, 'GPU path must render, not silently use the CPU fallback');
+    assert.equal(mode,requestedBackend==='webgl1'?'WebGL 1':'WebGL 2','Requested GPU path must render, not silently use another backend');
     await assertFit(); await snapshot(page, name+'-home');
     assert(await id('start-btn').isVisible());
     await click(id('character-gallery-btn'));
@@ -263,7 +269,7 @@ async function testConflictAndFallback(url) {
     if (!process.env.QA_BUNDLE) execFileSync(process.env.PYTHON || (process.platform==='win32'?'python':'python3'), [path.join(root,'build_offline.py'),'--output',file], {stdio:'inherit'});
     await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
     const selected = process.env.QA_CASE;
-    if (selected && !['http-desktop','standalone-touch','dist-file','conflict'].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
+    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict'].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
     if(selected!=='conflict') {
       browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
         args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});
@@ -271,6 +277,7 @@ async function testConflictAndFallback(url) {
       if(!selected||selected==='http-desktop') await testEntry(browser,'http-desktop',`http://127.0.0.1:${server.address().port}/index.html`,false,true);
       if(!selected||selected==='standalone-touch') await testEntry(browser,'standalone-touch',pathToFileURL(file).href,true,true);
       if(!selected||selected==='dist-file') await testEntry(browser,'dist-file',pathToFileURL(path.join(dist,'index.html')).href,false,false);
+      if(!selected||selected==='webgl1-file') await testEntry(browser,'webgl1-file',pathToFileURL(path.join(dist,'index.html')).href,false,false,'webgl1');
       await browser.close(); browser=null;
     }
     if(!selected||selected==='conflict') await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`);

@@ -108,3 +108,14 @@ test('mixed touch/gamepad: touch guide owns input until released; stick must ret
   win.send('pointerup',{pointerId:17});tick(15);assert.equal(p.getNavigationStatus().active,false);assert.equal(p.camera.x,0);
   controller.axes[0]=0;tick();controller.axes[0]=1;tick(20);assert(p.camera.x>.1);p.dispose();
 });
+test('touch control accessible names retain their visible labels in every guide state',()=>{
+  const {p,pad,win}=rig();
+  const sprint=pad.children.find(el=>el.className==='school-sprint-btn');
+  const guide=pad.children.find(el=>el.className==='school-guide-wrap').children[0];
+  const matches=el=>assert(el['aria-label'].startsWith(el.textContent),el.textContent+' missing from name');
+  assert.equal(sprint.textContent,'Bieg');matches(sprint);
+  p.setNavigationTarget(point);assert.equal(guide.textContent,'Prowadź');matches(guide);
+  guide.send('pointerdown',{pointerId:19,button:0});assert.equal(guide.textContent,'Prowadzę…');matches(guide);
+  win.send('pointerup',{pointerId:19});assert.equal(guide.textContent,'Prowadź');matches(guide);
+  p.dispose();
+});

@@ -26,9 +26,9 @@ function studio(){
  return {boxes,npcs:actors,rooms:[],signs:[],floorZones:[]};
 }
 const preview=studio();
-let r=null,canvas=null,raf=0,pending=false,observer=null,dirty=true,last=0,walking=false,walkStart=0,drag=null;
+let r=null,canvas=null,raf=0,pending=false,observer=null,dirty=true,unavailable=false,last=0,walking=false,walkStart=0,drag=null;
 function schedule(){
- if(r&&dialog.open&&!pending&&!d.hidden){
+ if(r&&dialog.open&&!pending&&!d.hidden&&!unavailable){
   pending=true;raf=requestAnimationFrame(frame);
  }
 }
@@ -40,11 +40,21 @@ function frame(now){
  if(dirty||(walking&&now-last>=50)){
   const p=actors[Number(select.value)]||actors[0];
   const portrait=zoom.value==="portrait", h=window.SchoolCharacterProfiles?.get(p)?.height||1.72, camera={x:0,y:portrait?h*.90:h*.52,z:portrait?-0.68:-Math.max(1.98,h*1.25),yaw:0,pitch:0,floor:0};
-  try{r.render(camera,[{...p,yaw:Math.PI+Number(angle.value)*Math.PI/180,walkPhase:walking?(now-walkStart)*.006:0,walkBlend:walking?.88:0}],now/1000);last=now;dirty=false;}catch(e){error.hidden=false;error.textContent="Nie udało się wyświetlić modelu w galerii.";stop();return;}
+  try{
+   const pose=[{...p,yaw:Math.PI+Number(angle.value)*Math.PI/180,walkPhase:walking?(now-walkStart)*.006:0,walkBlend:walking?.88:0}];
+   const outcome=typeof r.renderFrame==="function"?r.renderFrame(camera,pose,now/1000):(r.render(camera,pose,now/1000),"drawn");
+   if(outcome==="drawn"){last=now;dirty=false;error.hidden=true;}
+   else if(outcome==="deferred"){dirty=true;schedule();return;}
+   else{
+    dirty=true;unavailable=true;error.hidden=false;
+    error.textContent="Podgląd 3D chwilowo niedostępny. Możesz zmienić ustawienia lub zamknąć galerię.";
+    return;
+   }
+  }catch(e){error.hidden=false;error.textContent="Nie udało się wyświetlić modelu w galerii.";stop();return;}
  }
  if(walking)schedule();
 }
-function stop(){if(raf)cancelAnimationFrame(raf);raf=0;pending=false;observer?.disconnect();observer=null;r?.dispose?.();r=null;canvas?.remove();canvas=null;drag=null;walking=false;if(walk){walk.setAttribute("aria-pressed","false");walk.textContent="Pokaż chód";}}
+function stop(){if(raf)cancelAnimationFrame(raf);raf=0;pending=false;observer?.disconnect();observer=null;r?.dispose?.();r=null;canvas?.remove();canvas=null;drag=null;walking=false;unavailable=false;if(walk){walk.setAttribute("aria-pressed","false");walk.textContent="Pokaż chód";}}
 function open(){
  if(dialog.open)return;
  dialog.showModal();mount();
@@ -52,7 +62,13 @@ function open(){
 function mount(){
  error.hidden=true;changed();
  canvas=d.createElement("canvas");canvas.setAttribute("aria-label","Podgląd trójwymiarowej postaci");stage.replaceChildren(canvas);
- try{r=SchoolRenderer.create(canvas,preview);canvas.addEventListener("webglcontextrestored",invalidate);r.setQuality?.("high");r.setDaylight?.(light?.value||"10:30");r.setReducedMotion?.(true);r.resize();dirty=true;observer=typeof ResizeObserver==="function"?new ResizeObserver(()=>{r?.resize();invalidate();}):null;observer?.observe(stage);invalidate();}
+ try{r=SchoolRenderer.create(canvas,preview);canvas.addEventListener("webglcontextlost",()=>{
+  dirty=true;unavailable=true;if(pending)cancelAnimationFrame(raf);pending=false;raf=0;
+  error.hidden=false;error.textContent="Podgląd 3D chwilowo niedostępny.";
+ });
+ canvas.addEventListener("webglcontextrestored",()=>{
+  unavailable=false;if(walking)walkStart=performance.now();invalidate();
+ });r.setQuality?.("high");r.setDaylight?.(light?.value||"10:30");r.setReducedMotion?.(true);r.resize();dirty=true;observer=typeof ResizeObserver==="function"?new ResizeObserver(()=>{r?.resize();invalidate();}):null;observer?.observe(stage);invalidate();}
  catch(e){stop();error.hidden=false;error.textContent="Podgląd 3D jest niedostępny w tej przeglądarce. Możesz nadal korzystać z gry.";}
 }
 trigger.addEventListener("click",open);

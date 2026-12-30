@@ -30,3 +30,11 @@
 ## Granice raportowania
 
 Nie deklarujemy najlepszej gry na rynku, braku wszystkich błędów, fizycznego GPU/telefonu, safari czy pełnego WCAG, jeśli wykonano tylko kontrolowane testy programowe. Testy w chmurze służą porównaniom tego samego środowiska. Zmiana graficzna musi przejść rzeczywiste renderowanie i kontrolę świata, nie tylko screenshot z makiety. Każdy etap ma wyraźny punkt kontrolny i instrukcję odtworzenia.
+
+## Aktualizacja kierunku po v16
+
+W publicznym repozytorium pojawiły się niezależne zmiany z `main`. Dwie integracje w gałęzi rozwojowej zachowały większy skok, nowy posiłek i cztery dodatkowe fikcyjne postacie (33 awatary/59 stacji). Szczegóły: [UPSTREAM_INTEGRATION](UPSTREAM_INTEGRATION.md). Lokalny checkpoint v16.1 ma 26 zestawów Node i 7 scenariuszy przeglądarkowych; poprawka skrótu M z v16 przeszła też zdalny GitHub CI. Nie nadpisano `main`.
+
+Przed dalszą zmianą shaderów odseparowany pomiar 0406732 wykazał koszt kolejki programowego GPU: w dwóch przebiegach bez bramki renderu 32–33 zaakceptowane klatki w oknie testu i 18,3–19,8 s późniejszego wymuszonego odczytu diagnostycznego po otwarciu menu. Wariant ograniczający WebGL 2 do jednego oczekującego fence przyjął 8 klatek, a odczyt trwał 0,33–0,78 s. Pomiar potwierdza zasadność ograniczania kolejki w tym środowisku, nie gwarantuje wydajności na fizycznym GPU. WebGL 1 nie oferuje tej samej gwarancji; zachowujemy ostrożniejszą kadencję. Symulacja nie może czekać na GPU.
+
+Etap grafiki zawiera tylko jawnie zweryfikowany zestaw: oryginalne archetypy mebli i okien, spójne światło ograniczone do fikcyjnych sal, wykrycie krawędzi i czytelność etykiet. Przed kolejnymi zmianami oceniamy rzeczywistą liveness po zmianie jakości, kontekstu i ekranu, różnice CPU/GPU oraz wszystkie udostępnione scenariusze gameplay.

@@ -15,9 +15,11 @@ const width = Number(process.env.QA_PROFILE_WIDTH || 720);
 const height = Number(process.env.QA_PROFILE_HEIGHT || 480);
 const hardware = process.env.QA_PROFILE_HARDWARE === '1';
 const qualities = (process.env.QA_PROFILE_QUALITIES || 'eco,balanced,high').split(',');
+const scenes=(process.env.QA_PROFILE_SCENES || 'spawn,facade,classroom').split(',');
 assert(['webgl2','webgl1','canvas'].includes(backend));
 assert([frames,width,height].every(Number.isInteger) && frames>=3 && frames<=120 && width>=320 && height>=200 && width<=3840 && height<=2160);
 assert(qualities.length && qualities.every(x=>['eco','balanced','high'].includes(x)));
+assert(scenes.length&&scenes.every(x=>['spawn','facade','classroom'].includes(x)));
 const files=fs.readdirSync(dist,{recursive:true,withFileTypes:true}).filter(x=>x.isFile())
   .map(x=>path.relative(dist,path.join(x.parentPath,x.name))).sort();
 const sha=crypto.createHash('sha256');
@@ -87,7 +89,7 @@ function expectedMode(mode){assert.match(mode,backend==='canvas'?/^Canvas/:backe
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true,args});
   const fixed=await openPage(browser);
   let statics;
-  try {statics=await fixed.page.evaluate(async ({frames,qualities})=>{
+  try {statics=await fixed.page.evaluate(async ({frames,qualities,scenes})=>{
     const game=SchoolGame,r=game.renderer,canvas=document.querySelector('#game'),audit=window.__qaProfile;
     // Test-only presentation of the actual canvas. No user state is mutated.
     document.getElementById('start-screen').hidden=true;
@@ -113,7 +115,7 @@ function expectedMode(mode){assert.match(mode,backend==='canvas'?/^Canvas/:backe
     const copy=()=>({...audit});
     const cases=[{name:'spawn',...game.player.camera},
       {name:'facade',x:0,z:-10.65,y:1.6,yaw:0,pitch:.25},
-      {name:'classroom',x:-4.3,z:2.4,y:1.6,yaw:-1.33,pitch:-.1}];
+      {name:'classroom',x:-4.3,z:2.4,y:1.6,yaw:-1.33,pitch:-.1}].filter(c=>scenes.includes(c.name));
     const readback=()=>{if(gl)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,blank);};
     r.setReducedMotion(true);r.setDaylight('08:00');
     const rows=[];
@@ -146,16 +148,28 @@ function expectedMode(mode){assert.match(mode,backend==='canvas'?/^Canvas/:backe
         draws:count('draws'),triangles:count('triangles'),uploads:count('uploads'),uploadBytes:count('uploadBytes'),bufferBytes:gl?after.bufferBytes:null});
     }
     return {mode:r.mode,gpu,gpuTimer:!!(nativeQuery||legacyQuery),...stat,rows,peakBufferBytes:gl?audit.peakBufferBytes:null};
-  },{frames,qualities});expectedMode(statics.mode);assert.deepEqual(fixed.errors,[]);
+  },{frames,qualities,scenes});expectedMode(statics.mode);assert.deepEqual(fixed.errors,[]);
   }finally{await fixed.context.close();}
   // Separate new context: ordinary game entry, no sync readback/timer instrumentation.
   const live=await openPage(browser);
   let cadence;
   try {
     await live.page.evaluate(()=>{
-      const g=SchoolGame,results=window.__qaCadence={renderStart:[],renderMs:[],updateMs:[],longTasks:[],heapStart:null};
-      const render=g.renderer.render,update=g.player.update;
-      g.renderer.render=function(...args){const start=performance.now();results.renderStart.push(start);try{return render.apply(this,args);}finally{results.renderMs.push(performance.now()-start);}};
+      const g=SchoolGame,method=typeof g.renderer.renderFrame==='function'?'renderFrame':'render';
+      const results=window.__qaCadence={method,renderStart:[],renderMs:[],submittedStart:[],submittedMs:[],deferred:0,unavailable:0,updateMs:[],longTasks:[],heapStart:null,
+        pipelineStart:g.renderer.getRenderStats?.()??null};
+      const render=g.renderer[method],update=g.player.update;
+      g.renderer[method]=function(...args){
+        const start=performance.now();results.renderStart.push(start);
+        let status;
+        try{status=render.apply(this,args);return status;}
+        finally{
+          const elapsed=performance.now()-start;results.renderMs.push(elapsed);
+          if(method==='render'||status==='drawn'){results.submittedStart.push(start);results.submittedMs.push(elapsed);}
+          else if(status==='deferred')results.deferred++;
+          else results.unavailable++;
+        }
+      };
       g.player.update=function(...args){const start=performance.now();try{return update.apply(this,args);}finally{results.updateMs.push(performance.now()-start);}};
       if(window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
         new PerformanceObserver(list=>results.longTasks.push(...list.getEntries().map(e=>({start:e.startTime,duration:e.duration})))).observe({type:'longtask'});results.hasLongTasks=true;
@@ -164,21 +178,24 @@ function expectedMode(mode){assert.match(mode,backend==='canvas'?/^Canvas/:backe
     });
     await live.page.locator('#start-btn').click();
     // Fixed sampling window or sample count, not a threshold that fails slow hardware.
-    await live.page.waitForFunction(n=>__qaCadence.renderStart.length>=n || performance.now()-__qaCadence.startTime>12000,frames,{timeout:90000});
+    await live.page.waitForFunction(n=>__qaCadence.submittedStart.length>=n || performance.now()-__qaCadence.startTime>12000,frames,{timeout:90000});
     await live.page.locator('#menu-btn').click();
     await live.page.locator('#menu-modal').waitFor({state:'visible'});
-    const mark=await live.page.evaluate(()=>__qaCadence.renderStart.length);
+    const mark=await live.page.evaluate(()=>[__qaCadence.renderStart.length,__qaCadence.submittedStart.length]);
     await live.page.waitForTimeout(500);
     cadence=await live.page.evaluate(mark=>{
-      const d=__qaCadence;return {...d,heapEnd:performance.memory?.usedJSHeapSize??null,pausedFrames:d.renderStart.length-mark};
+      const d=__qaCadence;return {...d,heapEnd:performance.memory?.usedJSHeapSize??null,pipelineEnd:SchoolGame.renderer.getRenderStats?.()??null,pausedAttempts:d.renderStart.length-mark[0],pausedSubmitted:d.submittedStart.length-mark[1]};
     },mark);
     assert.deepEqual(live.errors,[]);
   }finally{await live.context.close();}
   const result={revisionDigest:digest,files:files.length,browser:browser.version(),requestedBackend:backend,
     requestedSoftware:backend!=='canvas'&&!hardware,viewport:[width,height],warmFrames:frames,warmupPerCase:3,bootMs:{static:fixed.bootMs,live:live.bootMs},
     ...statics,rows:statics.rows.map(row=>({...row,cold:round(row.cold),submit:quantiles(row.submit),synchronized:row.synchronized?quantiles(row.synchronized):null,gpuTimes:row.gpuTimes?quantiles(row.gpuTimes):null})),
-    live:{renderCadence:quantiles(cadence.renderStart.slice(1).map((t,i)=>t-cadence.renderStart[i])),renderSubmit:quantiles(cadence.renderMs),simulationSubmit:quantiles(cadence.updateMs),
-      pausedFramesIn500ms:cadence.pausedFrames,longTask:cadence.hasLongTasks?quantiles(cadence.longTasks.map(x=>x.duration)):null,heapStartApprox:cadence.heapStart,heapEndApprox:cadence.heapEnd}};
+    live:{method:cadence.method,attempts:cadence.renderStart.length,submitted:cadence.submittedStart.length,deferred:cadence.deferred,unavailable:cadence.unavailable,
+      attemptCadence:quantiles(cadence.renderStart.slice(1).map((t,i)=>t-cadence.renderStart[i])),submittedCadence:quantiles(cadence.submittedStart.slice(1).map((t,i)=>t-cadence.submittedStart[i])),
+      attemptSubmitMs:quantiles(cadence.renderMs),acceptedSubmitMs:quantiles(cadence.submittedMs),simulationSubmit:quantiles(cadence.updateMs),
+      pausedAttemptsIn500ms:cadence.pausedAttempts,pausedSubmittedIn500ms:cadence.pausedSubmitted,pipelineStart:cadence.pipelineStart,pipelineEnd:cadence.pipelineEnd,
+      longTaskSupported:cadence.hasLongTasks,longTaskCount:cadence.hasLongTasks?cadence.longTasks.length:null,longTask:cadence.hasLongTasks?quantiles(cadence.longTasks.map(x=>x.duration)):null,heapStartApprox:cadence.heapStart,heapEndApprox:cadence.heapEnd}};
   console.log(JSON.stringify(result,null,2));
  }finally{await browser?.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

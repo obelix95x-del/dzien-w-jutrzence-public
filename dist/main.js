@@ -13,8 +13,9 @@ function teacherAttribution(id,teacherKey){
  const names=facultyText(id),selected=teacherKey&&world.interactables.find(i=>i.kind==="teacher"&&i.id===teacherKey);
  return '<div class="teacher-attribution"><span class="faculty-role">Kadra przedmiotu • w fikcyjnej grze</span><strong>'+safe(names||"Nie ustalono w fikcyjnej grze")+'</strong>'+(selected?'<span class="teacher-symbolic-label">Wybrany symboliczny awatar: '+safe(selected.staffName)+'</span>':'')+'<small>Materiały i postacie w grze są fikcyjne. Nie oznacza to potwierdzenia obsady klasy VIII.</small></div>';
 }
-const screen=SchoolShell.createScreen({document,window});
-let toastTimer,rendered=false,last=performance.now(),lastHUD=0,selectedTarget=null,gymWorkshop=null;
+const screen=SchoolShell.createScreen({document,window}),scene=SchoolShell.createSceneGate();
+let renderUnavailable=false,pageSuspended=false,disposed=false;
+let toastTimer,last=performance.now(),lastHUD=0,selectedTarget=null,gymWorkshop=null;
 
 let floorTimer;
 let muted=false,soundVolume=.75,ambientSound=true,voiceAnnouncements=false,classroomRate=9,autoAdvance=false,controlPrefs={},qualityPrefs="balanced",motionPrefs=null,poseCache=null,poseSnapshot=null,poseProtected=false,lastPoseSave=0;
@@ -63,13 +64,19 @@ function updateSteps(){const p=player.camera;if(previousPosition&&canInput()){co
 function toast(text){const el=$("toast");el.textContent=text;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3200);}
 let renderer;
 try {renderer=SchoolRenderer.create(canvas,world);}catch(error){console.error(error);toast("Nie udało się uruchomić grafiki 3D.");return;}
-const canInput=()=>screen.running&&!screen.modal;
+const canInput=()=>screen.running&&!screen.modal&&!renderUnavailable&&!pageSuspended&&!disposed&&!document.hidden;
 const player=SchoolPlayer.create(canvas,world,{onInteract:interact,onMap:()=>showMenu("atlas"),onPause:()=>{if(!screen.running)return;if(screen.modal)closeModal();else showMenu();},onToast:toast,canInput});
 player.setSettings?.(controlPrefs);
 renderer.setQuality?.(qualityPrefs);
 renderer.setReducedMotion?.(motionPrefs);
 player.setReducedMotion?.(motionPrefs);
 if(sim.persistence==="saved"&&poseCache)player.restorePose?.(poseCache);
+function syncPlayerInput(){
+ const enabled=canInput();
+ player.setActive(enabled);
+ $("touch-pad").inert=!enabled;
+ if(!enabled){$("interact-hint").hidden=true;previousPosition=null;footDistance=0;}
+}
 const SAVE_WARNINGS = Object.freeze({
  protected: "Istniejący zapis jest nieczytelny lub pochodzi z nowszej wersji. Nie nadpiszemy go. Możesz grać bez zapisu.",
  conflict: "W innej karcie zmienił się zapis. Pobierz kopię tej sesji w ustawieniach dziennika, a następnie odśwież stronę.",
@@ -124,23 +131,27 @@ function updateHUD(){
  $("xp-label").textContent=(s.xp??0)+" XP";
  $("location-label").textContent=locationText();
  if(screen.modal){$("interact-hint").hidden=true;return;}
- let goal=s.mode==="free"?"Odkrywaj szkołę i wybieraj lekcje":phase()==="break"?(c?.breakTitle||"Przerwa")+(c?.durationMinutes?" • "+c.durationMinutes+" min":"")+" — odpocznij lub przejdź dalej":phase()==="done"?"Dzień zakończony — zobacz dziennik":c?"Następna lekcja: "+label(c.subject):"Lekcje zakończone";
  const target=selectedTarget||(s.mode==="school"&&phase()==="lesson"&&c?world.interactables.find(i=>i.kind==="lesson"&&i.subject===c.subject):null);
  player.setNavigationTarget?.(target);
- if(target){
- if(player.getNear()?.id!==target.id){const route=screen.modal?null:player.getRoute?.(target);
- const next=route?.next;goal=selectedTarget?"Cel: "+target.label:goal;
- if(route?.needsStairs){goal+=" • "+(route.via?.label||"Schody");if(player.getNear()?.id===route.via?.id){goal="E · "+route.via.label;}}
- if(next&&Number.isFinite(route.distance)){const dir=Math.atan2(next.x-player.camera.x,next.z-player.camera.z)-player.camera.yaw;const norm=Math.atan2(Math.sin(dir),Math.cos(dir));const marker=Math.abs(norm)<.5?"prosto":Math.abs(norm)>2.35?"zawróć":norm>0?"w prawo":"w lewo";goal+=" • "+Math.ceil(route.distance)+" m · "+marker;}
- else goal+=" • szukaj oznaczeń sali";}else goal="E · "+target.label;}
- $("goal-label").textContent=goal;
  const near=canInput()?player.getNear():null;
+ const route=target&&near?.id!==target.id?player.getRoute?.(target):null;
+ const model=SchoolUI.routeView({
+  mode:s.mode,phase:phase(),explicit:!!selectedTarget,target,nearId:near?.id??null,
+  route,camera:player.camera,breakTitle:c?.breakTitle,breakMinutes:c?.durationMinutes
+ });
+ for(const [id,value] of [["goal-kicker",model.kicker],["goal-label",model.title],["route-detail",model.detail]]){
+  const node=$(id);if(node.textContent!==value)node.textContent=value;
+ }
+ const atlas=$("atlas-btn"),direction=$("route-arrow"),hasAngle=model.angle!==null;
+ atlas.dataset.route=model.kind;direction.toggleAttribute("hidden",!hasAngle);$("route-compass").toggleAttribute("hidden",hasAngle);
+ if(hasAngle)direction.style.transform="rotate("+Math.round(model.angle)+"deg)";
+
  $("goal-label").closest(".goal-chip")?.classList.toggle("is-teacher",target?.kind==="teacher"||near?.kind==="teacher");
  $("interact-btn").classList.toggle("is-teacher",near?.kind==="teacher");
  $("interact-hint").hidden=!near;
  if(near){
- const btn=$("interact-btn");btn.textContent="E · "+near.label;
- btn.setAttribute("aria-label","Wejdź w interakcję: "+near.label);
+ const btn=$("interact-btn"),caption=btn.querySelector("span");if(caption.textContent!==near.label)caption.textContent=near.label;
+ btn.setAttribute("aria-label",near.label+" — interakcja. Klawisz E.");
  }
 }
 function releasePointer(){try{if(document.pointerLockElement)document.exitPointerLock();}catch{}}
@@ -149,21 +160,21 @@ function showModal(which){
  if(!screen.running)return;
  learning.disposeClassroom();disposeWorkshop();clearTimeout(toastTimer);
  $("toast").hidden=true;player.clearInput?.();releasePointer();
- screen.change(which);player.setActive(false);showScreen();screen.focusDialog();
+ screen.change(which);showScreen();syncPlayerInput();screen.focusDialog();
 }
 function closeModal(restoreOpener=false){
  if(!screen.modal)return;
  if(restoreOpener===true&&learning.hasUnsaved()&&!window.confirm("Przerwać trwającą lekcję? Nieukończone odpowiedzi i notatki w tej sesji przepadną."))return;
  learning.disposeClassroom();disposeWorkshop();player.clearInput?.();
  screen.change("close");learning.clear();showScreen();
- screen.focusWorld(restoreOpener);player.setActive(true);last=performance.now();
+ screen.focusWorld(restoreOpener);syncPlayerInput();last=performance.now();
  requestFrame();updateHUD();
 }
-function go(mode){activateSound();screen.change("start");sim.setMode(mode);showScreen();screen.focusWorld();player.setActive(true);last=performance.now();requestFrame();updateHUD();toast(mode==="free"?"Swobodna eksploracja. Wybierz zajęcia w dowolnej sali.":phase()==="break"?"Witaj ponownie, Gracz! Trwa przerwa.":phase()==="done"?"Dzień zakończony. Możesz rozpocząć kolejny w dzienniku.":"Witaj, Gracz! Kieruj się na kolejną lekcję.");chime("bell");}
+function go(mode){activateSound();screen.change("start");sim.setMode(mode);showScreen();screen.focusWorld();syncPlayerInput();last=performance.now();requestFrame();updateHUD();toast(mode==="free"?"Swobodna eksploracja. Wybierz zajęcia w dowolnej sali.":phase()==="break"?"Witaj ponownie, Gracz! Trwa przerwa.":phase()==="done"?"Dzień zakończony. Możesz rozpocząć kolejny w dzienniku.":"Witaj, Gracz! Kieruj się na kolejną lekcję.");chime("bell");}
 function enterSchool(){go("school");}
 function showFacade(){if(screen.modal)closeModal();if(!screen.running)go(sim.state.mode||"school");const restored=player.restorePose?.({x:0,z:-10.65,yaw:0,pitch:.25});if(!restored?.restored)player.setRoom(0,-10.65,0);selectedTarget=null;invalidateScene();updateHUD();saveProgress();toast("Autorska fikcyjna elewacja.");}
 function leaveGame(){
- saveProgress();closeModal();screen.change("home");player.setActive(false);stopFrame();showScreen();
+ saveProgress();closeModal();screen.change("home");stopFrame();showScreen();syncPlayerInput();
  $("continue-btn").hidden=false;$("start-btn").hidden=true;
  $("continue-btn").focus({preventScroll:true});
 }
@@ -372,6 +383,8 @@ $("interact-btn").addEventListener("click",()=>player.interact());
 window.addEventListener("keydown",event=>{
  if(SchoolShell.isAtlasShortcut(event,screen.view)){
   event.preventDefault();player.clearInput?.();showMenu("atlas");
+ }else if(renderUnavailable&&screen.view==="play"&&event.code==="Escape"&&!event.repeat&&!event.defaultPrevented){
+  event.preventDefault();showMenu("today");
  }
 },{capture:true});
 document.addEventListener("keydown",ev=>{
@@ -382,20 +395,50 @@ document.addEventListener("keydown",ev=>{
 // A static welcome, paused journal or background tab should not burn frames.
 const framePump=SchoolShell.createFramePump({
  request:callback=>requestAnimationFrame(callback),cancel:id=>cancelAnimationFrame(id),
- allowed:()=>screen.running&&!document.hidden,onFrame:loop
+ allowed:()=>screen.running&&!pageSuspended&&!disposed&&!document.hidden&&scene.needsFrame(!screen.modal),onFrame:loop
 });
 function requestFrame(){framePump.schedule();}
 function stopFrame(){framePump.stop();last=performance.now();}
-function invalidateScene(){rendered=false;requestFrame();}
-window.addEventListener("resize",()=>{renderer.resize();invalidateScene();});
-window.addEventListener("pagehide",e=>{
- stopFrame();saveProgress();sound?.silence?.();if(!e.persisted)sound?.dispose?.();
+function setRenderStatus(outcome){
+ const status=$("render-status");if(!status||outcome==="deferred")return;
+ const unavailable=outcome==="unavailable";
+ if(unavailable&&status.hidden)status.textContent="Grafika niedostępna. Ruch zatrzymany; dziennik działa.";
+ if(status.hidden===unavailable)status.hidden=!unavailable;
+}
+function acceptRender(outcome){
+ scene.accept(outcome);setRenderStatus(outcome);
+ if(outcome==="unavailable"){
+  renderUnavailable=true;syncPlayerInput();stopFrame();
+ }else if(outcome==="drawn"&&renderUnavailable){
+  renderUnavailable=false;last=performance.now();syncPlayerInput();
+ }
+}
+function invalidateScene(restored=false){
+ scene.invalidate(restored===true);requestFrame();
+}
+window.addEventListener("resize",()=>{if(!disposed){renderer.resize();invalidateScene();}});
+canvas.addEventListener("webglcontextlost",()=>acceptRender("unavailable"));
+canvas.addEventListener("webglcontextrestored",()=>{
+ if(disposed)return;last=performance.now();
+ // Keep motion paused until the restored renderer actually accepts a frame.
+ invalidateScene(true);
 });
-window.addEventListener("pageshow",()=>{last=performance.now();requestFrame();});
+function suspendPage(){
+ stopFrame();syncPlayerInput();saveProgress();sound?.silence?.();learning.pause();stopReading();
+}
+window.addEventListener("pagehide",e=>{
+ pageSuspended=true;suspendPage();
+ if(!e.persisted){
+  disposed=true;learning.disposeClassroom();disposeWorkshop();clearTimeout(toastTimer);clearTimeout(floorTimer);
+  player.dispose?.();sound?.dispose?.();renderer.dispose?.();
+ }
+});
+window.addEventListener("pageshow",()=>{
+ if(disposed)return;pageSuspended=false;last=performance.now();syncPlayerInput();requestFrame();
+});
 document.addEventListener("visibilitychange",()=>{
- if(!document.hidden){last=performance.now();requestFrame();return;}
- stopFrame();saveProgress();sound?.silence?.();player.clearInput?.();
- learning.pause();stopReading();
+ if(document.hidden){suspendPage();return;}
+ last=performance.now();syncPlayerInput();requestFrame();
 });
 window.addEventListener("storage",e=>{
  // The simulation decides if anything has changed; do not touch camera data here.
@@ -404,15 +447,19 @@ window.addEventListener("storage",e=>{
  }
 });
 function loop(now){
- if(!screen.running||document.hidden)return;
+ if(!screen.running||pageSuspended||disposed||document.hidden)return;
  try{
   const dt=Math.min(.10,Math.max(0,(now-last)/1000));last=now;
-  if(!screen.modal){player.update(dt,true);updateSteps();ambientTick(now);}
-  if(!screen.modal||!rendered){renderer.render(player.camera,player.npcs,now/1000);rendered=true;}
+  if(canInput()){player.update(dt,true);updateSteps();ambientTick(now);}
+  if(scene.needsFrame(!screen.modal)){
+   const raw=typeof renderer.renderFrame==="function"?renderer.renderFrame(player.camera,player.npcs,now/1000):(renderer.render(player.camera,player.npcs,now/1000),"drawn");
+   const outcome=raw==="drawn"||raw==="deferred"?raw:"unavailable";
+   acceptRender(outcome);
+  }
   if(!screen.modal&&now-lastHUD>=180){lastHUD=now;updateHUD();}
   if(!screen.modal&&now-lastPoseSave>=6000){lastPoseSave=now;saveProgress();}
  }catch(error){console.error(error);toast("Nie udało się odświeżyć sceny. Otwórz dziennik lub odśwież stronę.");return;}
- if(!screen.modal)requestFrame();
+ requestFrame();
 }
 showScreen();renderer.resize();
 window.SchoolGame={world,lessons,sim,player,renderer,debug:{openLesson,beginQuiz,chooseAnswer,finishLesson,showMenu,closeModal,openHomework,openPractical},get running(){return screen.running},get modal(){return screen.modal}};

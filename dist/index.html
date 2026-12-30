@@ -9,10 +9,13 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="ui-journal.css">
 <link rel="stylesheet" href="ui-learning.css">
-<script defer src="faculty.js"></script><script defer src="world.js"></script><script defer src="character-profiles.js"></script><script defer src="character-head.js"></script><script defer src="character-body.js"></script><script defer src="art-assets.js"></script><script defer src="renderer.js"></script><script defer src="character-gallery.js"></script><script defer src="movement-core.js"></script><script defer src="player.js"></script><script defer src="lessons.js"></script><script defer src="classroom.js"></script><script defer src="classroom-clock.js"></script><script defer src="teacher-help.js"></script><script defer src="sim.js"></script><script defer src="audio.js"></script><script defer src="pe-physics.js"></script><script defer src="activities.js"></script><script defer src="ui-core.js"></script><script defer src="ui-shell.js"></script><script defer src="ui-journal.js"></script><script defer src="ui-learning.js"></script><script defer src="main.js"></script>
+<link rel="stylesheet" href="ui-hud.css">
+<script defer src="faculty.js"></script><script defer src="world.js"></script><script defer src="character-profiles.js"></script><script defer src="character-head.js"></script><script defer src="character-body.js"></script><script defer src="art-assets.js"></script><script defer src="render-lighting.js"></script><script defer src="render-pacer.js"></script><script defer src="renderer.js"></script><script defer src="character-gallery.js"></script><script defer src="movement-core.js"></script><script defer src="player.js"></script><script defer src="lessons.js"></script><script defer src="classroom.js"></script><script defer src="classroom-clock.js"></script><script defer src="teacher-help.js"></script><script defer src="sim.js"></script><script defer src="audio.js"></script><script defer src="pe-physics.js"></script><script defer src="activities.js"></script><script defer src="ui-core.js"></script><script defer src="ui-shell.js"></script><script defer src="ui-journal.js"></script><script defer src="ui-learning.js"></script><script defer src="main.js"></script>
 </head>
 <body>
 <svg class="symbol-set" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="i-sun" viewBox="0 0 24 24"><path d="M4 17h16m-13-1a5 5 0 0 1 10 0M12 5v4M5 8l2.5 3M19 8l-2.5 3M2 14l3 .5M22 14l-3 .5"/></symbol>
+<symbol id="i-heading" viewBox="0 0 32 32"><path d="M16 4 25 25l-9-5-9 5z"/></symbol>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 4.7c2.8-.55 6.1-.12 9 2.05 2.9-2.17 6.2-2.6 9-2.05v14.05c-3.1-.6-6.1-.05-9 2.05-2.9-2.1-5.9-2.65-9-2.05zM12 6.8v13"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
 <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.7 8.3-2.3 5.1-5.1 2.3 2.3-5.1z"/></symbol>
@@ -23,11 +26,11 @@
 <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 20 4.5-1.1L20 7.4l-3.5-3.5L5.1 15.4zM13.8 6.6l3.5 3.5"/></symbol>
 <symbol id="i-note" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18m3-12h4m-4 4h3"/></symbol>
 </svg>
-<canvas id="game" tabindex="0" aria-label="Wirtualna szkoła. Poruszaj się po świecie lub otwórz Dziennik i wybierz miejsce.">Ta gra wymaga przeglądarki obsługującej Canvas. Spróbuj w Chrome, Edge lub Firefox.</canvas>
+
 <main id="start-screen" class="welcome">
 <div class="welcome-inner">
 <header class="masthead">
-<div class="wordmark"><span class="brand-mark"><svg class="icon"><use href="#i-book"/></svg></span><span>JUTRZENKA<span class="brand-sub">FIKCYJNA SZKOŁA</span></span></div>
+<div class="wordmark"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></span><span>JUTRZENKA<span class="brand-sub">FIKCYJNA SZKOŁA</span></span></div>
 <span class="edition"><span class="status-point"></span> ATLAS GRY <b>3D</b></span>
 </header>
 <div class="intro-grid">
@@ -105,14 +108,18 @@
 <footer class="start-footer"><span><i></i> 16 PRZEDMIOTÓW · 46 LEKCJI</span><p>Wszystkie postacie, miejsca i plany są wymyślone. Gra działa offline. Postęp jest zapisywany w tej przeglądarce, gdy jej pamięć jest dostępna.</p></footer>
 </div>
 </main>
-<div id="hud" hidden aria-label="Informacje o grze">
-<div class="hud-strip"><span class="hud-emblem"><svg class="icon"><use href="#i-book"/></svg></span><div class="hud-where"><small><span id="day-label">Dzień 1</span> <span id="floor-label">Parter</span></small><strong id="location-label">Dziedziniec</strong></div><div class="hud-stat"><svg class="icon"><use href="#i-clock"/></svg><span id="time-label">08:00</span></div><div class="hud-points" id="xp-label">0 XP</div><button id="menu-btn" class="hud-menu" type="button" aria-label="Dziennik ucznia" aria-haspopup="dialog"><svg class="icon"><use href="#i-note"/></svg><span>Dziennik</span></button></div>
-<button type="button" id="atlas-btn" class="goal-chip" aria-haspopup="dialog" title="Otwórz atlas miejsc (M)"><svg class="icon"><use href="#i-compass"/></svg><span class="goal-copy"><small>ATLAS MIEJSC</small><span id="goal-label">Wejdź do szkoły.</span></span><svg class="icon atlas-arrow"><use href="#i-arrow"/></svg></button><span id="hud-save-status" class="hud-save-status" role="status" hidden></span>
+<div id="game-stage" role="region" aria-label="Świat gry 3D">
+<canvas id="game" tabindex="0" aria-label="Wirtualna szkoła. Poruszaj się po świecie lub otwórz Dziennik i wybierz miejsce.">Ta gra wymaga przeglądarki obsługującej Canvas. Spróbuj w Chrome, Edge lub Firefox.</canvas>
+<div id="hud" hidden role="group" aria-label="Informacje o grze">
+<div class="hud-strip"><div class="hud-context"><span class="hud-emblem" aria-hidden="true"><svg class="icon"><use href="#i-sun"/></svg></span><div class="hud-where"><small><span id="day-label">Dzień 1</span> <span aria-hidden="true">·</span> <span id="time-label">08:00</span></small><strong><span id="floor-label">Parter</span><span aria-hidden="true"> · </span><span id="location-label">Dziedziniec</span></strong></div></div><div class="hud-points" id="xp-label">0 XP</div><button id="menu-btn" class="hud-menu" type="button" aria-label="Dziennik ucznia" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-note"/></svg><span>Dziennik</span></button></div>
+<div class="hud-wayfinding"><button type="button" id="atlas-btn" class="goal-chip" aria-haspopup="dialog" aria-describedby="atlas-instruction" title="Otwórz atlas miejsc (M)"><span class="route-disc" aria-hidden="true"><svg id="route-compass" class="icon"><use href="#i-compass"/></svg><svg id="route-arrow" class="icon" hidden><use href="#i-heading"/></svg></span><span class="goal-copy"><small id="goal-kicker">ATLAS MIEJSC</small><span id="goal-label">Wejdź do szkoły.</span><span id="route-detail"></span></span><span class="atlas-link">Atlas<svg class="icon atlas-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></span></button><span id="atlas-instruction" hidden>Otwórz atlas miejsc. Skrót klawiszowy M.</span>
+<div class="hud-notices"><span id="hud-save-status" class="hud-save-status" role="status" hidden></span><span id="render-status" class="hud-render-status" role="status" hidden></span></div></div>
 <div class="crosshair" aria-hidden="true"></div>
 </div>
-<div id="interact-hint" hidden><button id="interact-btn" class="interact" type="button"><kbd>E</kbd> <span>Interakcja</span></button></div>
-<div id="touch-pad" hidden aria-label="Sterowanie ruchem"></div>
+<div id="interact-hint" hidden><button id="interact-btn" class="interact" type="button"><kbd aria-hidden="true">E</kbd> <span>Interakcja</span></button></div>
+<div id="touch-pad" hidden role="group" aria-label="Sterowanie ruchem"></div>
 <div id="floor-transition" class="floor-transition" hidden aria-hidden="true"></div>
+</div>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <div id="menu-modal" role="dialog" aria-modal="true" aria-labelledby="menu-title" tabindex="-1" hidden>
 <section class="modal-paper"><header class="paper-header"><div><p class="kicker">JUTRZENKA / NOTATNIK</p><h2 id="menu-title">Dziennik ucznia</h2></div><button id="close-menu" type="button" class="close-x" aria-label="Zamknij dziennik"><svg class="icon"><use href="#i-close"/></svg></button></header><div id="journal-navigation"></div><div class="paper-body"><div id="menu-content"></div></div></section>

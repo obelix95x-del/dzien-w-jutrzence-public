@@ -75,7 +75,7 @@ function mount(initial="today"){
  <section role="tabpanel" class="journal-sheet" id="sheet-today" aria-labelledby="tab-today" tabindex="0">
   <header class="journal-day-heading"><h2>Dzień ${safe(s.day)} · ${safe(stats.dayName||"")}</h2><span class="day-mode">${s.mode==="free"?"Swobodna eksploracja":"Plan szkolny"}</span></header>
   <section class="next-stop"><p class="eyebrow">TWÓJ NASTĘPNY KROK</p><h3 id="next-stop-title"></h3><div class="action-row" id="day-actions"></div></section>
-  <div class="day-stats" aria-label="Twój postęp">
+  <div class="day-stats" role="group" aria-label="Twój postęp">
    <div><small>Punkty</small><strong>${safe(stats.xp??s.xp??0)} XP</strong></div><div><small>Średnia</small><strong>${safe(avg)}</strong></div><div><small>Lekcje</small><strong>${safe(stats.completedCount??0)}</strong></div>
   </div>
   <h3 id="journal-plan" tabindex="-1">Plan lekcji</h3><ol class="schedule-list compact-schedule">${schedule()}</ol>
