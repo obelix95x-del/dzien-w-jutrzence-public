@@ -28,7 +28,7 @@
  function characterKey(p,i,a){return a?'v13:'+a.id:(isTeacher(p)?'legacy-t:'+teacherStyle(p):'legacy-s:'+(i%4));}
  function motionState(old,p,now,reduced){const d=Math.hypot(old.x-p.x,old.z-p.z),dt=clamp((now-old.stamp)*.001,.001,.12);old.ph=Number.isFinite(p.walkPhase)?p.walkPhase:(old.ph+Math.min(.5,d)*6.8);old.a=reduced?0:Number.isFinite(p.walkBlend)?clamp(p.walkBlend,0,1):old.a+(clamp(d/dt/.86,0,1)-old.a)*Math.min(1,dt*11);old.x=p.x;old.z=p.z;old.stamp=now;return old;}
  const characterDetails=[.52,.83,1.34];
- function characterLOD(distance,quality,cpuMode=false){if(!Number.isFinite(distance))return 0;if(quality===0)return distance<2.8&&!cpuMode?1:0;const fine=cpuMode?2.45:4.7,mid=cpuMode?6.6:13;if(quality===2&&distance<fine)return 2;if(distance<mid)return 1;return 0;}
+ function characterLOD(distance,quality,cpuMode=false){if(!Number.isFinite(distance))return 0;if(quality===0)return distance<2.8&&!cpuMode?1:0;const fine=cpuMode?2.45:4.7,mid=cpuMode?6.6:13;if(distance<fine&&(quality===2||distance<1.75))return 2;if(distance<mid)return 1;return 0;}
  function characterGrip(p,a){return a?['book','clipboard','folder','bag'].includes(a.accessory):isTeacher(p);}
  function actorExpression(time,index,amp,reduced,teacher,ph=0){if(reduced)return[0,0,teacher?1:0,0];const t=Number.isFinite(time)?time:0,period=4.8+(index%4)*.43,phase=((t+index*.91)%period+period)%period,blink=phase<.165?Math.sin(Math.PI*phase/.165):0,breath=.005*Math.sin(t*1.75+index*.77)*(1-clamp(amp,0,1));return[blink,breath,teacher?1:0,gaitBob(ph,amp)];}
  function gaitRotations(ph,amp,teacher){const a=[];for(let b=0;b<5;b++){if(!b){a.push([1,0,0,1,0,0]);continue;}const arm=b>=3,side=b===1||b===3?1:-1,phase=ph+(side<0?Math.PI:0),grip=teacher&&b===4?.54:1,swing=Math.sin(phase)*(arm?-.34:.44)*amp*grip,flex=arm?(-.10-.16*Math.max(0,Math.sin(phase+.55)))*amp*grip:.62*Math.max(0,Math.sin(phase+.50))*amp; a.push([Math.cos(swing),Math.sin(swing),arm?1.37:.82,Math.cos(flex),Math.sin(flex),arm?1.115:.49]);}return a;}
@@ -69,9 +69,9 @@
   // Fine markings vanish before they become subpixel at the portrait camera resolution.
   float nearGrain=(1.-smoothstep(.85,1.9,dist))*step(.5,uQuality);
   if(skin>.5){
-   power=18.;weight=.040;rim=.024;
+   power=30.;weight=.023;rim=.016;
    result+=dye*vec3(.045,.013,-.009)*(1.-key)*(.32+.68*edge);
-   if(nearGrain>.001){float softGrain=sin(dot(vLocal,vec3(167.,131.,141.)))*sin(dot(vLocal,vec3(-143.,177.,103.)));result*=1.+.008*nearGrain*softGrain;}
+   if(nearGrain>.001){float softGrain=sin(dot(vLocal,vec3(167.,131.,141.)))*sin(dot(vLocal,vec3(-143.,177.,103.)));result*=1.+.013*nearGrain*softGrain;}
   }else if(k>24.5&&k<25.5){
    power=12.;weight=.036;rim=.044;
    float tangent=abs(H.y-n.y*dot(n,H)),ribbon=1.-smoothstep(.12,.77,tangent);
@@ -173,7 +173,7 @@
    let r=v[6],g=v[7],b=v[8];if(kind===20){r*=coat[0];g*=coat[1];b*=coat[2];}else if(kind===21){r*=.78+.22*coat[2];g*=.78+.22*coat[1];b*=.78+.22*coat[0];}
    let rr=r*((light+.028*key-.021*fill+.028*bounce)*a+.045*warm),gg=g*((light+.004*key-.003*fill+.014*bounce)*a+.013*warm),bb=b*((light-.025*key+.036*fill-.008*bounce)*a-.009*warm);
    if(level>0){const nh=clamp(n[0]*H[0]+n[1]*H[1]+n[2]*H[2],0,1);
-    let pw=23,wt=.028,rim=.026;if(skin){pw=18;wt=.04;rim=.024;}else if(kind===25){pw=12;wt=.036;rim=.044;const t=clamp((Math.abs(H[1]-n[1]*nh)-.12)/.65,0,1),rib=1-t*t*(3-2*t),gl=rib*rib*nh*nh*key;rr+=.095*gl;gg+=.079*gl;bb+=.066*gl;}else if(kind===27){pw=9;wt=.009;rim=.014;const nap=edge*edge*(.32+.68*fill);rr+=.027*nap;gg+=.026*nap;bb+=.025*nap;}else if(kind===26){pw=52;wt=.145;rim=.06;}else if(kind===22){pw=53;wt=.12;rim=.028;}else if(kind===28){pw=22;wt=.041;rim=.02;}
+    let pw=23,wt=.028,rim=.026;if(skin){pw=30;wt=.023;rim=.016;}else if(kind===25){pw=12;wt=.036;rim=.044;const t=clamp((Math.abs(H[1]-n[1]*nh)-.12)/.65,0,1),rib=1-t*t*(3-2*t),gl=rib*rib*nh*nh*key;rr+=.095*gl;gg+=.079*gl;bb+=.066*gl;}else if(kind===27){pw=9;wt=.009;rim=.014;const nap=edge*edge*(.32+.68*fill);rr+=.027*nap;gg+=.026*nap;bb+=.025*nap;}else if(kind===26){pw=52;wt=.145;rim=.06;}else if(kind===22){pw=53;wt=.12;rim=.028;}else if(kind===28){pw=22;wt=.041;rim=.02;}
     const sp=wt*Math.pow(nh,pw),fr=rim*edge*edge*(.23+.77*fill);rr+=sp+.84*fr;gg+=.945*sp+.91*fr;bb+=.873*sp+fr;}
    out[3]=rr*336;out[4]=gg*336;out[5]=bb*336;return out;
   }
