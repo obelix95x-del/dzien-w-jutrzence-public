@@ -50,8 +50,8 @@
     const floorZones=(world.floorZones||[]).filter(q=>q&&Number.isInteger(q.id)&&[q.minX,q.maxX,q.minZ,q.maxZ].every(Number.isFinite)&&q.maxX>q.minX&&q.maxZ>q.minZ);
     function zoneAt(x,z){return floorZones.find(q=>x>=q.minX-1e-8&&x<=q.maxX+1e-8&&z>=q.minZ-1e-8&&z<=q.maxZ+1e-8)||null;}
     function getFloor(){return zoneAt(camera.x,camera.z)?.id??0;}
-    function baseY(x,z){const st=world.stair,q=zoneAt(x,z);if(st&&q?.id===2)return st.rise*clamp((x-st.startX)/(st.endX-st.startX),0,1);return num(q?.y,0);}
-    function walkConnected(x,z,tx,tz){if(!floorZones.length)return true;if(!world.stair)return sameZone(x,z,tx,tz);if(!zoneAt(x,z)||!zoneAt(tx,tz))return false;const n=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.15));for(let i=1;i<n;i++)if(!zoneAt(x+(tx-x)*i/n,z+(tz-z)*i/n))return false;return true;}
+    function baseY(x,z){const st=world.stair,q=zoneAt(x,z);if(st&&q?.id===2)return st.rise*clamp(st.stacked?(z-st.startZ)/(st.endZ-st.startZ):(x-st.startX)/(st.endX-st.startX),0,1);return num(q?.y,0);}
+    function walkConnected(x,z,tx,tz){if(!floorZones.length)return true;if(!world.stair||world.stair.stacked)return sameZone(x,z,tx,tz);if(!zoneAt(x,z)||!zoneAt(tx,tz))return false;const n=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.15));for(let i=1;i<n;i++)if(!zoneAt(x+(tx-x)*i/n,z+(tz-z)*i/n))return false;return true;}
     function sameZone(x,z,tx,tz){if(!floorZones.length)return true;const a=zoneAt(x,z);return !!a&&a===zoneAt(tx,tz);}
     function crouchRequested(){return keys.has('KeyC')||keys.has('ControlLeft')||keys.has('ControlRight')||touchCrouch||padCrouch;}
     function clearCrouch(){crouchAmount=0;touchCrouch=padCrouch=false;crouchButton?.setAttribute('aria-pressed','false');}
@@ -198,16 +198,16 @@
     const regions=rooms.map(r=>[r.x-r.w*.5-1e-8,r.z-r.d*.5-1e-8,r.x+r.w*.5+1e-8,r.z+r.d*.5+1e-8]);
     function insideCampus(x,z){if(!regions.length)return true;for(const b of regions)if(x>=b[0]&&z>=b[1]&&x<=b[2]&&z<=b[3])return true;return false;}
     const restrictToRooms=rooms.length&&insideCampus(num(world.spawn?.x),num(world.spawn?.z))&&(world.interactables||[]).every(p=>insideCampus(p.x,p.z));
-    function freeNav(x,z,zone){return (!floorZones.length||(world.stair?!!zoneAt(x,z):zoneAt(x,z)===zone))&&(!restrictToRooms||insideCampus(x,z))&&!blocked(x,z,NAV_R);}
+    function freeNav(x,z,zone){return (!floorZones.length||(world.stair&&!world.stair.stacked?!!zoneAt(x,z):zoneAt(x,z)===zone))&&(!restrictToRooms||insideCampus(x,z))&&!blocked(x,z,NAV_R);}
     function pathClear(x,z,tx,tz,r=R){
       if(!walkConnected(x,z,tx,tz)||!lineClear(x,z,tx,tz,r))return false;
       if(restrictToRooms){const n=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.16));for(let i=1;i<=n;i++)if(!insideCampus(x+(tx-x)*i/n,z+(tz-z)*i/n))return false;}return true;
     }
     function buildGrid(zone){
-      if(floorZones.length&&!zone)return null;const gridKey=world.stair?'campus':zone?.id??'all';if(navGrids.has(gridKey))return navGrids.get(gridKey);
+      if(floorZones.length&&!zone)return null;const gridKey=world.stair&&!world.stair.stacked?'campus':zone?.id??'all';if(navGrids.has(gridKey))return navGrids.get(gridKey);
       let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
       function include(l,n,r,f){if(![l,n,r,f].every(Number.isFinite))return;left=Math.min(left,l);right=Math.max(right,r);top=Math.min(top,n);bottom=Math.max(bottom,f);}
-      if(world.stair){for(const f of floorZones)include(f.minX,f.minZ,f.maxX,f.maxZ);}else if(zone)include(zone.minX,zone.minZ,zone.maxX,zone.maxZ);
+      if(world.stair&&!world.stair.stacked){for(const f of floorZones)include(f.minX,f.minZ,f.maxX,f.maxZ);}else if(zone)include(zone.minX,zone.minZ,zone.maxX,zone.maxZ);
       else if(restrictToRooms){for(const r of rooms)include(r.x-r.w/2,r.z-r.d/2,r.x+r.w/2,r.z+r.d/2);}
       else {for(const b of colliders)include(b.l,b.n,b.r,b.f);for(const p of world.interactables||[])include(p.x-2,p.z-2,p.x+2,p.z+2);include(camera.x-4,camera.z-4,camera.x+4,camera.z+4);}
       if(!Number.isFinite(left))return null;
@@ -284,7 +284,16 @@
     function getRoute(target){
       if(dead||!target)return null;if(typeof target==='string')target=(world.interactables||[]).find(p=>p.id===target);if(!target)return null;const pos=getInteractionPosition(target);if(!pos)return null;
       const x=camera.x,z=camera.z,across=!world.stair&&!sameZone(x,z,pos.x,pos.z),via=across?getFloorTransition(target):null;
-      if(across&&!via)return null;const m=matcher(via||target),result=r=>via?{...r,needsStairs:true,via}:r;if(!m)return null;
+      if(across&&!via)return null;
+      let walkTarget=via||target;const st=world.stair,here=getFloor(),there=zoneAt(pos.x,pos.z)?.id??0;
+      if(st?.stacked&&here!==there){
+        const up=here===0||(here===2&&there===1),center=here===2?st.stairX:here===1?st.upperX:st.lowerX;
+        const seam=here===0?st.entryZ:here===1?st.exitZ:up?st.exitZ:st.entryZ,dir=up?1:-1;
+        const approach={x:center,z:seam-dir*.35};const stepThrough={x:center,z:seam+dir*.32};
+        if(Math.hypot(x-approach.x,z-approach.z)<.56&&Math.abs(x-center)<.52&&lineClear(x,z,approach.x,approach.z,R))return {distance:Math.max(.4,Math.hypot(stepThrough.x-x,stepThrough.z-z)),next:stepThrough,length:1,approximate:true,walkingStairs:true};
+        walkTarget={id:'stair-route-'+here+'-'+there,x:approach.x,z:approach.z,radius:.35};
+      }
+      const m=matcher(walkTarget),result=r=>via?{...r,needsStairs:true,via}:r;if(!m)return null;
       if(m.isGoal(x,z)){routeMemo=null;return result({distance:0,next:{x,z},length:0,approximate:true});}
       const direct=directTeacherGoal(m,x,z);if(direct){routeMemo=null;return result(direct);}
       let memo=routeMemo;
@@ -329,7 +338,8 @@
       if(!pose||!Number.isFinite(pose.x)||!Number.isFinite(pose.z))return fallback();
       const x=pose.x,z=pose.z;let zone=zoneAt(x,z);
       if(floorZones.length){if(!zone){let nearest=Infinity;for(const q of floorZones){const d=Math.hypot(x-clamp(x,q.minX,q.maxX),z-clamp(z,q.minZ,q.maxZ));if(d<nearest&&d<=2.4){nearest=d;zone=q;}}}if(!zone)return fallback();
-        if(!world.stair&&zoneAt(sx,sz)!==zone){const inbound=(world.interactables||[]).map(stairLink).find(link=>link&&link.b===zone);if(!inbound)return fallback();sx=inbound.p.targetX;sz=inbound.p.targetZ;sy=wrap(inbound.p.targetYaw);}}
+        if(world.stair?.stacked&&zoneAt(sx,sz)!==zone){const st=world.stair;if(zone.id===1){sx=st.upperX;sz=st.exitZ+.50;sy=0;}else if(zone.id===2){sx=st.stairX;sz=(st.entryZ+st.exitZ)/2;sy=0;}}
+        else if(!world.stair&&zoneAt(sx,sz)!==zone){const inbound=(world.interactables||[]).map(stairLink).find(link=>link&&link.b===zone);if(!inbound)return fallback();sx=inbound.p.targetX;sz=inbound.p.targetZ;sy=wrap(inbound.p.targetYaw);}}
       // Explicit bounds prevent corrupt storage from placing the player outside the fictional campus.
       let l=sx-4,r=sx+4,n=sz-4,f=sz+4;
       if(zone){l=zone.minX;r=zone.maxX;n=zone.minZ;f=zone.maxZ;}
@@ -491,8 +501,24 @@
       p.x=xx;p.z=zz;w.legDistance+=step;
       if(floorZones.length){p.y=baseY(xx,zz);p.floor=zoneAt(xx,zz)?.id??p.floor;}gait(step);
     }}
+    function physicalDistance(x,z,tx,tz){if(!world.physical)return Math.hypot(tx-x,tz-z);const a=world.physical({x,z}),b=world.physical({x:tx,z:tz});return Math.hypot(b.x-a.x,b.z-a.z);}
+    function tryStackedMove(dx,dz){
+      const st=world.stair,x=camera.x,z=camera.z,tx=x+dx,tz=z+dz,id=getFloor();let seam=null,next=null,shift=0,center=0;
+      if(id===0&&z<=st.entryZ&&tz>st.entryZ){seam=st.entryZ;next=2;shift=st.stairX-st.lowerX;center=st.lowerX;}
+      if(id===1&&z>=st.exitZ&&tz<st.exitZ){seam=st.exitZ;next=2;shift=st.stairX-st.upperX;center=st.upperX;}
+      if(id===2&&z>=st.entryZ&&tz<st.entryZ){seam=st.entryZ;next=0;shift=st.lowerX-st.stairX;center=st.stairX;}
+      if(id===2&&z<=st.exitZ&&tz>st.exitZ){seam=st.exitZ;next=1;shift=st.upperX-st.stairX;center=st.stairX;}
+      if(seam!==null&&Math.abs(dz)>1e-8){const k=(seam-z)/dz,sx=x+k*dx;
+        if(Math.abs(sx-center)<=st.width/2-R-.10&&Math.abs(tx-center)<=st.width/2-R-.10&&lineClear(x,z,sx,seam)&&zoneAt(tx+shift,tz)?.id===next&&lineClear(sx+shift,seam,tx+shift,tz)){
+          camera.x=tx+shift;camera.z=tz;routeMemo=null;return true;
+        }
+      }
+      if(zoneAt(tx,tz)?.id===id&&lineClear(x,z,tx,tz)){camera.x=tx;camera.z=tz;return true;}return false;
+    }
     function slide(dx,dz){const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.065));let sx=dx/steps,sz=dz/steps;
-      for(let i=0;i<steps;i++){let x=camera.x,z=camera.z;if(walkConnected(x,z,x+sx,z+sz)&&lineClear(x,z,x+sx,z+sz)){camera.x=x+sx;camera.z=z+sz;continue;}
+      for(let i=0;i<steps;i++){
+        if(world.stair?.stacked){if(tryStackedMove(sx,sz))continue;if(!tryStackedMove(sx,0)){sx=0;vx=0;}if(!tryStackedMove(0,sz)){sz=0;vz=0;}continue;}
+        let x=camera.x,z=camera.z;if(walkConnected(x,z,x+sx,z+sz)&&lineClear(x,z,x+sx,z+sz)){camera.x=x+sx;camera.z=z+sz;continue;}
         if(walkConnected(x,z,x+sx,z)&&lineClear(x,z,x+sx,z))camera.x+=sx;else{sx=0;vx=0;}if(walkConnected(camera.x,z,camera.x,z+sz)&&lineClear(camera.x,z,camera.x,z+sz))camera.z+=sz;else{sz=0;vz=0;}
       }syncHeight();}
     const PAD_MOVE_DEAD=.18,PAD_LOOK_DEAD=.20;
@@ -532,7 +558,7 @@
       const align=clamp((Math.cos(wrap(want-camera.yaw))-.36)/.64,0,1),v=Math.min(2.65*align,Math.sqrt(Math.max(0,14*d)));
       assistSpeed+=clamp(v-assistSpeed,-12*t,8*t);assistSpeed=clamp(assistSpeed,0,2.65);
       vx=vz=0;const len=Math.min(d,assistSpeed*t);if(len>0)slide(dx/d*len,dz/d*len);
-      const actual=Math.hypot(camera.x-x,camera.z-z);updateViewMotion(t,actual);
+      const actual=physicalDistance(x,z,camera.x,camera.z);updateViewMotion(t,actual);
       if(len>.006&&actual<len*.15)assistStall+=t;else assistStall=0;
       if(assistStall>1.1){routeMemo=null;stopAssist();options.onToast?.('Zatrzymano prowadzenie przy przeszkodzie. Zrób krok samodzielnie.');}
       return true;
@@ -567,7 +593,7 @@
       const response=!moving?42:(vx*wantX+vz*wantZ<-.03||Math.hypot(vx,vz)>Math.hypot(wantX,wantZ)+.15)?18:11.5;
       const decay=Math.exp(-response*t),integral=-Math.expm1(-response*t)/response,dx=wantX*t+(vx-wantX)*integral,dz=wantZ*t+(vz-wantZ)*integral;
       vx=wantX+(vx-wantX)*decay;vz=wantZ+(vz-wantZ)*decay;if(!moving&&Math.hypot(vx,vz)<.035)vx=vz=0;
-      const px=camera.x,pz=camera.z;slide(dx,dz);updateViewMotion(t,Math.hypot(camera.x-px,camera.z-pz));
+      const px=camera.x,pz=camera.z;slide(dx,dz);updateViewMotion(t,physicalDistance(px,pz,camera.x,camera.z));
     }
     function dispose(){if(dead)return;dead=true;clear();unlock();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
     reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C / Ctrl lub X / □',seat:'E / F: usiądź lub wstań',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};

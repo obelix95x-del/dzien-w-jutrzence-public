@@ -536,43 +536,9 @@ conversation('melania','Pani Melania','Wirtualna opiekunka klubu czytelnika',9.0
     {label:'Jak analizować tekst?',reply:'Odszukaj główną myśl, narratora i przykłady z tekstu. Zamiast tylko streszczać, wyjaśnij znaczenie.'},
     {label:'Jak odpocząć z książką?',reply:'Wybierz krótki fragment, usiądź wygodnie i czytaj w swoim tempie. Nie musisz dziś kończyć całej książki.'}
   ]);
-// New virtual staircase and second level. The upper scene uses separate XZ coordinates and real
-// raised render geometry, but a labelled level transition rather than the real school's circulation.
-// A purely decorative asymmetric elevation above the ground facade: the right wing is taller,
-// the left wing lower; both geometry and proportions are invented. The design is generated
-// locally below and mirrored as a cosmetic-only layer. Dark sloping roofs are
-// approximated with thin adjacent strips, supported by the box renderer and not collidable.
-const upperFacadeStart=boxes.length;
-const tallLeft=-13.69,tallRight=4.72,upperBase=3.82,upperTop=7.24;
-const tallMid=(tallLeft+tallRight)/2,tallW=tallRight-tallLeft;
-b(tallMid,(upperBase+upperTop)/2,0,tallW,upperTop-upperBase,.20,exterior.cream,'wall');
-b(tallMid,upperBase+.12,-.12,tallW,.25,.085,exterior.salmon,'wall');
-b(tallMid,upperTop-.13,-.13,tallW,.23,.09,exterior.inset,'wall');
-for(const x of [-10.70,-7.36,-4.02,-.68,2.66])exteriorWindow(x,5.60,2.23,1.48);
-for(const x of [tallLeft+.23,tallRight-.23])b(x,5.58,-.138,.32,3.23,.06,exterior.inset,'wall');
-for(const x of [tallLeft,tallRight]){
-  b(x,(upperBase+upperTop)/2,2.65,.20,upperTop-upperBase,5.30,exterior.cream,'wall');
-  b(x,upperBase+.12,2.65,.24,.25,5.30,exterior.salmon,'wall');
-}
-// Dark fascia and stepped gable cladding give a coherent triangular silhouette from the courtyard.
-function gableRoof(left,right,base,rise,depth,count){
-  const w=(right-left)/count,cz=depth/2-.43;
-  b((left+right)/2,base-.035,cz,right-left+.30,.16,depth+.20,exterior.roof,'roof');
-  for(let i=0;i<count;i++){
-    const x=left+(i+.5)*w,hh=rise*(1-Math.abs(2*(i+.5)/count-1));
-    if(hh>.035)b(x,base+hh*.5,.02,w+.011,hh,.19,exterior.cream,'wall');
-    b(x,base+hh+.115,cz,w+.026,.22,depth+.06,i%5===0?exterior.roofAlt:exterior.roof,'roof');
-  }
-  b((left+right)/2,base+rise+.12,cz,.17,.19,depth+.18,exterior.roof,'roof');
-}
-gableRoof(tallLeft-.18,tallRight+.18,upperTop,2.00,6.20,52);
-gableRoof(tallRight,13.89,3.77,1.46,5.80,31);
-// A second fictional eave return at the corner of the lower wing and a warmer band over its windows.
-b(9.26,3.54,-.14,8.94,.18,.13,exterior.inset,'wall');
-b(13.71,3.71,2.55,.32,.16,5.52,exterior.roof,'roof');
-for(let i=upperFacadeStart;i<boxes.length;i++)boxes[i].x=rnd(-boxes[i].x);
+// The upper interior is a separate logical collision layer, rendered directly above the ground floor.
 // Attach a default level tag only after the entire original ground-floor scene has been built.
-const floors=[{id:0,label:'Parter',minX:-19.8,maxX:19.8,minZ:-11.4,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:34.4,y:3.9},{id:2,label:"Schody",minX:19.8,maxX:30,minZ:11.45,maxZ:14.35,y:0}];
+const floors=[{id:0,label:'Parter',minX:-19.8,maxX:19.8,minZ:-11.4,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:34.4,y:3.9},{id:2,label:"Schody",minX:70.57,maxX:73.43,minZ:2.65,maxZ:13.1,y:0}];
 const lists=[boxes,colliders,rooms,interactables,npcs,signs];const split=lists.map(list=>list.length);
 for(const list of lists)for(const e of list)e.floor=0;
 // Upper floor: original fictional plan. West/east wing and an open hall with large bright windows.
@@ -810,40 +776,48 @@ for(const [id,dest] of Object.entries(relocated)){
   for(const [sub,roomId] of Object.entries(n.subjectRoomIds||{}))if(roomId===id){n.subjectRoomIds[sub]=dest.id;n.subjectRoutes[sub]=moveRoute(n.subjectRoutes[sub]);}
  }
 }
-// Cosmetic support below the invented elevated annex, visible from the staircase.
-b(43,1.88,17.2,25.9,3.76,34.2,"#d8d1bd","wall");boxes.at(-1).floor=1;
-// A real continuous virtual stair flight. The invented wing connects the garden-side hall
-// to the elevated study area; there is no key-triggered floor relocation.
-const stair={fromX:19.8,toX:30,z:12.9,width:2.9,startX:20.10,endX:29.70,rise:3.9,steps:24};
-function cutWall(list,filter,low,high){for(let i=list.length-1;i>=0;i--){const o=list[i];if(!filter(o))continue;const a=o.z-o.d/2,c=o.z+o.d/2;if(c<=low||a>=high)continue;const pieces=[];for(const [l,h] of [[a,Math.min(low,c)],[Math.max(high,a),c]])if(h-l>.015)pieces.push({...o,z:rnd((l+h)/2),d:rnd(h-l)});list.splice(i,1,...pieces);}}
-cutWall(colliders,o=>o.floor===0&&Math.abs(o.x-13.7)<.22,11.38,14.42);
-cutWall(boxes,o=>o.floor===0&&Math.abs(o.x-13.7)<.40&&o.y<3.65,11.38,14.42);
-cutWall(boxes,o=>o.floor===0&&o.x>13.7&&o.x<14.5&&o.y<3.65,11.38,14.42);
-for(let i=colliders.length-1;i>=0;i--){const o=colliders[i];if(o.floor===0&&o.x>10.9&&o.x<12.5&&Math.abs(o.z-12.6)<1.07)colliders.splice(i,1);}
-for(let i=boxes.length-1;i>=0;i--){const o=boxes[i];if(o.floor===0&&o.x>10.9&&o.x<12.5&&Math.abs(o.z-12.6)<1.07&&o.y>0.1&&o.y<1.8)boxes.splice(i,1);}
-for(let i=signs.length-1;i>=0;i--){const o=signs[i];if(o.floor===0&&o.x>10.9&&o.x<12.5&&Math.abs(o.z-12.6)<1.07)signs.splice(i,1);}
-// Fictional visible covered link from the student club to the stair foyer.
-b(16.65,-.018,stair.z,5.9,.05,2.95,'#dcd3bd','floor');boxes.at(-1).floor=0;
-b(16.65,3.10,stair.z,5.9,.18,2.95,'#e6e2d2','roof');boxes.at(-1).floor=0;
-plaque(13.45,2.50,stair.z,-1,0,2.50,.43,'KLATKA SCHODOWA',P.white,P.pine);boxes.at(-1).floor=0;signs.at(-1).floor=0;
-cutWall(colliders,o=>o.floor===0&&Math.abs(o.x-19.7)<.3,11.38,14.42);
-cutWall(boxes,o=>o.floor===0&&Math.abs(o.x-19.7)<.3,11.38,14.42);
-cutWall(colliders,o=>o.floor===1&&Math.abs(o.x-30)<.25,11.38,14.42);
-cutWall(boxes,o=>o.floor===1&&Math.abs(o.x-30)<.3,11.38,14.42);
-// Passage from the fictional garden to the stair foyer, recognizable with wide signs.
+// True stacked interior: logical floor layers are disjoint for collision checks, but the
+// rendered footprint is aligned vertically. The virtual school plan is entirely invented.
+const stair={stacked:true,lowerX:0,upperX:43,stairX:72,entryZ:2.65,exitZ:13.10,startZ:3.0,endZ:12.70,width:2.86,rise:3.9,steps:24};
+function cutRect(list,filter,x0,x1,z0,z1){for(let i=list.length-1;i>=0;i--){const o=list[i];if(!filter(o))continue;const l=o.x-o.w/2,r=o.x+o.w/2,n=o.z-o.d/2,f=o.z+o.d/2;const a=Math.max(l,x0),c=Math.min(r,x1),d=Math.max(n,z0),e=Math.min(f,z1);if(c<=a||e<=d)continue;const pieces=[];for(const [xl,xr,zl,zr] of [[l,a,n,f],[c,r,n,f],[a,c,n,d],[a,c,e,f]])if(xr-xl>.005&&zr-zl>.005)pieces.push({...o,x:rnd((xl+xr)/2),z:rnd((zl+zr)/2),w:rnd(xr-xl),d:rnd(zr-zl)});list.splice(i,1,...pieces);}}
+// Open the ceiling and the upper floor slab above the fully internal stair flight.
+cutRect(boxes,o=>o.floor===0&&o.kind==='roof'&&o.y<4,-1.47,1.47,stair.entryZ,stair.exitZ);
+cutRect(boxes,o=>o.floor===1&&o.kind==='floor'&&o.y<4.10,43-1.47,43+1.47,stair.entryZ,stair.endZ);
+// Restore the actual full ground and upper exterior walls (no side bridge or outside access).
+// Upper exterior cladding is part of the one stacked, fictional school.
+const fB=boxes.length,fS=signs.length;
+b(43,5.725,-.13,26.2,3.55,.085,exterior.cream,'wall');b(43,4.10,-.18,26.2,.23,.09,exterior.salmon,'wall');b(43,7.40,-.18,26.5,.20,.14,exterior.inset,'wall');
+for(const x of [32.5,35.9,39.3,46.7,50.1,53.5])exteriorWindow(x,5.7,2.1,1.45);
+// Simple continuous sloped upper roof over the aligned classroom wing.
+for(let i=0;i<48;i++){const x=30+(i+.5)*26/48,h=1.2*(1-Math.abs(2*(i+.5)/48-1));b(x,7.57+h,17.2,26/48+.025,.20,34.8,exterior.roof,'roof');if(h>.03)b(x,7.5+h/2,-.12,26/48+.012,h,.20,exterior.cream,'wall');}
+for(let i=fB;i<boxes.length;i++)boxes[i].floor=1;for(let i=fS;i<signs.length;i++)signs[i].floor=1;
+// The two storeys share the same visible building. The stair flight joins the halls internally.
 const nB=boxes.length,nC=colliders.length,nS=signs.length;
-for(let i=0;i<stair.steps;i++){const dx=(stair.endX-stair.startX)/stair.steps,x=stair.startX+(i+.5)*dx,h=(i+1)*stair.rise/stair.steps;
- b(x,h/2-.025,stair.z,dx+.009,h+.05,2.82,'#a9a392','furniture');b(x,h-.012,stair.z,dx+.011,.024,2.85,'#e0d6bf','floor');b(x,h+2.60,stair.z,dx+.015,.20,3.0,'#e5e2d4','roof');b(x-dx/2+.035,h+.004,stair.z,.073,.016,2.85,'#8d9f9b','floor');
- for(const side of [-1,1]){const z=stair.z+side*1.43;b(x,h+1.25,z,dx+.015,2.50,.14,'#e6e2d2','wall');b(x,h+1.03,z-side*.11,dx+.025,.075,.09,'#457068','furniture');if(i%3===0)b(x,h+2.43,stair.z,dx+.045,.10,2.7,'#f3eccf','light');}
+for(let i=0;i<stair.steps;i++){const dz=(stair.endZ-stair.startZ)/stair.steps,z=stair.startZ+(i+.5)*dz,h=(i+1)*stair.rise/stair.steps;
+ b(72,h/2-.025,z,2.81,h+.05,dz+.009,'#a9a392','furniture');b(72,h-.012,z,2.83,.024,dz+.011,'#e0d6bf','floor');b(72,h+.005,z-dz/2+.033,2.83,.018,.071,'#8d9f9b','floor');
+ // Low balustrades, not boxed-in walls: one can see the upper landing while climbing.
+ for(const side of [-1,1]){const x=72+side*1.40;b(x,h+.52,z,.07,.07,dz+.028,'#8aaba2','furniture');b(x,h+1.025,z,.085,.075,dz+.028,'#457068','furniture');if(i%2===0)b(x,h+.50,z,.065,1.02,.065,P.steel);}
 }
-for(const [a,c,y] of [[19.62,stair.startX,0],[stair.endX,30.23,stair.rise]])b((a+c)/2,y-.035,stair.z,c-a,.07,2.85,'#e0d6bf','floor');
-for(const side of [-1,1]){const z=stair.z+side*1.43;block((stair.fromX+stair.toX)/2,z,stair.toX-stair.fromX,.15);}
+for(const [a,c,y] of [[stair.entryZ,stair.startZ,0],[stair.endZ,stair.exitZ,stair.rise]])b(72,y-.035,(a+c)/2,2.84,.07,c-a,'#e0d6bf','floor');
+for(const side of [-1,1])block(72+side*1.42,(stair.entryZ+stair.exitZ)/2,.12,stair.exitZ-stair.entryZ);
 for(let i=nB;i<boxes.length;i++)boxes[i].floor=2;for(let i=nC;i<colliders.length;i++)colliders[i].floor=2;for(let i=nS;i<signs.length;i++)signs[i].floor=2;
-room('schody-chodzone','Klatka schodowa w grze',(stair.fromX+stair.toX)/2,stair.z,stair.toX-stair.fromX,stair.width);rooms.at(-1).floor=2;
-// Signs at both ends are navigation markers only, never teleports.
-interactables.push({id:'stairs-up',kind:'stairs',label:'Schody na piętro — idź do przodu',x:18.75,z:stair.z,radius:1.55,floor:0,targetFloor:1,targetX:30.65,targetZ:stair.z,targetYaw:Math.PI/2,description:'Wejdź na stopnie i idź w górę.'});
-interactables.push({id:'stairs-down',kind:'stairs',label:'Schody na parter — zejdź pieszo',x:30.65,z:stair.z,radius:1.4,floor:1,targetFloor:0,targetX:18.75,targetZ:stair.z,targetYaw:-Math.PI/2,description:'Zejdź po stopniach aż na parter.'});
-plaque(19.45,2.32,14.2,-1,0,1.55,.40,'SCHODY NA PIĘTRO',P.white,P.pine);boxes.at(-1).floor=0;signs.at(-1).floor=0;
-plaque(30.24,6.20,14.21,1,0,1.55,.40,'SCHODY NA PARTER',P.white,P.pine);boxes.at(-1).floor=1;signs.at(-1).floor=1;
-window.SchoolWorld={boxes,colliders,rooms,interactables,npcs,signs,seats,stair,floorZones:floors,spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
+room('schody-chodzone','Klatka schodowa w grze',72,(stair.entryZ+stair.exitZ)/2,stair.width,stair.exitZ-stair.entryZ);rooms.at(-1).floor=2;
+// Block ground-floor entry to the raised stair from the sides/rear, and protect the upper opening.
+// A player crossing the entrance plane walks onto the first tread before meeting these boxes.
+block(0,(3.03+13.10)/2,2.88,13.10-3.03);colliders.at(-1).floor=0;
+block(43,(2.65+12.70)/2,2.88,12.70-2.65);colliders.at(-1).floor=1;
+const guardB=boxes.length;
+for(const side of [-1,1]){const x=43+side*1.50;for(let z=2.7;z<12.7;z+=.75)b(x,4.41,z,.075,1.02,.075,P.steel);b(x,4.93,7.675,.095,.075,10.05,'#457068');b(x,4.42,7.675,.05,.06,10.05,'#8aaba2');}
+for(const x of [41.5,42.25,43,43.75,44.5])b(x,4.41,2.65,.075,1.02,.075,P.steel);b(43,4.93,2.65,3.05,.075,.09,'#457068');b(43,4.42,2.65,3.05,.055,.06,'#8aaba2');
+for(let i=guardB;i<boxes.length;i++)boxes[i].floor=1;
+interactables.push({id:'stairs-up',kind:'stairs',label:'Schody na piętro — idź do przodu',x:0,z:2.25,radius:1.15,floor:0,targetFloor:1,targetX:43,targetZ:13.55,targetYaw:0,description:'Wejdź na stopnie w głównym holu i idź w górę.'});
+interactables.push({id:'stairs-down',kind:'stairs',label:'Schody na parter — zejdź pieszo',x:43,z:13.55,radius:1.15,floor:1,targetFloor:0,targetX:0,targetZ:2.25,targetYaw:Math.PI,description:'Zejdź wewnętrznymi schodami do holu.'});
+plaque(-1.72,2.45,3.10,0,-1,1.45,.42,'SCHODY ↑',P.white,P.pine);boxes.at(-1).floor=0;signs.at(-1).floor=0;
+plaque(41.28,6.35,12.98,0,1,1.45,.42,'SCHODY ↓',P.white,P.pine);boxes.at(-1).floor=1;signs.at(-1).floor=1;
+// Relocate virtual walkers to the free side aisles around the stairwell.
+for(const [id,x] of [['kalina',-1.96],['pietro-mila',40.98],['cleaner-two',45.02]]){const n=npcs.find(p=>p.id===id);if(!n)continue;n.x=x;n.waypoints=n.waypoints.map(p=>({...p,x}));const q=interactables.find(p=>p.npcId===id);if(q)q.x=x;}
+// Physical rendering coordinates. The logical charts retain all room, save and collision identifiers;
+// both sides of each seam have precisely the same physical position and height.
+function physical(p){const floor=Number.isInteger(p.floor)?p.floor:(floors.find(f=>p.x>=f.minX&&p.x<=f.maxX&&p.z>=f.minZ&&p.z<=f.maxZ)?.id??0);const shift=floor===1?43:floor===2?72:0;return {...p,x:p.x-shift,floor};}
+window.SchoolWorld={boxes,colliders,rooms,interactables,npcs,signs,seats,stair,physical,floorZones:floors,spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
 })();
