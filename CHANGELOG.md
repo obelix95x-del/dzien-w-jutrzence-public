@@ -44,3 +44,7 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Odświeżona, inspirowana przesłaną fotografią fikcyjna elewacja: jasny tynk, przygaszone łososiowe akcenty, ciemne pokrycie dachu, ozdobny lewy szczyt i wyższy prawy blok z płaskim dachem. To interpretacja wyglądu, nie wierna rekonstrukcja rzeczywistej szkoły.
 - Zmiana wyłącznie graficzna, zachowane dwa piętra, schody na końcu korytarza, wyposażenie, lekcje, wszystkie interakcje i zapis. Testy release, stairs, seating, outdoors oraz wejście do holu w przeglądarce przechodzą.
 - Samodzielny projektant fikcyjnej sali pod `/projektant.html`: wyposażenie, obrót, przeciąganie, siatka, cofanie, lokalny zapis i eksport JSON. Nie odwzorowuje rzeczywistych planów budynków ani dostępu.
+
+## v24 — 30 grudnia 2026
+- Fikcyjna postać dyrektora otrzymała elegancki granatowy garnitur o luźniejszym kroju, jasną koszulę, bordowy krawat 3D i brązowe buty; zachowano dotychczasowe fikcyjne rysy postaci i okulary. Nie odtworzono czyjejś twarzy. Nowy opcjonalny element garderoby jest widoczny w modelu gry i galerii.
+- Zweryfikowano model w galerii przeglądarkowej, testy geometrii i lekcji. Bez zmiany wnętrz, mechanik lub zapisu.
