@@ -402,8 +402,44 @@ for(const r of spec){
     b(tx,.91,tz,.53,.05,.97,P.edg);for(const j of [-1,1]){b(tx+s*.17,1.15,tz+j*.41,.055,.5,.055,P.steel);}b(tx+s*.17,1.41,tz,.055,.05,.85,P.steel);
     for(let i=0;i<5;i++){b(tx+s*.17,1.26,tz+(i-2)*.145,.021,.24,.018,P.ink);b(tx+s*.17,1.08,tz+(i-2)*.145,.12,.15,.13,'#abb8bb');}
   }else if(r.m==='science'){
-    // Microscope: base, angled-looking stepped stand, optical tube, stage and slide.
-    b(tx,.89,tz+.52,.35,.052,.32,P.navy);b(tx+s*.11,1.09,tz+.52,.075,.36,.076,P.steel);b(tx+s*.04,1.29,tz+.52,.20,.07,.07,P.steel);b(tx-s*.05,1.29,tz+.52,.078,.24,.078,P.ink);b(tx,1.04,tz+.52,.24,.037,.24,P.steel);b(tx-s*.02,1.068,tz+.51,.14,.012,.07,P.sky);
+    // Fictional miniature teaching prop, deliberately stylized. The base is
+    // seated at the existing atelier worktop; ergonomic C-shaped stand and
+    // rounded optical volumes read as one assembled silhouette. No blueprint
+    // of an instrument, no working mechanism and no new collision.
+    const mz=tz+.52,metal='#536b68',optic='#344d4d',highlight='#d5bc8d';
+    Object.assign(artBox(tx,.864,mz,.420,.062,.350,metal),{shape:'bevel',bevel:.018});
+    Object.assign(artBox(tx+s*.135,1.026,mz,.105,.263,.125,metal),{shape:'bevel',bevel:.021});
+    Object.assign(artBox(tx+s*.078,1.220,mz,.105,.240,.125,metal,'furniture',s*.49),{shape:'bevel',bevel:.018});
+    b(tx-s*.026,1.043,mz,.274,.038,.238,optic);b(tx-s*.035,1.071,mz+.012,.147,.014,.078,'#a9c8b3','board');
+    const angle=s*.42,ox=tx-s*.034,oy=1.309,ax=-Math.sin(angle),ay=Math.cos(angle);
+    const tube=(offset,w,h,col,profile=[[0,.94],[1,.94]],sides=8)=>{
+      const part=artBox(ox+ax*offset,oy+ay*offset,mz,w,h,w,col,'furniture',angle);
+      Object.assign(part,{shape:'lathe',profile,sides});
+    };
+    tube(0,.108,.199,optic,[[0,.79],[.14,1],[.88,1],[1,.83]],8);
+    tube(.108,.129,.039,metal);tube(.132,.093,.017,'#394e4c');
+    tube(-.118,.083,.061,highlight);
+    for(const side of [-1,1])Object.assign(artBox(tx+s*.120,1.139,mz+side*.073,.084,.028,.084,optic,'furniture',0,Math.PI/2),{shape:'lathe',profile:[[0,.96],[1,.96]],sides:8});
+    // An original leaf-to-cell relief on the existing blank division wall.
+    // These are abstract learning shapes, not a reconstruction of a real
+    // classroom display or a scientifically labelled specimen.
+    const px=s*10.86,py=2.04,pz=zback-.093;
+    b(px,py,pz,2.72,1.38,.050,'#b59d77','board');
+    b(px,py,pz+.031,2.60,1.26,.020,'#eee1c6','board');
+    const lx=px+.75,ly=py,lz=pz+.064,theta=-.37;
+    const leafPart=artBox(lx,ly,lz,.63,.94,.060,'#769f84','board',theta);
+    Object.assign(leafPart,{shape:'lathe',profile:[[0,.09],[.25,.78],[.54,1],[.80,.55],[1,.07]],sides:8});
+    const mark=(x,y,w,h,t,c)=>artBox(lx+Math.cos(theta)*x-Math.sin(theta)*y,ly+Math.sin(theta)*x+Math.cos(theta)*y,lz+.036,w,h,.014,c,'board',theta+t);
+    mark(0,0,.027,.742,0,'#e1d5a5');
+    mark(-.081,.105,.019,.212,.91,'#c7c594');
+    mark(.083,-.041,.019,.223,-.91,'#c7c594');
+    mark(-.064,-.18,.018,.158,.95,'#c7c594');
+    for(let i=0;i<3;i++)b(px-.18+i*.105,py,pz+.046,.046,.040,.016,'#b49d75','board');
+    const disk=(x,y,w,depth,color,z=pz+.060)=>Object.assign(artBox(x,y,z,w,depth,w,color,'board',0,Math.PI/2),{shape:'lathe',profile:[[0,.97],[1,.97]],sides:10});
+    disk(px-.70,py,.98,.054,'#8ba98c');
+    disk(px-.70,py,.83,.030,'#c1d2b0',pz+.094);
+    disk(px-.74,py+.065,.31,.020,'#709e93',pz+.116);
+    disk(px-.50,py-.17,.13,.016,'#e2cb92',pz+.116);
   }else if(r.m==='art'){
     // Portable music keyboard on its stand, with real-looking key groupings.
     const kx=s*9.7,kz=zback+.48;table(kx,kz,1.80,.55,'#49575d',.84);for(let i=0;i<14;i++){b(kx-.75+i*.115,.906,kz+.035,.105,.065,.37,'#efe8d9');if([0,1,3,4,5].includes(i%7))b(kx-.695+i*.115,.964,kz-.037,.055,.058,.22,P.ink);}b(kx,.99,kz-.195,1.62,.16,.07,'#476062');
@@ -658,8 +694,41 @@ plaque(-10.0,1.82,.145,0,1,2.78,.52,'KOŁO MAT-FIZ',P.white,'#3f888e');plaque(-1
 plaque(9.0,2.30,41.86,0,-1,2.8,.59,'KLUB CZYTELNIKA',P.white,'#667d96');
 plaque(4.84,3.10,-.138,0,-1,2.12,.39,'WITAJ W GRZE!',P.white,'#567b72');
 // Corridor details keep the central route clear, including the transverse route at every door.
-for(let i=0;i<5;i++){const zc=(i+.5)*S;lamp(0,zc);b(0,H-.22,zc+3.4,5.8,.22,.27,'#cebfa7','roof');
- for(const s of [-1,1]){const z=zc+2.77;for(let j=0;j<3;j++){const zz=z+(j-1)*.52;const c=['#719991','#8ca69c','#a6bbaa'][(i+j)%3];b(s*(C-.28),.92,zz,.41,1.64,.49,c);b(s*(C-.515),1.10,zz+.14,.042,.14,.037,P.ink);b(s*(C-.51),1.57,zz,.035,.038,.20,P.ink);}block(s*(C-.28),z,.46,1.55);}
+// Sample first-bay gallery cabinetry: all visible pieces inside the original
+// locker bank's .46 × 1.55 collision footprint. Recessed-door shadow gaps
+// and warm cap produce one coherent fixture, not three unrelated cubes.
+function arrivalLockers(s,z){
+ const x=s*(C-.28),doorX=s*(C-.476),faceX=s*(C-.501),ink='#486461';
+ b(x,.921,z,.420,1.578,1.530,'#627e77');
+ b(x,.145,z,.335,.090,1.486,'#425f5d');
+ b(x,1.715,z,.420,.050,1.530,'#c2a681');
+ // Felt acoustic panels follow the wall and echo the timber header.
+ // One visual surface, no more sign text or freestanding objects.
+ const wall=s*(C-.108);
+ b(wall,2.285,z,.040,.845,1.54,'#b5a789','board');
+ b(wall-s*.027,2.285,z,.016,.757,1.458,'#d0c8b1','board');
+ for(let i=0;i<4;i++)b(wall-s*.039,2.285,z+(i-1.5)*.352,.014,.706,.327,
+   (s<0?['#93aca0','#a4b8aa','#8ca49c','#a5b9ab']:['#a4b6a8','#8ca9a2','#abc0b0','#8ca49d'])[i],'board');
+ const doors=s<0?['#8eaca1','#afc2ae','#789b94']:['#789b94','#a8b8b2','#8eaaa0'];
+ for(let j=0;j<3;j++){
+  const zz=z+(j-1)*.52;
+  Object.assign(artBox(doorX,.928,zz,.048,1.438,.470,doors[j]),{shape:'bevel',bevel:.011});
+  b(faceX,1.097,zz+.143,.012,.123,.032,ink);
+  for(const yy of [1.525,1.565])b(faceX,yy,zz,.010,.017,.202,'#5d7b75');
+  b(faceX,1.405,zz-.025,.009,.038,.146,'#dcd5ba'); // blank trim plaque, no personal data
+ }
+}
+// Two supporting rails attach a small sculpted acoustic timber island to
+// the fictional ceiling. Both are higher than the existing cross-beam
+// underside, and the island stays between the unchanged ceiling lamps.
+function arrivalCeiling(z){
+ for(const dz of [-.79,.79])b(0,H-.055,z+dz,1.82,.080,.104,'#7b8c81','roof');
+ for(let i=0;i<7;i++)b((i-3)*.255,H-.135,z,.116,.080,1.820,
+   i%2?'#c3a27b':'#c6ad88','roof');
+}
+for(let i=0;i<5;i++){const zc=(i+.5)*S;lamp(0,zc);b(0,H-.22,zc+3.4,5.8,.22,.27,i===0?'#b8a27f':'#cebfa7','roof');
+ if(i===0)arrivalCeiling(zc+1.85);
+ for(const s of [-1,1]){const z=zc+2.77;if(i===0)arrivalLockers(s,z);else for(let j=0;j<3;j++){const zz=z+(j-1)*.52;const c=['#719991','#8ca69c','#a6bbaa'][(i+j)%3];b(s*(C-.28),.92,zz,.41,1.64,.49,c);b(s*(C-.515),1.10,zz+.14,.042,.14,.037,P.ink);b(s*(C-.51),1.57,zz,.035,.038,.20,P.ink);}block(s*(C-.28),z,.46,1.55);}
 }
 solid(0,H/2,L,2*C,H,.19,P.milk);plaque(0,2.19,L-.14,0,-1,3.64,.76,'KLUB ODKRYWCÓW',P.white,P.pine);bench(0,L-.55,2.6);
 plaque(-1.48,1.87,L-.14,0,-1,.75,.49,'✦',P.ink,P.sun);

@@ -1,4 +1,4 @@
-# Architektura gry — v21
+# Architektura gry — v22
 
 ## Założenia
 
@@ -67,3 +67,7 @@ Symulacja rozpoznaje brak zapisu, zapis zgodny, błąd dostępu, nieznany/uszkod
 ### Chronione dane i podgląd kopii
 
 Surowy eksport zawiera dokładne dostępne teksty obu lokalnych kluczy (jednostki UTF-16, nie obietnicę bajtów pliku na dysku). Nie odblokowuje zapisu, nie usuwa wierszy. Różne typy plików są rozpoznawane przez jedno parsowanie z limitami; nieznany/zbyt duży wpis może być archiwizowany, ale nie musi być odczytywalny. Podgląd nie zmienia sesji. Po wyraźnym potwierdzeniu zgodnego formatu magazyn sprawdza aktualny stan, generację importu i w przypadku chronionej operacji oba obserwowane klucze, tuż przed próbą zapisu. Brak atomowej synchronizacji Web Storage; jeśli dostawca mógł zapisać przed sygnalizacją błędu, komunikat o niepewnym zapisie nie obiecuje automatycznej cofki. Nigdy nie usuwamy surowej kopii z powodu nieczytelnej struktury. W razie braku trwałego zapisu normalna kopia może być wczytana tylko do bieżącej sesji.
+
+### Dlaczego nie migrujemy automatycznie do asynchronicznego magazynu
+
+Decyzja: zachowujemy synchroniczny Web Storage oraz jedną aktywną kartę na pochodzenie. Porównanie surowych wartości ogranicza konflikt, ale zgodnie ze [standardem HTML](https://html.spec.whatwg.org/multipage/webstorage.html) nie jest atomowym CAS. [Web Locks](https://w3c.github.io/web-locks/) koordynuje wyłącznie uczestniczące klienty w danym kontekście i nie obejmuje starszych kopii gry; [IndexedDB](https://www.w3.org/TR/IndexedDB-3/) zapewnia transakcje we wspólnym magazynie, lecz wymaga asynchronicznego startu i potwierdzania zapisów, a migracja dwóch niezależnych magazynów nie jest atomowa. Pochodzenie `file://` zależy od przeglądarki ([URL Standard](https://url.spec.whatwg.org/#concept-url-origin)). Bez pomiarów realnych problemów z limitem lub równoczesnymi zapisami nie ryzykujemy migracji historycznych dzienników. Kopie i ręczne przywrócenie pozostają drogą transferu; brak zapisu oznacza sesję nietrwałą.

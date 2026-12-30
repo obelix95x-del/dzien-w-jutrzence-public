@@ -285,7 +285,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       });
       return context;
     }
-    if(!['posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation'].includes(selected)){
+    if(!['posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics'].includes(selected)){
     lastCase='canvas-save-conflict';
     const ctx=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
     const b=await ctx.newPage(), a=await ctx.newPage();
@@ -355,7 +355,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     }
     // Incoming-v17.1 posture controls: separate fresh profiles keep prior
     // learning and synthetic denial clocks/storage from leaking into tests.
-    if(!['direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation'].includes(selected))for(const touch of [false,true]){
+    if(!['direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics'].includes(selected))for(const touch of [false,true]){
       lastCase=touch?'canvas-posture-touch':'canvas-posture-keyboard';
       const posture=await observedContext({viewport:touch?{width:390,height:844}:{width:960,height:640},
         isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL'});
@@ -417,7 +417,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
         finally{await context.close();}
       }
     }
-    if(!selected||['activity','recovery','homework','timeline','audio','navigation','baked-navigation'].includes(selected)){
+    if(!selected||['activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics'].includes(selected)){
       // All additional core scenarios share one isolation and observation
       // contract instead of duplicating browser lifecycle boilerplate.
       async function runCase({name,entry,touch=false,viewport,acceptDownloads=false,setupContext,setupPage,flow,after}){
@@ -454,8 +454,8 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     bundleHash=readBundleHash(file);
     await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
     const selected = process.env.QA_CASE;
-    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture','direct','compact','activity','recovery','homework','timeline','navigation','baked-navigation',...(includeAudio?['audio']:[])].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
-    if(!['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation'].includes(selected)) {
+    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture','direct','compact','activity','recovery','homework','timeline','navigation','baked-navigation','graphics',...(includeAudio?['audio']:[])].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
+    if(!['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics'].includes(selected)) {
       browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
         args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});
       console.log(`Chromium ${browser.version()}`);
@@ -465,6 +465,6 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       if(!selected||selected==='webgl1-file') await testEntry(browser,'webgl1-file',pathToFileURL(path.join(dist,'index.html')).href,false,false,'webgl1');
       await browser.close(); browser=null;
     }
-    if(!selected||['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation'].includes(selected)) await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{selected,standaloneUrl:pathToFileURL(file).href});
+    if(!selected||['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio','navigation','baked-navigation','graphics'].includes(selected)) await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{selected,standaloneUrl:pathToFileURL(file).href});
   } finally {if(browser)await browser.close(); if(server.listening)await new Promise(ok=>server.close(ok)); fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(err=>{failureArtifacts.report({scenario:'browser-setup',bundleSha256:bundleHash},err);console.error(err);process.exitCode=1;});

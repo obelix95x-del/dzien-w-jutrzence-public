@@ -26,12 +26,14 @@ console.log('Primitive contract: valid outward closed topology, bounded extents,
 // No runtime asset or detail-level mutation is needed to reproduce this data.
 global.window=global;require('../dist/faculty.js');require('../dist/world.js');
 const authored=SchoolWorld.boxes.filter(box=>box.shape);
-assert.equal(authored.length,78);
+// Selected v21 two-scene additions: six cabinet door profiles and
+// fourteen science prop/relief profiles. Both actual GL2/GL1/Canvas A/B pass.
+assert.equal(authored.length,98);
 let triangles=0;
 for(const box of authored){
  let n=0;assert(emitShape(box,1,()=>n++));triangles+=n/3;
 }
-assert.equal(triangles,3568,'bounded shared art kit topology');
+assert.equal(triangles,4428,'bounded shared art kit topology');
 // Art-only geometry from v16 (338bd87), after the deliberate upstream
 // support-staff addition (1ba4e6a, exact 3 actors and 2 new interactions;
 // bufet label), followed by one fictional student and one station (f08501c).
@@ -48,4 +50,4 @@ const golden={
 };
 for(const [key,expected] of Object.entries(golden))
  assert.equal(createHash('sha256').update(JSON.stringify(SchoolWorld[key])).digest('hex'),expected,key+' changed in art-only checkpoint');
-console.log('78 authored shapes; 3568 triangles; approved 33-actor/59-station semantic baseline preserved.');
+console.log('98 authored shapes; 4428 triangles; approved 33-actor/59-station semantic baseline preserved.');

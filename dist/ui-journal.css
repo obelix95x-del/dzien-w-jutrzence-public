@@ -126,3 +126,9 @@
 /* Explicit travel is independent of ordinary in-world guidance. */
 #settings-fast-travel-help{margin:0 0 8px;color:var(--ui-muted);font-size:.84rem;line-height:1.35;overflow-wrap:anywhere}
 @media(forced-colors:active){#settings-fast-travel-help,.atlas-heading #atlas-fast-travel-help{color:CanvasText}}
+
+/* Native selects size to every concise option; only wrap the row when needed.
+   At larger root text the em-based grid uses a single wider field column. */
+#graphics-settings{grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr))}
+#graphics-settings>.control-field:has(>select){flex-wrap:wrap;gap:6px 9px;padding:8px 10px}
+#graphics-settings>.control-field>select{flex:1 0 max-content;min-width:0;max-width:100%;min-height:44px}

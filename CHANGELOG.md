@@ -1,5 +1,11 @@
 # Zmiany w projekcie
 
+## v22 — wnętrza, małe ekrany i rozdzielenie kopii, 30 grudnia 2026
+
+- Dwa spójne fikcyjne fragmenty świata: pierwszy odcinek korytarza z dopracowanymi szafkami, panelami i detalem sufitu; pracownia naukowa z autorskim reliefem edukacyjnym i rozpoznawalnym modelem mikroskopu. Nowe elementy mieszczą się w istniejących kolizjach lub bezpiecznych powierzchniach; wszystkie znaki, stacje, postacie i siedzenia zachowane. Odrębny test widoczności etykiet oraz zmierzone ograniczenie nowych trójkątów względem v19.
+- Ustawienia grafiki mają krótkie czytelne polskie nazwy opcji, natywne kontrolki i responsywny układ. Wartości historycznego zapisu nie zmieniają się.
+- Zamknięto wykrytoną w bezpośrednim parserze granicę: string jednoznacznie oznaczony jako surowa kopia nie może zostać potraktowany jako zwykły odczytywalny stan tylko dlatego, że zawiera również pola v2. Pierwotne dane pozostają chronione; nie zmienia to dotychczasowego akceptowanego formatu zwykłych kopii ani eksplicytnego inspektora surowej kopii.
+
 ## v21 — deterministyczna nawigacja i powtarzalne wydawanie, 30 grudnia 2026
 
 - Statyczne siatki nawigacyjne generowane powtarzalnie z semantycznych colliderów, stref i parametrów kapsuły. Dekodowanie tylko potrzebnej kondygnacji, integralność przypadkowych uszkodzeń, kontrola wzajemności i podpis modelu geometrii/algorytmu; na brak/niezgodność bezpieczne obliczenie tej samej siatki w czasie gry. Żadne przeszkody nie zostały usunięte. Zachowana pełna zgodność tras i pozycji, a siatka nie zmienia się z samą dekoracją.

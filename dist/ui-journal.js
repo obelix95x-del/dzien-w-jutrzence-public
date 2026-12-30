@@ -227,12 +227,13 @@ function mount(initial="today"){
  const gBox=$("graphics-settings");
  if(renderer.getQuality&&renderer.setQuality){
    const f=document.createElement("label");f.className="panel control-field";f.textContent="Jakość grafiki";
-   const select=document.createElement("select");select.setAttribute("aria-label","Jakość grafiki");for(const [v,t] of [["eco","Eco — mniejsze obciążenie"],["balanced","Zrównoważona"],["high","Wysoka — więcej detali"]]){const opt=document.createElement("option");opt.value=v;opt.textContent=t;select.appendChild(opt)}
+   const select=document.createElement("select");select.setAttribute("aria-label","Jakość grafiki");for(const [v,t] of [["eco","Eco"],["balanced","Balans"],["high","Wysoka"]]){const opt=document.createElement("option");opt.value=v;opt.textContent=t;select.appendChild(opt)}
    select.value=settings().qualityPrefs;select.addEventListener("change",()=>{updateSettings({qualityPrefs:renderer.setQuality(select.value)||select.value});invalidateScene();toast("Wybrano jakość: "+select.options[select.selectedIndex].textContent);});f.append(select);gBox.append(f);
  }
  if(renderer.setReducedMotion){const f=document.createElement("label");f.className="control-field";f.textContent="Ruch i animacja kamery";
- const select=document.createElement("select");select.setAttribute("aria-label","Ruch i animacja kamery");for(const [v,t] of [["system","Zgodnie z systemem"],["reduce","Ograniczony ruch"],["full","Pełna animacja"]]){const opt=document.createElement("option");opt.value=v;opt.textContent=t;select.appendChild(opt)}
- select.value=settings().motionPrefs===null?"system":settings().motionPrefs?"reduce":"full";select.addEventListener("change",()=>{const motion=select.value==="system"?null:select.value==="reduce";updateSettings({motionPrefs:motion});renderer.setReducedMotion(motion);player.setReducedMotion?.(motion);invalidateScene();});f.append(select);gBox.append(f);
+ const select=document.createElement("select");select.setAttribute("aria-label","Ruch i animacja kamery");for(const [v,t] of [["system","Systemowy"],["reduce","Ograniczony"],["full","Pełny"]]){const opt=document.createElement("option");opt.value=v;opt.textContent=t;select.appendChild(opt)}
+ select.value=settings().motionPrefs===null?"system":settings().motionPrefs?"reduce":"full";select.addEventListener("change",()=>{const motion=select.value==="system"?null:select.value==="reduce";updateSettings({motionPrefs:motion});renderer.setReducedMotion(motion);player.setReducedMotion?.(motion);invalidateScene();});
+ const hint=document.createElement("span");hint.id="graphics-motion-system-help";hint.hidden=true;hint.textContent="Systemowy: zgodnie z preferencją ograniczonego ruchu ustawioną w systemie.";select.setAttribute("aria-describedby",hint.id);select.title=hint.textContent;f.append(select,hint);gBox.append(f);
  }
  const inputStatus=player.getInputStatus?.();if(inputStatus){const p=document.createElement("p");p.className="inline-note";p.textContent=inputStatus.gamepadConnected?"Pad podłączony. Do dziennika i zadań możesz używać myszy lub klawiatury.":"Pad: nie wykryto. Obsługa ruchu i interakcji działa po podłączeniu zgodnego kontrolera.";$("control-settings").append(p);}
 

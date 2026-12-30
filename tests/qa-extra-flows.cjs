@@ -90,6 +90,10 @@ async function runExtraFlows({selected,root,tmp,url,standaloneUrl,runCase,includ
   assert(reference&&typeof reference==='object','Expected exact baked route reference');
   await runCase({name:'baked-corrupt-fallback-synthetic',entry,viewport,setupPage:page=>prepareCorruption(page,entry),flow:args=>corruptFallback({...args,reference})});
  }
+ if(!selected||selected==='graphics'){
+  const flow=require('./ui-graphics-control-flow.cjs');
+  await runCase({name:'graphics-control-offline',entry:standaloneUrl,touch:true,flow});
+ }
  if(includeAudio&&(!selected||selected==='audio')){
   const {observeAudio,runAudioFlow}=require('./ui-audio-flow.cjs');
   await runCase({name:'trusted-audio-offline',entry:standaloneUrl,setupPage:observeAudio,flow:runAudioFlow});

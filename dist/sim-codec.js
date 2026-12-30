@@ -134,6 +134,11 @@
     if(!isRecord(raw))return {ok:false,reason:'invalid-state'};
     const nested=own(raw,'state');if(nested&&!isRecord(raw.state))return {ok:false,reason:'invalid-state'};
     const r=nested?raw.state:raw;
+    // The raw archive namespace is not a playable journal, even if an
+    // ambiguous/malformed wrapper also contains otherwise valid v1/v2
+    // fields. Apply the same boundary to local recovery, legacy portable
+    // inspection and direct import, not only the file-picker dispatcher.
+    if(raw.format===RAW_BACKUP_FORMAT||r.format===RAW_BACKUP_FORMAT)return {ok:false,reason:'invalid-raw-backup'};
     const versions=[raw.version,r.version].filter(v=>v!==undefined);
     if((requiresVersion&&!versions.length)||versions.some(v=>![1,VERSION].includes(v))||versions.some(v=>v!==versions[0])){
       return {ok:false,reason:'unsupported-version'};
