@@ -286,6 +286,8 @@
       const x=camera.x,z=camera.z,across=!world.stair&&!sameZone(x,z,pos.x,pos.z),via=across?getFloorTransition(target):null;
       if(across&&!via)return null;
       let walkTarget=via||target;const st=world.stair,here=getFloor(),there=zoneAt(pos.x,pos.z)?.id??0;
+      // Clear the rear landing before turning sideways; otherwise a diagonal route can immediately re-enter the stair seam.
+      if(st?.stacked&&here===1&&there===1&&target.kind!=='stairs'&&z>=st.exitZ&&z<st.exitZ+.30&&Math.abs(x-st.upperX)<1.12)return {distance:st.exitZ+.38-z,next:{x,z:st.exitZ+.38},length:1,approximate:true};
       if(st?.stacked&&here!==there){
         const up=here===0||(here===2&&there===1),center=here===2?st.stairX:here===1?st.upperX:st.lowerX;
         const seam=here===0?st.entryZ:here===1?st.exitZ:up?st.exitZ:st.entryZ,dir=up?1:-1;
