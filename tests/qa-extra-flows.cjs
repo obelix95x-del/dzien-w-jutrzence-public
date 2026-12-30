@@ -94,6 +94,12 @@ async function runExtraFlows({selected,root,tmp,url,standaloneUrl,runCase,includ
   const flow=require('./ui-graphics-control-flow.cjs');
   await runCase({name:'graphics-control-offline',entry:standaloneUrl,touch:true,flow});
  }
+ if(!selected||selected==='stacked'){
+  const atlas=require('./ui-stacked-atlas-flow.cjs'),manual=require('./ui-stacked-stairs-flow.cjs');
+  await runCase({name:'stacked-atlas-keyboard-http',entry:url,flow:atlas});
+  await runCase({name:'stacked-atlas-touch-offline',entry:standaloneUrl,touch:true,flow:atlas});
+  await runCase({name:'stacked-manual-stairs-offline',entry:standaloneUrl,flow:manual,viewport:{width:720,height:540}});
+ }
  if(includeAudio&&(!selected||selected==='audio')){
   const {observeAudio,runAudioFlow}=require('./ui-audio-flow.cjs');
   await runCase({name:'trusted-audio-offline',entry:standaloneUrl,setupPage:observeAudio,flow:runAudioFlow});

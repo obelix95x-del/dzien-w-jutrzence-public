@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Pracownia • Projektant sali</title><style>
+:root{--ink:#172e2c;--sub:#4c645f;--teal:#16554a;--gold:#ffdf8a;--line:#c3d4c9;--cream:#fcfbf4;font:16px/1.45 system-ui,sans-serif;color:var(--ink);background:#f2f2e7}*{box-sizing:border-box}body{margin:0}header,main{max-width:1450px;margin:auto;padding:20px clamp(14px,3vw,48px)}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:24px;padding-bottom:8px}header strong{letter-spacing:.1em;font-size:.81rem;min-width:0;overflow-wrap:anywhere}header span{font-size:.77rem;letter-spacing:.09em;border:1px solid var(--line);border-radius:20px;padding:4px 10px}.hero{padding:10px 0 19px}h1{font-size:clamp(2rem,4vw,3rem);line-height:1.04;letter-spacing:-.05em;margin:0 0 6px}.hero p,p{margin:0;color:var(--sub)}.workspace{display:grid;grid-template-columns:215px minmax(0,1fr) 230px;grid-template-areas:"palette stage properties";gap:12px;align-items:start}.palette{grid-area:palette}.stage{grid-area:stage}.properties{grid-area:properties}.panel,.stage{border:1px solid var(--line);background:var(--cream);border-radius:17px;overflow:hidden;min-width:0;overflow-wrap:anywhere}.panel{padding:17px}.panel h2,.stage h2{font-size:1.12rem;line-height:1.2;margin:2px 0 8px}.kicker{display:block;color:var(--teal);font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin-bottom:8px}.hint,small{font-size:.83rem;color:var(--sub)}button,input,select{font:inherit}button,.pick{cursor:pointer;color:var(--ink);border:1px solid #aebfb2;border-radius:8px;background:#fffef8;padding:8px 11px;font-size:.9rem;font-weight:650;min-height:44px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}.pick{display:inline-flex;align-items:center}button:hover,.pick:hover{background:#e8f2e9;border-color:var(--teal)}button:focus-visible,input:focus-visible,.pick:focus-within,select:focus-visible,svg:focus-visible{outline:3px solid #d27b12;outline-offset:2px}button:disabled{opacity:.42;cursor:not-allowed}.strong{color:#fff;background:var(--teal);border-color:var(--teal)}.strong:hover{background:#0b453a;color:#fff}.catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));gap:6px;margin:12px 0}.catalog button{text-align:left;display:flex;align-items:center;gap:10px}.catalog i{width:24px;height:20px;flex:0 0 24px;border-radius:5px;border:1px solid #485d5090;box-shadow:inset 0 -3px #0001}.barrier{border:none;border-top:1px solid var(--line);margin:16px 0}.panel label{display:block;font-size:.83rem;color:var(--sub);margin:8px 0}.panel input[type=number]{background:white;border:1px solid var(--line);padding:6px 8px;border-radius:6px;color:var(--ink);max-width:100%;min-width:0;width:100%;min-height:44px}#objects{min-height:44px;min-width:0}.snap-option{display:flex!important;align-items:center;gap:8px;min-height:44px;cursor:pointer}#snap{width:20px;height:20px;flex:0 0 20px;margin:0}.stage header{padding:13px 15px;align-items:center}.stage h2{margin:0}.toolbar{display:flex;gap:6px;flex-wrap:wrap}.stage svg{width:100%;height:auto;max-height:62vh;min-height:290px;display:block;background:radial-gradient(#bacabd 1px,transparent 1.2px) 2px 2px/13px 13px,#e6ece2;touch-action:pan-y pinch-zoom;user-select:none}#stage [data-key],#stage [data-key] *{touch-action:none;cursor:grab}#stage.dragging [data-key],#stage.dragging [data-key] *{cursor:grabbing}#stage:focus-visible{outline-offset:-3px}.stage footer{padding:9px 14px;display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap;color:var(--sub);font-size:.77rem}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.actions p{font-size:.85rem;margin-left:auto}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(5.5rem,100%),1fr));gap:8px;min-width:0}.pair>label{min-width:0}.toolrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.note{margin-top:13px;padding:12px 15px;border:1px solid #ded5ac;border-radius:12px;background:#fff4d3;font-size:.86rem;color:#554c31}.hidden{display:none!important}.vis{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}.foot{margin-top:13px;color:var(--sub);font-size:.78rem}h3{margin:0;font-size:.98rem}#status{min-height:1.9em;font-size:.81rem;color:#315d3b;padding:0 14px 8px;margin:0}.stage-help{padding:0 14px 8px;margin:0}.field-caption{font-size:.83rem;color:var(--sub);margin:8px 0 0}#edit-plan{margin:7px 0}#partname{font-size:1.05rem;font-weight:750}#colors{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}#colors button{width:44px;height:44px;min-width:44px;flex:0 0 44px;padding:0;border-radius:50%}#colors button[aria-pressed=true]{outline:2px solid #244e46;outline-offset:1px}kbd{background:#e7eddf;border:1px solid #bad0b8;padding:0 4px;border-radius:4px}@media(max-width:970px){.workspace{grid-template-columns:180px minmax(0,1fr);grid-template-areas:"palette stage" "properties properties"}.properties{grid-area:properties}.properties .pair{max-width:280px}.properties .barrier{margin:10px 0}}@media(max-width:650px){header,main{padding-left:12px;padding-right:12px}.workspace{display:flex;flex-direction:column}.workspace>*{width:100%}.stage{order:0}.palette{order:1}.properties{order:2}.stage svg{min-height:240px}.stage header{flex-wrap:wrap}.actions p{margin-left:0}.hero{padding-top:4px}.palette{padding:13px}.stage h2{font-size:1rem}}@media(forced-colors:active){#colors button{forced-color-adjust:none;border-color:CanvasText}#colors button[aria-pressed=true]{outline-color:Highlight}button:focus-visible,input:focus-visible,.pick:focus-within,select:focus-visible,svg:focus-visible{outline-color:Highlight}}@media print{body{background:white}header span,.hero p,.panel,.toolbar,.actions,.note,.foot,.stage footer,#status,.stage-help{display:none}.workspace{display:block}.stage svg{height:65vh;max-height:none}.hero{padding-bottom:8px}.stage{break-inside:avoid}.stage header{padding:8px}.stage svg [data-selected]{visibility:hidden}}
+</style></head><body><header><strong>▧ &nbsp; PRACOWNIA / EDYTOR GRY</strong><span>OFFLINE • 01</span></header><main><div class="hero"><h1>Twoja sala lekcyjna</h1><p>Zaprojektuj wyposażenie fikcyjnej sali do symulatora. Zacznij od przykładu albo od pustej sali.</p></div><div class="workspace"><section class="stage"><header><div><b class="kicker">Widok z góry</b><h2>Blat projektowy</h2></div><div class="toolbar"><button id="undo">↶ Cofnij</button><button id="redo">Ponów ↷</button></div></header><svg id="stage" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="group" aria-label="Plan fikcyjnej sali" aria-describedby="plan-help"></svg><footer><b id="stats"></b><span>Linia gruba: 1 m · cienka: 25 cm</span></footer><p id="plan-help" class="hint stage-help">Wybierz element na planie lub z listy. Gdy plan ma fokus, strzałki przesuwają zaznaczony mebel.</p><div role="status" id="status" aria-live="polite"></div></section><aside class="panel palette" aria-label="Wyposażenie i wymiary"><b class="kicker">Wyposażenie</b><h2>Dodaj do sali</h2><p class="hint">Dodaj mebel, przeciągnij na planie lub wpisz X/Y w panelu.</p><div id="catalog" class="catalog"></div><hr class="barrier"><h3>Wymiary sali</h3><div class="pair"><label>Szer. (m)<input id="roomW" type="number" min="4" max="14" step=".5"></label><label>Gł. (m)<input id="roomD" type="number" min="4" max="14" step=".5"></label></div><label class="snap-option"><input id="snap" type="checkbox" checked> Przyciągaj co 25 cm</label></aside><aside class="panel properties" aria-label="Właściwości elementu"><b class="kicker">Właściwości</b><h2>Wybrany element</h2><label>Element w sali <select id="objects" style="max-width:100%;width:100%;padding:5px"></select></label><div id="empty" class="hint">Wybierz mebel na planie lub z listy.</div><div id="props" class="hidden"><p id="partname"></p><button id="edit-plan">Edytuj na planie</button><div class="pair"><label>X (m)<input id="px" type="number" min="0" step=".05"></label><label>Y (m)<input id="py" type="number" min="0" step=".05"></label></div><div class="hint">Współrzędne środka od lewego górnego rogu. X/Y pozwalają przesuwać bez przeciągania.</div><p id="colors-label" class="field-caption">Kolor</p><div id="colors" role="group" aria-labelledby="colors-label"></div><div class="toolrow"><button id="rotate">Obróć 90°</button><button id="copy">Powiel</button><button id="del">Usuń</button></div></div><hr class="barrier"><p class="hint">Gdy plan ma fokus: <kbd>R</kbd> obraca · <kbd>Del</kbd> usuwa · strzałki przesuwają · <kbd>Esc</kbd> anuluje przeciąganie.</p></aside></div><div class="actions"><button id="export" class="strong">↓ Pobierz projekt (.json)</button><button id="raw-export" hidden>Pobierz chroniony oryginał</button><button id="replace-protected" hidden>Zastąp chroniony zapis tą sesją</button><label class="pick">↑ Wczytaj projekt<input id="import" class="vis" type="file" accept=".json,application/json"></label><button id="clear">Pusta sala</button><button id="print">Drukuj / PDF</button><p id="savemsg" role="status"></p></div><div class="note"><b>Projekt sali:</b> pobierz JSON jako pomysł wyposażenia jednej fikcyjnej sali, nie plan rzeczywistego budynku. Edytor nie zmienia automatycznie symulatora ani świata 3D.</div><p class="foot">Bez logowania i bez internetu. Możesz zachować kilka pomysłów, pobierając każdy jako osobny plik.</p></main>
+<script id="core">
+const types={desk:['Ławka dwuosobowa',1.40,.65,'#d7aa76'],chair:['Krzesło',.45,.49,'#7fa6a1'],board:['Tablica',1.95,.22,'#548571'],bench:['Ławka do siedzenia',1.60,.45,'#bc8865'],plant:['Roślina',.62,.62,'#8eb567'],shelf:['Regał',1.12,.42,'#9b93b5'],teacher:['Biurko',1.55,.78,'#b68b65']};
+const palette=['#d7aa76','#7fa6a1','#548571','#bc8865','#8eb567','#9b93b5','#b68b65','#e6b970','#80a6c4'];
+const initial={format:'school-sim/furniture-v1',units:'m',room:{width:8,depth:6},furniture:[]};let state=structuredClone(initial),selected=0,before=[],after=[],move=null,seql=1,editRevision=0;const limit=120,idLimit=10000000,projectLimit=150000;
+function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
+function round(n){return Math.round(n*1000)/1000}
+function box(o){const t=types[o.type];return o.rotation%180?[t[2],t[1]]:[t[1],t[2]]}
+function position(o,x,y,snap){const [w,d]=box(o),r=state.room;const v=n=>snap?Math.round(n*4)/4:n;o.x=round(clamp(v(x),w/2,r.width-w/2));o.y=round(clamp(v(y),d/2,r.depth-d/2))}
+// Imported IDs remain stable. Allocate within the accepted range, wrap
+// safely and never collide with existing furniture; at most 120 are in use.
+function nextId(){const used=new Set(state.furniture.map(i=>i.id));if(!Number.isSafeInteger(seql)||seql<1||seql>idLimit)seql=1;for(let i=0;i<=limit;i++){const id=seql;seql=id===idLimit?1:id+1;if(!used.has(id))return id;}throw Error('Brak wolnego identyfikatora.')}
+function mk(type,x,y,rotation=0){let obj={id:nextId(),type,x,y,rotation,color:types[type][3]};position(obj,x,y,false);return obj}
+function example(){state=structuredClone(initial);seql=1;let a=state.furniture;a.push(mk('board',4,.3),mk('teacher',1.5,1.15),mk('plant',7.4,.65));for(const y of [2.4,4.35])for(const x of [2.15,5.6])a.push(mk('desk',x,y),mk('chair',x-.39,y+.68),mk('chair',x+.39,y+.68));a.push(mk('shelf',.35,4.1,90));}
+function validate(d){const fail=()=>{throw Error('To nie jest poprawny plik projektu sali.');};const record=o=>!!o&&typeof o==='object'&&!Array.isArray(o);if(!record(d)||d.format!==initial.format||d.units!=='m'||!record(d.room)||!Array.isArray(d.furniture)||d.furniture.length>limit)fail();let {width,depth}=d.room;if(![width,depth].every(n=>Number.isFinite(n)&&n>=4&&n<=14))fail();let seen=new Set(),a=d.furniture.map(i=>{if(!record(i)||typeof i.type!=='string'||!Object.hasOwn(types,i.type)||!Number.isSafeInteger(i.id)||i.id<1||i.id>idLimit||seen.has(i.id)||![0,90,180,270].includes(i.rotation)||typeof i.color!=='string'||!/^#[0-9a-f]{6}$/i.test(i.color)||![i.x,i.y].every(Number.isFinite))fail();seen.add(i.id);const [w,h]=box(i);if(i.x<w/2-.001||i.x>width-w/2+.001||i.y<h/2-.001||i.y>depth-h/2+.001)fail();return {id:i.id,type:i.type,x:round(i.x),y:round(i.y),rotation:i.rotation,color:i.color.toLowerCase()}});return {format:initial.format,units:'m',room:{width,depth},furniture:a}}
+function parseProject(raw){if(typeof raw!=='string'||!raw.length||raw.length>projectLimit)throw Error('Niepoprawny lub zbyt duży plik projektu.');return validate(JSON.parse(raw))}
+function remember(prev=JSON.stringify(state)){editRevision++;if(before.at(-1)!==prev)before.push(prev);if(before.length>70)before.shift();after=[]}
+function applyProject(project){state=project;seql=Math.max(0,...state.furniture.map(i=>i.id))+1;if(!state.furniture.some(i=>i.id===selected))selected=0}
+function restore(raw){applyProject(parseProject(raw))}
+function step(stack,target){if(!stack.length)return false;const next=parseProject(stack.at(-1));target.push(JSON.stringify(state));stack.pop();applyProject(next);editRevision++;return true}
+function active(){return state.furniture.find(i=>i.id===selected)}
+</script>
+<script>
+const $=id=>document.getElementById(id);const stage=$('stage');const storage='Pracownia.FikcyjnaSala.v1';const fmt=x=>String(round(x)).replace('.',',');
+// This editor has its own single storage key, independent of school
+// progress. Exact check/readback narrows stale writes, not atomic CAS.
+let observedKnown=false,observedRaw=null,observedStateText=null,protectedRaw=false,pendingRaw=null,persistence='unavailable',importGeneration=0;
+function msg(s){$('status').textContent=s}
+function storageStatus(next){persistence=next;$('savemsg').textContent=({empty:'Przykład w pamięci. Zapis po zmianie.',saved:'✓ Zapisano w tej przeglądarce',protected:'Chroniony starszy lub nieczytelny zapis. Zmiany tylko w sesji. Możesz zachować oryginał.',conflict:'Zapis zmienił się w innej karcie. Pobierz projekt tej sesji i odśwież.',unavailable:'Zapis trwały niedostępny lub niepotwierdzony. Pobierz projekt.'})[next];$('raw-export').hidden=$('replace-protected').hidden=!(observedKnown&&protectedRaw&&next!=='conflict')}
+function readRaw(){const value=localStorage.getItem(storage);if(value!==null&&typeof value!=='string')throw Error('Niepoprawny magazyn.');return value}
+function verifyObserved(){
+ if(!observedKnown){storageStatus('unavailable');return false;}
+ try{const latest=readRaw();
+  // A provider can commit before reporting an exception. Only adopt the
+  // exact candidate actually attempted, never an unrelated newer string.
+  if(pendingRaw!==null&&latest===pendingRaw){observedRaw=observedStateText=latest;protectedRaw=false;storageStatus(JSON.stringify(state)===latest?'saved':'unavailable');}
+  pendingRaw=null;
+  if(latest!==observedRaw){storageStatus('conflict');return false;}
+  if(protectedRaw)storageStatus('protected');
+  return true;
+ }catch(e){storageStatus('unavailable');return false}
+}
+function save(replaceProtected=false){
+ if(!verifyObserved())return false;
+ if(protectedRaw&&!replaceProtected){storageStatus('protected');return false;}
+ const text=JSON.stringify(state);
+ if(!replaceProtected&&text===observedStateText){storageStatus(observedRaw===null?'empty':'saved');return true;}
+ if(!verifyObserved())return false; // recheck immediately before a changed write
+ if(protectedRaw&&!replaceProtected){storageStatus('protected');return false;}
+ try{pendingRaw=text;localStorage.setItem(storage,text);
+  if(readRaw()!==text){pendingRaw=null;storageStatus('conflict');return false;}
+  observedRaw=observedStateText=text;protectedRaw=false;pendingRaw=null;storageStatus('saved');return true;
+ }catch(e){storageStatus('unavailable');return false}
+}
+try{
+ observedRaw=readRaw();observedKnown=true;
+ if(observedRaw===null){example();storageStatus('empty');}
+ else {try{restore(observedRaw);storageStatus('saved');}catch(e){protectedRaw=true;example();storageStatus('protected');}}
+ observedStateText=JSON.stringify(state);
+}catch(e){example();storageStatus('unavailable');}
+const colornames=['piaskowy','morski','zielony','miedziany','liściasty','lawendowy','dębowy','miodowy','błękitny'];
+Object.entries(types).forEach(([k,t])=>{let b=document.createElement('button'),i=document.createElement('i');b.type='button';i.style.background=t[3];i.setAttribute('aria-hidden','true');b.append(i,document.createTextNode(t[0]));b.onclick=()=>add(k);$('catalog').append(b)});
+// Keep actual swatch nodes stable across edits so keyboard focus is not lost.
+const colorButtons=palette.map((color,n)=>{const b=document.createElement('button');b.type='button';b.title=colornames[n];b.setAttribute('aria-label','Kolor: '+colornames[n]);b.setAttribute('aria-pressed','false');b.style.background=color;b.onclick=()=>{if(action(o=>o.color=color))msg('Wybrano kolor: '+colornames[n]+'.')};$('colors').append(b);return b});
+function canEdit(){if(move){msg('Najpierw zakończ przeciąganie. Esc anuluje przesunięcie.');return false}return true}
+function add(k){if(!canEdit())return;if(state.furniture.length>=limit)return msg('W sali mieści się do 120 elementów.');remember();const r=state.room,n=state.furniture.length%4,o=mk(k,r.width/2+n*.25,r.depth/2+n*.25);state.furniture.push(o);selected=o.id;refresh();msg('Dodano: '+types[k][0]+'. Przeciągnij na planie lub wpisz X/Y.')}
+function action(fn){if(!canEdit()||!active())return false;remember();fn(active());refresh();return true}
+function rct(x,y,w,h,fill,rx=.04,extra=''){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rx+'" fill="'+fill+'" '+extra+'/>'}
+function circle(x,y,r,fill){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'"/>'}
+function line(x1,y1,x2,y2,stroke,w=.02){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+stroke+'" stroke-width="'+w+'" stroke-linecap="round"/>'}
+function art(o){const [name,w,h]=types[o.type],x=-w/2,y=-h/2,c=o.color;let a=rct(x+.025,y+.043,w,h,'#233c3127',.055)+rct(x,y,w,h,c,.05,'stroke="#46574f" stroke-width=".023"');switch(o.type){case'desk':case'teacher':a+=line(x+.10,y+.1,-x-.1,y+.1,'#ffffff8c');a+=rct(-.14,-.16,.27,.25,'#fff5db',.016)+line(-.09,-.09,.075,-.09,'#929d89',.015)+line(-.09,-.03,.04,-.03,'#929d89',.015);if(o.type==='teacher')a+=rct(.26,.06,.22,.07,'#34564c',.015);break;case'chair':a+=rct(x+.055,y+.045,w-.11,h*.58,'#ffffff38',.06)+rct(x+.015,y+h-.085,w-.03,.10,'#385d55',.035);break;case'board':a+=line(x+.12,-.01,-x-.1,-.01,'#eef4de',.018)+rct(x+.5,.06,.2,.04,'#f8eabd',.005);break;case'bench':for(let i=1;i<=2;i++)a+=line(x+.06,y+i*h/3,-x-.06,y+i*h/3,'#765c48');break;case'shelf':for(let i=1;i<=6;i++)a+=rct(x+i*.145,y+.07,.096,h-.14,['#f9d29b','#658580','#eadcba'][i%3],.007);break;case'plant':a=rct(-.19,-.17,.38,.38,'#a47958',.09);for(let n=0;n<6;n++)a+='<ellipse cx="0" cy="-.14" rx=".081" ry=".166" transform="rotate('+n*60+')" fill="'+(n%2?c:'#517c5b')+'"/>';a+=circle(0,0,.085,'#bfce86');break}return a}
+function draw(){const {width:w,depth:h}=state.room;stage.setAttribute('viewBox',[-.7,-.7,w+1.4,h+1.4].join(' '));const defs='<defs><pattern id="grid1" width=".25" height=".25" patternUnits="userSpaceOnUse"><path d="M .25 0 H0 V.25" fill="none" stroke="#d3ddce" stroke-width=".014"/></pattern><pattern id="grid2" width="1" height="1" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="url(#grid1)"/><path d="M1 0 H0 V1" fill="none" stroke="#afc0ab" stroke-width=".023"/></pattern></defs>';
+let s=defs+rct(0,0,w,h,'#fcfcf3',0)+rct(0,0,w,h,'url(#grid2)',0,'stroke="#526d5b" stroke-width=".095"');s+=line(0,-.34,w,-.34,'#7e9684',.02)+line(-.34,0,-.34,h,'#7e9684',.02);
+for(let x=0;x<=w;x++)s+=line(x,-.29,x,-.39,'#647f6a',.024);for(let y=0;y<=h;y++)s+=line(-.29,y,-.39,y,'#647f6a',.024);
+s+=rct(w/2-.49,-.56,.98,.39,'#e6ece2',.08)+'<text x="'+w/2+'" y="-.278" text-anchor="middle" fill="#324e40" font-family="system-ui" font-weight="700" font-size=".23">'+fmt(w)+' m</text>';
+s+='<g transform="translate(-.38 '+h/2+') rotate(-90)">'+rct(-.51,-.22,1.02,.37,'#e6ece2',.06)+'<text y=".067" text-anchor="middle" fill="#324e40" font-family="system-ui" font-weight="700" font-size=".23">'+fmt(h)+' m</text></g>';
+const list=state.furniture.slice().sort((a,b)=>(a.id===selected)-(b.id===selected));for(const o of list){const [_,ww,hh]=types[o.type];s+='<g data-key="'+o.id+'" transform="translate('+o.x+' '+o.y+') rotate('+o.rotation+')"><title>'+types[o.type][0]+'</title>'+rct(-ww/2-.04,-hh/2-.04,ww+.08,hh+.08,'transparent')+art(o)+(o.id===selected?rct(-ww/2-.055,-hh/2-.055,ww+.11,hh+.11,'none',.055,'stroke="#075a4d" stroke-width=".036" stroke-dasharray=".10 .04" data-selected=""'):'')+'</g>'}stage.innerHTML=s}
+let objectOptionsKey='';
+function updateProps(){
+ const i=active(),old=$('objects'),key=state.furniture.map(v=>v.id+':'+v.type).join('|');
+ if(key!==objectOptionsKey||!old.children.length){old.replaceChildren(new Option('— wybierz —','0'));state.furniture.forEach((v,idx)=>old.add(new Option((idx+1)+'. '+types[v.type][0],String(v.id))));objectOptionsKey=key}
+ old.value=String(selected);$('props').classList.toggle('hidden',!i);$('empty').classList.toggle('hidden',!!i);
+ for(let n=0;n<colorButtons.length;n++){const b=colorButtons[n];b.setAttribute('aria-pressed',String(!!i&&i.color===palette[n]));b.disabled=!i}
+ if(!i)return;const t=types[i.type];$('partname').textContent=t[0]+' · '+i.rotation+'°';$('px').value=i.x;$('py').value=i.y;
+}
+function refresh(persist=true){
+ const focused=document.activeElement,wasProperty=$('props').contains?.(focused);
+ draw();updateProps();$('roomW').value=state.room.width;$('roomD').value=state.room.depth;$('stats').textContent=fmt(state.room.width*state.room.depth)+' m² · elementy: '+state.furniture.length;
+ const undo=$('undo'),redo=$('redo');undo.disabled=!before.length;redo.disabled=!after.length;
+ if(wasProperty&&!active())$('objects').focus({preventScroll:true});
+ else if(focused===undo&&undo.disabled)(redo.disabled?stage:redo).focus({preventScroll:true});
+ else if(focused===redo&&redo.disabled)(undo.disabled?stage:undo).focus({preventScroll:true});
+ if(persist)save();
+}
+function hist(back){if(!canEdit())return;if(step(back?before:after,back?after:before)){refresh();msg(back?'Cofnięto zmianę.':'Ponowiono zmianę.')}}
+$('undo').onclick=()=>hist(true);$('redo').onclick=()=>hist(false);
+function spin(){if(action(o=>{o.rotation=(o.rotation+90)%360;position(o,o.x,o.y,false)}))msg('Obrócono element o 90°.')}
+function drop(){if(action(o=>{state.furniture=state.furniture.filter(i=>i.id!==o.id);selected=0}))msg('Usunięto element. Możesz cofnąć zmianę.')}
+$('rotate').onclick=spin;$('del').onclick=drop;
+$('copy').onclick=()=>{if(!canEdit())return;if(state.furniture.length>=limit)return msg('Osiągnięto limit 120 mebli.');if(action(o=>{const n={...o,id:nextId()};position(n,o.x+.25,o.y+.25,false);state.furniture.push(n);selected=n.id}))msg('Powielono element.')};
+$('objects').onchange=e=>{if(!canEdit()){e.target.value=String(selected);return}selected=Number(e.target.value);refresh(false)};
+function focusPlan(){stage.focus({preventScroll:true});stage.scrollIntoView?.({block:'nearest'})}
+$('edit-plan').onclick=()=>{if(active()&&canEdit()){focusPlan();msg('Plan aktywny. Strzałki przesuwają zaznaczony element.')}};
+for(const [id,k] of [['roomW','width'],['roomD','depth']])$(id).onchange=e=>{if(!canEdit()){e.target.value=state.room[k];return}const v=e.target.valueAsNumber;if(!Number.isFinite(v)||v<4||v>14){msg('Wymiar musi wynosić od 4 do 14 m.');return refresh(false)}remember();state.room[k]=Math.round(v*2)/2;state.furniture.forEach(o=>position(o,o.x,o.y,false));refresh();msg('Zmieniono wymiary sali.')};
+for(const id of ['px','py'])$(id).onchange=()=>{const o=active();if(!canEdit()){if(o){$('px').value=o.x;$('py').value=o.y}return}const x=$('px').valueAsNumber,y=$('py').valueAsNumber;if(!Number.isFinite(x)||!Number.isFinite(y))return refresh(false);if(action(o=>position(o,x,y,false)))msg('Ustawiono położenie elementu.')};
+function point(e){
+ try{const ctm=stage.getScreenCTM();if(!ctm)return null;const p=stage.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const at=p.matrixTransform(ctm.inverse());return Number.isFinite(at.x)&&Number.isFinite(at.y)?at:null}catch(_){return null}
+}
+let emptyPress=null;
+function deselect(){selected=0;stage.focus({preventScroll:true});refresh(false)}
+function finishMove(commit,id){
+ if(!move||(id!==undefined&&move.id!==id))return;
+ const transaction=move;move=null;stage.classList.toggle('dragging',false);
+ try{if(stage.hasPointerCapture?.(transaction.id))stage.releasePointerCapture(transaction.id)}catch(_){}
+ // Other actual edit controls are blocked while a drag is pending. If an
+ // external/script mutation did arrive, never roll it back with an old snapshot.
+ if(state!==transaction.stateRef||editRevision!==transaction.revision||!state.furniture.some(o=>o.id===transaction.objectId)){refresh(false);msg('Projekt zmienił się. Przesuwanie przerwane.');return}
+ const changed=JSON.stringify(state)!==transaction.prev;
+ if(commit){if(changed){remember(transaction.prev);refresh();msg('Przesunięto element.')}else refresh(false);}
+ else {if(changed){restore(transaction.prev);seql=transaction.sequence}refresh(false);msg('Anulowano przesuwanie.');}
+}
+stage.onpointerdown=e=>{
+ if(move||e.button!==0||e.isPrimary===false)return;
+ const g=e.target.closest?.('[data-key]');
+ if(!g||!stage.contains(g)){
+  if(e.pointerType==='touch'){emptyPress={id:e.pointerId,x:e.clientX,y:e.clientY};return}
+  deselect();return;
+ }
+ emptyPress=null;const objectId=Number(g.dataset.key),o=state.furniture.find(row=>row.id===objectId),p=point(e);if(!o||!p)return;
+ selected=objectId;stage.focus({preventScroll:true});
+ const transaction={id:e.pointerId,objectId,x:p.x-o.x,y:p.y-o.y,prev:JSON.stringify(state),revision:editRevision,sequence:seql,stateRef:state,group:null};move=transaction;
+ try{stage.setPointerCapture(e.pointerId)}catch(_){move=null;refresh(false);msg('Użyj współrzędnych X/Y lub strzałek.');return}
+ refresh(false);transaction.group=stage.querySelector('[data-key="'+objectId+'"]');stage.classList.toggle('dragging',true);
+ if(!transaction.group){finishMove(false,e.pointerId);return}e.preventDefault();
+};
+stage.onpointermove=e=>{
+ if(emptyPress?.id===e.pointerId&&Math.hypot(e.clientX-emptyPress.x,e.clientY-emptyPress.y)>8)emptyPress=null;
+ if(!move||move.id!==e.pointerId)return;
+ const transaction=move,o=state.furniture.find(row=>row.id===transaction.objectId),p=point(e);
+ if(!o||!p||state!==transaction.stateRef||editRevision!==transaction.revision||!transaction.group?.isConnected){finishMove(false,e.pointerId);return}
+ position(o,p.x-transaction.x,p.y-transaction.y,$('snap').checked);
+ // The selected group is already raised by draw() at pointerdown. Update only
+ // its transform during the gesture; all other scene nodes stay intact.
+ transaction.group.setAttribute('transform','translate('+o.x+' '+o.y+') rotate('+o.rotation+')');$('px').value=o.x;$('py').value=o.y;
+};
+stage.onpointerup=e=>{if(move?.id===e.pointerId){finishMove(true,e.pointerId);return}if(emptyPress?.id===e.pointerId){const tap=Math.hypot(e.clientX-emptyPress.x,e.clientY-emptyPress.y)<=8;emptyPress=null;if(tap)deselect()}};
+stage.onpointercancel=e=>{if(emptyPress?.id===e.pointerId)emptyPress=null;finishMove(false,e.pointerId)};
+stage.onlostpointercapture=e=>finishMove(false,e.pointerId);
+function cancelGesture(){emptyPress=null;finishMove(false)}
+window.addEventListener?.('blur',cancelGesture);window.addEventListener?.('pagehide',cancelGesture);document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelGesture()});
+stage.addEventListener('keydown',e=>{
+ if(e.target!==stage||e.altKey||e.isComposing)return;
+ const key=e.key.toLowerCase();if(key==='escape'&&move){e.preventDefault();cancelGesture();return}
+ if(move)return;
+ if((e.ctrlKey||e.metaKey)&&key==='z'){e.preventDefault();hist(!e.shiftKey);return}
+ if(e.ctrlKey||e.metaKey||!active())return;
+ if(key==='r'){e.preventDefault();spin()}
+ else if(key==='delete'){e.preventDefault();drop()}
+ else if(['arrowright','arrowleft','arrowup','arrowdown'].includes(key)){e.preventDefault();const n=$('snap').checked?.25:.05;action(o=>position(o,o.x+(key==='arrowright'?n:key==='arrowleft'?-n:0),o.y+(key==='arrowdown'?n:key==='arrowup'?-n:0),false))}
+});
+$('clear').onclick=()=>{if(!canEdit()||!state.furniture.length)return;remember();state.furniture=[];selected=0;refresh();msg('Pusta sala gotowa. Możesz cofnąć tę zmianę.')};
+function download(text,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1200)}
+$('export').onclick=()=>{if(!canEdit())return;download(JSON.stringify(state,null,2),'moja-sala.json');msg('Pobrano projekt tej sesji jako plik JSON. Edytor nie zmienia automatycznie świata gry.')};
+$('raw-export').onclick=()=>{if(!verifyObserved()||!protectedRaw){msg('Nie można teraz bezpiecznie odczytać chronionego oryginału.');return;}
+ // JSON string preserves exact UTF-16 code units, even malformed ones.
+ download(JSON.stringify({format:'school-sim/furniture-raw-backup-v1',raw:observedRaw},null,2),'moja-sala-chroniony-oryginal.json');
+ msg('Pobrano archiwalną kopię chronionego oryginału. Zapis w przeglądarce pozostał nietknięty.')};
+$('replace-protected').onclick=()=>{
+ if(!verifyObserved()||!protectedRaw||move)return;
+ const revision=editRevision,text=JSON.stringify(state),raw=observedRaw;
+ if(!window.confirm('Zastąpić chroniony zapis projektem tej sesji? Warto najpierw pobrać oryginał.'))return;
+ if(editRevision!==revision||JSON.stringify(state)!==text||!verifyObserved()||!protectedRaw||observedRaw!==raw){msg('Zapis lub projekt się zmienił. Nie zastąpiono chronionych danych.');return;}
+ if(save(true))msg('Zapisano projekt tej sesji jako aktywny.');else msg('Zapis projektu nie jest potwierdzony. Pobierz kopię tej sesji.');
+};
+function sameSelection(request){return request.generation===importGeneration&&request.revision===editRevision&&request.text===JSON.stringify(state)&&request.known===observedKnown&&request.raw===observedRaw&&!move}
+$('import').onchange=async e=>{
+ const f=e.target.files[0],generation=++importGeneration;e.target.value='';if(!f)return;
+ if(f.size>projectLimit){msg('Plik projektu jest zbyt duży.');return;}
+ if(move||persistence==='conflict'||observedKnown&&!verifyObserved()){msg('Projekt lub zapis się zmienił. Pobierz kopię sesji i wybierz plik ponownie po odświeżeniu.');return;}
+ const request={generation,revision:editRevision,text:JSON.stringify(state),known:observedKnown,raw:observedRaw};
+ try{const data=await f.text();
+  if(generation!==importGeneration)return;
+  if(!sameSelection(request)){msg('Projekt zmienił się od wyboru pliku. Wybierz JSON ponownie.');return;}
+  const v=parseProject(data);
+  if(observedKnown&&!verifyObserved()||!sameSelection(request)){msg('Zapis lub projekt się zmienił. Nie wczytano pliku.');return;}
+  remember();applyProject(v);selected=0;refresh();
+  msg(persistence==='saved'?'Wczytano i zapisano projekt sali.':'Wczytano projekt do tej sesji. Zapis trwały nie jest potwierdzony.');
+ }catch(err){if(generation===importGeneration)msg('Nie wczytano pliku. Wybierz JSON wyeksportowany z tego edytora.')}
+};
+$('print').onclick=()=>{if(canEdit())window.print()};refresh(false);</script></body></html>

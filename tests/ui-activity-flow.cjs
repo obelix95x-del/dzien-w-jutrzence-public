@@ -12,7 +12,22 @@ module.exports=async function activityFlow({page,touch=false,onEvidence=()=>{}})
  const navigate=async(search,label,expected)=>{
   await click(id('atlas-btn'));await id('sheet-atlas').waitFor({state:'visible'});
   if(!await id('atlas-fast-travel').isChecked())await id('atlas-fast-travel').check();
-  await id('room-filter').fill(search);await click(named('Przejdź do: '+label));
+  await id('room-filter').fill(search);
+  const walking=named('Wyznacz trasę pieszo: '+label),transfer=named('Przejdź do: '+label);
+  if(await walking.isVisible()){
+   const before=await page.evaluate(()=>({pose:SchoolGame.player.getPose(),floor:SchoolGame.player.getFloor()}));
+   assert.equal(await transfer.count(),0,'Cross-floor transfer must not expose teleport control');
+   await click(walking);await id('menu-modal').waitFor({state:'hidden'});await page.waitForFunction(expected=>SchoolGame.player.getNavigationStatus().targetId===expected,expected);
+   assert.deepEqual(await page.evaluate(()=>SchoolGame.player.getPose()),before.pose,'Cross-floor action cannot teleport');
+   await page.evaluate(()=>{window.__activityLevels=[SchoolGame.player.getFloor()];});
+   let cdp=null;
+   if(touch){const button=page.locator('.school-guide-btn');await button.waitFor({state:'visible'});const r=await button.boundingBox();assert(r);cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width/2,y:r.y+r.height/2,id:1}]});}
+   else{await id('game').focus();await page.keyboard.down('g');}
+   try{await page.waitForFunction(expected=>{const p=SchoolGame.player,f=p.getFloor();if(__activityLevels.at(-1)!==f)__activityLevels.push(f);return p.getNear()?.id===expected;},expected,{timeout:90000});}
+   finally{if(cdp){await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}else await page.keyboard.up('g');}
+   await page.waitForFunction(()=>!SchoolGame.player.getNavigationStatus().active);
+   assert.deepEqual(await page.evaluate(()=>__activityLevels),before.floor===0?[0,2,1]:[1,2,0],'Actual guide must visit the intervening stair chart');
+  }else await click(transfer);
   await id('menu-modal').waitFor({state:'hidden'});await id('interact-btn').waitFor({state:'visible'});
   await page.waitForFunction(expected=>SchoolGame.player.getNear()?.id===expected,expected,{timeout:10000});
  };

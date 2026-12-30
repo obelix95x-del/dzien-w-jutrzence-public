@@ -242,7 +242,7 @@ function mount(initial="today"){
  const travelLabel=enabled=>enabled?"Wyłącz szybkie przejście w atlasie":"Włącz szybkie przejście w atlasie";
  const travelToggle=button(travelLabel(settings().autoAdvance),()=>setTravel(!settings().autoAdvance),"secondary",prefsActions);
  travelToggle.id="settings-fast-travel";travelToggle.setAttribute("aria-describedby","settings-fast-travel-help");
- const travelHelp=document.createElement("p");travelHelp.id="settings-fast-travel-help";travelHelp.textContent="Pokazuje dodatkowe przyciski przejścia w atlasie. Zwykłe prowadzenie (G / Prowadź) działa niezależnie.";prefsActions.insertAdjacentElement("afterend",travelHelp);
+ const travelHelp=document.createElement("p");travelHelp.id="settings-fast-travel-help";travelHelp.textContent="Pokazuje dodatkowe przyciski przejścia w atlasie."+(world.stair?" Na inne piętro przechodzisz pieszo.":"")+" Zwykłe prowadzenie (G / Prowadź) działa niezależnie.";prefsActions.insertAdjacentElement("afterend",travelHelp);
  function setTravel(enabled){
   updateSettings({autoAdvance:enabled});
   travelToggle.textContent=travelLabel(enabled);
@@ -267,10 +267,15 @@ function mount(initial="today"){
   });pendingSaveNotice="";
  }
  button("Powrót do ekranu startowego",()=>{leaveGame();},"secondary",sessionActions);
- const rlist=$("room-list");rlist.innerHTML='<header class="atlas-heading"><h3>Atlas miejsc</h3><p id="atlas-fast-travel-help">Nazwa miejsca wyznacza trasę. Przytrzymaj G lub Prowadź. Tylko dodatkowy przycisk przejścia przenosi postać.</p></header><div class="atlas-query"><label class="atlas-search">Szukaj miejsca<input id="room-filter" type="search" placeholder="np. matematyka" autocomplete="off"></label><label>Piętro<select id="room-floor"><option value="">Wszystkie</option></select></label><label>Rodzaj<select id="room-category"><option value="">Wszystkie</option><option value="learn">Nauka</option><option value="people">Postacie</option><option value="practice">Warsztaty</option><option value="break">Przerwa</option><option value="campus">Kampus</option></select></label></div><label class="atlas-travel-option"><input id="atlas-fast-travel" type="checkbox" aria-describedby="atlas-fast-travel-help"> Pokaż przyciski szybkiego przejścia</label><div class="atlas-summary"><span id="room-count" role="status"></span><button type="button" id="room-clear" class="secondary" hidden>Wyczyść filtry</button></div><div id="room-rows"></div>';
+ const rlist=$("room-list");rlist.innerHTML='<header class="atlas-heading"><h3>Atlas miejsc</h3><p id="atlas-fast-travel-help">Nazwa miejsca wyznacza trasę. Przytrzymaj G lub Prowadź. Tylko dodatkowy przycisk przejścia przenosi postać'+(world.stair?" na tym samym piętrze. Schody pokonujesz pieszo.":".")+'</p></header><div class="atlas-query"><label class="atlas-search">Szukaj miejsca<input id="room-filter" type="search" placeholder="np. matematyka" autocomplete="off"></label><label>Piętro<select id="room-floor"><option value="">Wszystkie</option></select></label><label>Rodzaj<select id="room-category"><option value="">Wszystkie</option><option value="learn">Nauka</option><option value="people">Postacie</option><option value="practice">Warsztaty</option><option value="break">Przerwa</option><option value="campus">Kampus</option></select></label></div><label class="atlas-travel-option"><input id="atlas-fast-travel" type="checkbox" aria-describedby="atlas-fast-travel-help"> Pokaż przyciski szybkiego przejścia</label><div class="atlas-summary"><span id="room-count" role="status"></span><button type="button" id="room-clear" class="secondary" hidden>Wyczyść filtry</button></div><div id="room-rows"></div>';
  const atlasToggle=$("atlas-fast-travel");atlasToggle.checked=settings().autoAdvance;atlasToggle.addEventListener("change",()=>setTravel(atlasToggle.checked));
  const search=$("room-filter"),rowsEl=$("room-rows"),floorFilter=$("room-floor"),categoryFilter=$("room-category");
+ const objective=sim.state.mode==="school"&&phase()==="lesson"?world.interactables.find(item=>item.kind==="lesson"&&item.subject===c?.subject):null;
+ const rooms=(world.interactables||[]).filter(i=>UI.atlasCategory(i.kind)).sort((a,b)=>Number(b.id===objective?.id)-Number(a.id===objective?.id));
+ const position=item=>player.getInteractionPosition?.(item)||item;
+ const atlasRows=rooms.map(item=>({item,dest:position(item)})),destinationFloors=new Set(atlasRows.map(({item,dest})=>dest.floor??item.floor??0));
  for(const zone of world.floorZones||[]){
+  if(!destinationFloors.has(zone.id))continue;
   const option=document.createElement("option");option.value=String(zone.id);option.textContent=floorName(zone.id);floorFilter.append(option);
  }
  const norm=UI.normalize;
@@ -282,14 +287,31 @@ function mount(initial="today"){
  }
  search.addEventListener("input",filterRooms);floorFilter.addEventListener("change",filterRooms);categoryFilter.addEventListener("change",filterRooms);
  $("room-clear").addEventListener("click",()=>{search.value="";floorFilter.value="";categoryFilter.value="";filterRooms();search.focus();});
- const objective=sim.state.mode==="school"&&phase()==="lesson"?world.interactables.find(item=>item.kind==="lesson"&&item.subject===c?.subject):null;
- const rooms=(world.interactables||[]).filter(i=>UI.atlasCategory(i.kind)).sort((a,b)=>Number(b.id===objective?.id)-Number(a.id===objective?.id));
-
- for(const item of rooms){const row=document.createElement("div");row.className="action-row"+(item.kind==="teacher"?" teacher-row":"");const badge=document.createElement("span");badge.className="floor-badge";badge.textContent=floorName(item.floor||0);row.append(badge);row.dataset.floor=String(item.floor||0);row.dataset.category=UI.atlasCategory(item.kind);
- if(item.id===objective?.id){row.classList.add("atlas-objective");const goal=document.createElement("small");goal.className="atlas-objective-label";goal.textContent="Aktualna lekcja";row.append(goal);}
- row.dataset.search=norm([item.label,item.subject,label(item.subject),floorName(item.floor||0),facultyText(item.subject),item.staffName,item.kind==="teacher"?"awatar kadry nauczyciel":null,item.subjects?.map(label).join(" "),item.kind==="director"?"Dyrektor Alfa dyrektor dyrekcja":null,item.activitySlug,item.description].filter(Boolean).join(" "));button(item.label,()=>{setTarget(item);closeModal();toast("Cel: "+item.label);},"secondary",row);
- if(item.kind==="teacher"){const note=document.createElement("small");const pos=player.getInteractionPosition?.(item)||item;const room=(world.rooms||[]).find(r=>Math.abs(pos.x-r.x)<=r.w/2&&Math.abs(pos.z-r.z)<=r.d/2);note.textContent="Awatar • "+(room?.label||"Korytarz")+" • "+(item.subjects||[]).map(label).join(", ");row.append(note);}
- const travel=button(item.npcId?"Podejdź do awatara":"Przejdź do sali",()=>{setTarget(item);const dest=player.getInteractionPosition?.(item)||item;let result=item.npcId&&typeof player.goToInteraction==="function"?player.goToInteraction(item):item.kind==="washroom"&&player.restorePose?player.restorePose({x:dest.x,z:dest.z-.54,yaw:0,pitch:-.13}).restored:item.kind==="toilet"&&player.restorePose?player.restorePose({x:dest.x,z:dest.z,yaw:-.76,pitch:-.32}).restored:item.kind==="playground"&&player.restorePose?player.restorePose({x:dest.x,z:dest.z-1.10,yaw:-Math.PI/2,pitch:-.10}).restored:player.setRoom(dest.x,dest.z,player.camera.yaw);closeModal();toast(result===false?"Nie można przejść w to miejsce. Podejdź do sali.":item.label);},"secondary atlas-travel",row);travel.hidden=!settings().autoAdvance;travel.setAttribute("aria-label","Przejdź do: "+item.label);rowsEl.appendChild(row)}
+ function walkOnly(item,destination){
+  if(!world.stair)return false;
+  const here=player.getFloor?.(),there=destination.floor;
+  return item.kind==="stairs"||here===2||there===2||!Number.isInteger(here)||!Number.isInteger(there)||here!==there;
+ }
+ for(const {item,dest} of atlasRows){
+  const row=document.createElement("div");row.className="action-row"+(item.kind==="teacher"?" teacher-row":"");
+  const floor=dest.floor??item.floor??0,badge=document.createElement("span");badge.className="floor-badge";badge.textContent=floorName(floor);row.append(badge);row.dataset.floor=String(floor);row.dataset.category=UI.atlasCategory(item.kind);
+  if(item.id===objective?.id){row.classList.add("atlas-objective");const goal=document.createElement("small");goal.className="atlas-objective-label";goal.textContent="Aktualna lekcja";row.append(goal);}
+  row.dataset.search=norm([item.label,item.subject,label(item.subject),floorName(floor),facultyText(item.subject),item.staffName,item.kind==="teacher"?"awatar kadry nauczyciel":null,item.subjects?.map(label).join(", "),item.kind==="director"?"Dyrektor Alfa dyrektor dyrekcja":null,item.activitySlug,item.description].filter(Boolean).join(" "));
+  const live=control=>generation===journalGeneration&&control.isConnected&&m.isConnected&&m.contains(control)&&isJournalOpen()&&!$("sheet-atlas").hidden;
+  const route=button(item.label,()=>{if(!live(route))return;setTarget(item);closeModal();toast("Cel: "+item.label);},"secondary",row);
+  if(item.kind==="teacher"){const note=document.createElement("small");const room=(world.rooms||[]).find(r=>Math.abs(dest.x-r.x)<=r.w/2&&Math.abs(dest.z-r.z)<=r.d/2);note.textContent="Awatar • "+(room?.label||"Korytarz")+" • "+(item.subjects||[]).map(label).join(", ");row.append(note);}
+  const initiallyWalkOnly=walkOnly(item,dest);
+  const travel=button(initiallyWalkOnly?"Wyznacz trasę pieszo":item.npcId?"Podejdź do awatara":"Przejdź do sali",()=>{
+   if(!live(travel))return;
+   setTarget(item);const fresh=position(item);
+   // Recheck the live floor before a transfer. A button presented as route-only
+   // must never become a surprise teleport if the moving destination changes.
+   if(initiallyWalkOnly||walkOnly(item,fresh)){closeModal();toast("Idź po schodach lub przytrzymaj G / Prowadź, aby dojść do celu.");return;}
+   const result=item.npcId&&typeof player.goToInteraction==="function"?player.goToInteraction(item):item.kind==="washroom"&&player.restorePose?player.restorePose({x:fresh.x,z:fresh.z-.54,yaw:0,pitch:-.13}).restored:item.kind==="toilet"&&player.restorePose?player.restorePose({x:fresh.x,z:fresh.z,yaw:-.76,pitch:-.32}).restored:item.kind==="playground"&&player.restorePose?player.restorePose({x:fresh.x,z:fresh.z-1.10,yaw:-Math.PI/2,pitch:-.10}).restored:player.setRoom(fresh.x,fresh.z,player.camera.yaw);
+   closeModal();toast(result===false?"Nie można przejść w to miejsce. Podejdź do sali.":item.label);
+  },"secondary atlas-travel",row);
+  travel.hidden=!settings().autoAdvance;travel.setAttribute("aria-label",(initiallyWalkOnly?"Wyznacz trasę pieszo: ":"Przejdź do: ")+item.label);rowsEl.appendChild(row);
+ }
  filterRooms();
 }
 return Object.freeze({mount});

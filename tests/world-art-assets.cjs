@@ -34,20 +34,20 @@ for(const box of authored){
  let n=0;assert(emitShape(box,1,()=>n++));triangles+=n/3;
 }
 assert.equal(triangles,4428,'bounded shared art kit topology');
-// Art-only geometry from v16 (338bd87), after the deliberate upstream
-// support-staff addition (1ba4e6a, exact 3 actors and 2 new interactions;
-// bufet label), followed by one fictional student and one station (f08501c).
+// Exact incoming stacked fictional school from upstream 5b08d9e with the
+// two pre-existing corrected activity description/label fields retained.
+// This is an intentional geometry/semantic rebase, not an art-only mutation.
 // Future intentional world changes need new hashes and
 // independent reachability/save-coordinate coverage.
 const {createHash}=require('node:crypto');
 const golden={
- colliders:'c77e00d78e31c5f5cfa4e6cbf08d147dd71bcdb1e5a1f19c12b1203827d81d0f',
- interactables:'df065d329f08cc896109ea5957c7efb791595a03ff1ff1b4efe9fd8437d81468',
- rooms:'28c13a60003cc8fcd9dad1c9c4fea710b30603a581f791317b2a64ff796b3ed2',
- npcs:'a88e79cacc235cce93f34286592d5b2aaf94cc3b53a899fafb8fb302e5f848ef',
- floorZones:'710df96666735a46161e1e7327608e6f403b63afd9fce18560b3e73674db2a58',
+ colliders:'110580e826c6a5909b4f8d2f75cd94b1b37545da0ce5a3a2d9b9e6c7e6563b68',
+ interactables:'493336668d47afb59713536384d10dc4ddab4738ecfba039669de289ab59ae36',
+ rooms:'b4a722c0141340fece9ae2cc5e66fe50f4f699bf9cc51e0c4e51a6d90b130ddf',
+ npcs:'79311e32e4186bd506ac264e295d0b4f8b338e52899e9b5da08340b26844e306',
+ floorZones:'f3dae13564981d392e382cdcba49d978025c25d4da5f0e35fcdf91a1c90afd69',
  spawn:'f28fa58f605e5fb8335ed52e8d2b5550db770afaf4b8aaa9349b1b7e91eac060'
 };
 for(const [key,expected] of Object.entries(golden))
  assert.equal(createHash('sha256').update(JSON.stringify(SchoolWorld[key])).digest('hex'),expected,key+' changed in art-only checkpoint');
-console.log('98 authored shapes; 4428 triangles; approved 33-actor/59-station semantic baseline preserved.');
+console.log('98 authored shapes; 4428 triangles; approved incoming 33-actor/60-station semantic baseline preserved.');

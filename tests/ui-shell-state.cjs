@@ -30,7 +30,7 @@ assert.equal(UI.matchesRoom(row,{text:"swietlica",floor:"1",category:"break"}),t
 assert.equal(UI.matchesRoom(row,{text:"kolko",floor:"1"}),true);
 assert.equal(UI.matchesRoom(row,{text:"swietlica",floor:"0"}),false);
 assert.equal(UI.matchesRoom(row,{text:"swietlica",category:"learn"}),false);
-assert.equal(UI.atlasCategory("lesson"),"learn");assert.equal(UI.atlasCategory("unknown"),null);
+assert.equal(UI.atlasCategory("lesson"),"learn");assert.equal(UI.atlasCategory("staffroom"),"campus");assert.equal(UI.atlasCategory("unknown"),null);
 console.log("Screen transition matrix, focus-independent atlas shortcut, coalescing animation scheduler and atlas predicates passed.");
 assert.equal(UI.atlasCategory("constructor"),null);
 assert.equal(UI.atlasCategory("toString"),null);
@@ -83,6 +83,18 @@ for(const [x,z,fragment,sign] of [[2,0,"w prawo",1],[-2,0,"w lewo",-1],[0,-2,"za
 assert.equal(UI.routeView({...routeBase,nearId:"math"}).kind,"near");
 const stair=UI.routeView({...routeBase,nearId:"stairs",route:{needsStairs:true,via:{id:"stairs",label:"Na piętro"}}});
 assert.equal(stair.detail,"E · Na piętro");assert.equal(stair.angle,null);
+const physicalNear=UI.routeView({...routeBase,physicalStairs:true,target:{id:"stairs-up",kind:"stairs",label:"Schody na piętro"},nearId:"stairs-up"});
+assert.equal(physicalNear.detail,"Idź pieszo po stopniach");assert.equal(physicalNear.kind,"stairs");assert.equal(physicalNear.angle,null);
+for(const [stairStage,fragment] of [["approach","Do schodów"],["crossing","Idź po schodach"],["landing","Opuść klatkę"]]){
+ const walked=UI.routeView({...routeBase,physicalStairs:true,nearId:"stairs",route:{walkingStairs:true,stairStage,targetFloor:1,nextFloor:2,next:{x:0,z:2},distance:2.1}});
+ assert.equal(walked.detail,fragment+" · 3 m · prosto");assert.equal(walked.angle,0);assert.equal(walked.kind,"stairs");assert(!walked.detail.startsWith("E"));
+}
+assert.equal(UI.routeView({...routeBase,physicalStairs:true,route:{walkingStairs:true,stairStage:"crossing"}}).detail,"Idź po schodach · G / Prowadź");
+for(const nextFloor of [0,1]){
+ const walked=UI.routeView({...routeBase,physicalStairs:true,route:{walkingStairs:true,stairStage:"approach",nextFloor,targetFloor:nextFloor,next:{x:0,z:2},distance:6.5}});
+ assert.equal(walked.detail,"Idź po schodach · 7 m · prosto");assert.equal(walked.kind,"stairs");
+}
+assert.equal(UI.routeView({...routeBase,physicalStairs:true,route:{walkingStairs:true,stairStage:"approach"}}).detail,"Do schodów · G / Prowadź");
 assert.equal(UI.routeView({...routeBase,route:{next:{x:0,z:2},distance:NaN}}).kind,"unknown");
 assert.equal(UI.routeView({mode:"school",phase:"break",camera,breakTitle:"Długa przerwa",breakMinutes:15}).detail,"15 min · wybierz miejsce");
 console.log("Accessible route labels and heading direction boundaries: pass");

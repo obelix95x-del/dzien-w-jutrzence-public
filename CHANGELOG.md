@@ -1,5 +1,15 @@
 # Zmiany w projekcie
 
+Numeracja w pierwszej części dotyczy gałęzi reworku. Historyczne wpisy z gałęzi `main` zachowują własne numery wersji.
+
+## v23 — scalenie nowych schodów, pięter i projektanta z main
+
+- Zachowane równoległe zmiany do `5b08d9ef...`: nowe schody i fizycznie spiętrzone kondygnacje, rozszerzenie piętra, fasada, pokój nauczycielski, strój fikcyjnego dyrektora i niezależny projektant sali. Odrębny merge dwóch historii, bez usuwania istniejącego reworku.
+- Ruch/planista zachowują stały krok i sprawdzanie kapsuły, teraz z kontrolowanym przechodzeniem pomiędzy trzema logicznymi strefami i ciągłą fizyczną pozycją. Stary format położenia zachowany, nieprawidłowe położenia bezpiecznie odtwarzane; regenerowana deterministyczna siatka dla nowych stref. Atlas jasno rozróżnia trasę pieszą pomiędzy piętrami i dozwolone szybkie przejście lokalne.
+- Usunięta dodatkowa blokada na granicy schodów przy legalnym ruchu obok balustrady: promień kapsuły nadal ogranicza szerokość wejścia, oba rzeczywiste segmenty kolizji pozostają sprawdzane. Regresja sprawdza obie strony i trzy podziały czasu; HUD precyzyjnie rozróżnia dojście do schodów od marszu w klatce.
+- Renderer pokazuje fizycznie ułożone kondygnacje z logicznych stref, zachowuje cykl życia GPU i fallback Canvas. Nowy układ przestrzenny pozostaje bez agresywnego pomijania postaci do czasu osobnego dowodu; nie stosujemy starego cull w błędnej podstawie współrzędnych. Zachowane autorskie dolne wnętrza, dopasowane znaki na piętrze oraz formalny strój dyrektora.
+- Samodzielny projektant wyposażenia fikcyjnej sali: zachowanie danych przy błędach/konfliktach, jawna kopia/odtwarzanie, kontrola danych JSON i ID oraz starych wyborów, dostępne klawiatura/dotyk i alternatywa do przeciągania. Osobny artefakt projektu i niezależny magazyn od dziennika gry; brak automatycznego importu do świata 3D.
+
 ## v22 — wnętrza, małe ekrany i rozdzielenie kopii, 30 grudnia 2026
 
 - Dwa spójne fikcyjne fragmenty świata: pierwszy odcinek korytarza z dopracowanymi szafkami, panelami i detalem sufitu; pracownia naukowa z autorskim reliefem edukacyjnym i rozpoznawalnym modelem mikroskopu. Nowe elementy mieszczą się w istniejących kolizjach lub bezpiecznych powierzchniach; wszystkie znaki, stacje, postacie i siedzenia zachowane. Odrębny test widoczności etykiet oraz zmierzone ograniczenie nowych trójkątów względem v19.
@@ -94,20 +104,47 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Skok: Spacja, przycisk dotykowy Skok lub B/○ na standardowym padzie. Krótki łuk kamery wraca do poziomu gruntu; nie przechodzi przez przeszkody. Pauza i zmiana miejsca zerują skok.
 - Testy regresji 46 lekcji, 56 interakcji, zapisu; 1608 próbek nieblokowanej pętli spacerowej i kontrola skoku, resetu, klawiatury; podgląd placu oraz ogrodu w chmurowej przeglądarce.
 
-## v15 - Higher jump
+## Równoległa historia gałęzi `main`
+
+Poniższe oryginalne numery nie oznaczają wersji pakietu reworku.
+
+### v15 - Higher jump
 - Camera hop: 0.80 m (previously 0.36 m), 0.86 s (previously 0.62 s). Collisions and reduced-motion mode preserved.
 - Added regression checks for hop height, landing and reduced motion.
 
-## v16 - Canteen and support staff
+### v16 - Canteen and support staff
 - Three fictional adult models, two walkers, staff badges, meal choices and break credit.
 - Added regression checks for all new actors and activities.
 
-## v17 - Fictional student
+### v17 - Fictional student
 - Original student model, broader build, walking and friendly school dialogue. No real likeness.
 
-## v18 - Crouch
+### v18 - Crouch
 - Hold C/Ctrl or X on a controller; touch toggle. Lower camera, slower speed and unchanged collisions. Tested keyboard, simulated controller, pause and reduced-motion behavior.
 
-## v19 - Furniture seating
+### v19 - Furniture seating
 - 68 local seating positions; E/F sit and stand, preserve safe standing pose and collision boundaries.
 - Tested chairs, benches, both floors, input and safe return.
+
+### v20 — 30 grudnia 2026
+- W fikcyjnym modelu: pięć sal dydaktycznych na parterze i pięć na piętrze, przeniesione trzy pracownie; 16 przedmiotów i 46 lekcji bez zmian. Pokój nauczycielski z wyposażeniem i interakcją na piętrze. 87 miejsc siedzących.
+- Rzeczywiste przechodzenie po 24 stopniach z płynną zmianą wysokości. Bez teleportacji między piętrami w normalnej nawigacji, także przy prowadzeniu G; zapis pozycji na schodach działa. Układ jest wymyślony na potrzeby gry, nie odzwierciedla prawdziwego budynku.
+- Test stairs.cjs: wejście, zejście, ciągłość ruchu klawiaturą, automatyczne prowadzenie, obie kondygnacje, pokój kadry i zapis. Testy release, seating, outdoors, crouch, support-staff, gallery i modeli przechodzą.
+
+### v21 — 30 grudnia 2026
+- Właściwe piętro nad parterem w jednym fikcyjnym budynku, bez bocznego skrzydła z przejściem. Schody w środku głównego holu, otwór w stropie i balustrady. 24 stopnie i ciągła wysokość kamery, zachowane 5+5 sal i pokój kadry.
+- Logiczne warstwy kolizji mają wspólną fizyczną przestrzeń 3D; przejście między nimi bez skoku położenia widocznego dla gracza. Nawigacja G, zapis pozycji na schodach, siadanie i ruch postaci sprawdzone.
+- Browser: zweryfikowano elewację dwóch kondygnacji, podejście od przodu, wejście W na piętro i zejście S. Test stairs.cjs potwierdza ciągłość fizycznej pozycji, obie strony i ochronę otworu.
+
+### v22 — 30 grudnia 2026
+- Wewnętrzna klatka schodowa przeniesiona na koniec fikcyjnego korytarza, wejście do holu i pierwsze sale wolne. Piętro pozostaje nad parterem. Dłuższy górny korytarz i podest, dwie spokojne strefy wspólne, 5+5 sal dydaktycznych, 89 miejsc do siedzenia.
+- Zachowane 24 stopnie, chodzenie bez widocznego skoku pozycji, zejście i nawigacja G z górnego podestu. Testy schodów, sal, siedzenia, dziennika, postaci i terenu przechodzą; w przeglądarce sprawdzono przejście od frontu na koniec korytarza, wejście W i dojście do pokoju nauczycielskiego.
+
+### v23 — 30 grudnia 2026
+- Odświeżona, inspirowana przesłaną fotografią fikcyjna elewacja: jasny tynk, przygaszone łososiowe akcenty, ciemne pokrycie dachu, ozdobny lewy szczyt i wyższy prawy blok z płaskim dachem. To interpretacja wyglądu, nie wierna rekonstrukcja rzeczywistej szkoły.
+- Zmiana wyłącznie graficzna, zachowane dwa piętra, schody na końcu korytarza, wyposażenie, lekcje, wszystkie interakcje i zapis. Testy release, stairs, seating, outdoors oraz wejście do holu w przeglądarce przechodzą.
+- Samodzielny projektant fikcyjnej sali pod `/projektant.html`: wyposażenie, obrót, przeciąganie, siatka, cofanie, lokalny zapis i eksport JSON. Nie odwzorowuje rzeczywistych planów budynków ani dostępu.
+
+### v24 — 30 grudnia 2026
+- Fikcyjna postać dyrektora otrzymała elegancki granatowy garnitur o luźniejszym kroju, jasną koszulę, bordowy krawat 3D i brązowe buty; zachowano dotychczasowe fikcyjne rysy postaci i okulary. Nie odtworzono czyjejś twarzy. Nowy opcjonalny element garderoby jest widoczny w modelu gry i galerii.
+- Zweryfikowano model w galerii przeglądarkowej, testy geometrii i lekcji. Bez zmiany wnętrz, mechanik lub zapisu.

@@ -17,7 +17,12 @@ async function runAudioFlow({page}){
  await page.keyboard.down('w');
  try{
   await page.waitForFunction(()=>window.__audioCalls.some(x=>x.kind==='stepOutdoor'&&x.played));
-  await page.waitForFunction(()=>SchoolGame.player.camera.z>1&&window.__audioCalls.some(x=>x.kind==='stepIndoor'&&x.played),{},{timeout:20000});
+  // Stacked software Canvas may cap simulation advancement at 0.1s per
+  // expensive frame. Keep the actual indoor-position AND played-sound
+  // predicate; allow bounded wall time rather than requiring game seconds
+  // to advance at hardware speed. Real v23 diagnosis reached z=.596 with
+  // indoor sound already played at the previous 20s deadline.
+  await page.waitForFunction(()=>SchoolGame.player.camera.z>1&&window.__audioCalls.some(x=>x.kind==='stepIndoor'&&x.played),{},{timeout:60000});
  }finally{await page.keyboard.up('w');}
  await page.locator('#menu-btn').click();await page.locator('#tab-settings').click();
  await page.getByRole('button',{name:'Przetestuj dźwięk',exact:true}).click();

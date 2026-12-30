@@ -34,7 +34,7 @@ interface ActivityUIContext {
 interface ActivityUIController {
  openGym(item?:ActivityUIItem):void;openPractical(item:ActivityUIItem):void;openCanteen():void;openDialogue(item:ActivityUIItem):void;
  mountTeacherHelp(host:HTMLElement|null,subjectId:string,options?:{credit?:boolean}):void;
- openTeacher(item:ActivityUIItem):void;openAssembly():void;openToilet():void;openWashroom():void;openDirector():void;openPlayground():void;
+ openTeacher(item:ActivityUIItem):void;openAssembly():void;openToilet():void;openWashroom():void;openDirector():void;openStaffroom():void;openPlayground():void;
  dispose():void;pause():void;
 }
 interface SchoolActivityUIAPI {create(context:ActivityUIContext):ActivityUIController}

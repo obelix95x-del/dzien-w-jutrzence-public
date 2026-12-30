@@ -53,8 +53,8 @@ async function installFrameWindow(page){
 }
 async function runBakedNavigationFlow({page,corrupt=false,reference=null}){
  assert.match(await page.evaluate(()=>SchoolGame.renderer.mode),/^Canvas/);
- const pre=await page.evaluate(()=>({state:SchoolGame.player.prepareNavigation(0),stats:__qaBaked.planner.stats(),fixture:__qaBaked.fixture,grids:__qaBaked.original.grids.map(({id,width,height})=>({id,width,height}))}));
- assert.equal(pre.state.ready,0,'Cold fixture unexpectedly prewarmed');assert.equal(pre.state.worked,0);assert.equal(pre.stats.bakedGrids,0);assert.equal(pre.grids.length,2);
+ const pre=await page.evaluate(()=>({state:SchoolGame.player.prepareNavigation(0),stats:__qaBaked.planner.stats(),fixture:__qaBaked.fixture,chartCount:SchoolWorld.floorZones.length,stacked:!!SchoolWorld.stair?.stacked,grids:__qaBaked.original.grids.map(({id,width,height})=>({id,width,height}))}));
+ assert.equal(pre.state.ready,0,'Cold fixture unexpectedly prewarmed');assert.equal(pre.state.worked,0);assert.equal(pre.stats.bakedGrids,0);assert.equal(pre.grids.length,pre.chartCount);if(pre.stacked)assert.equal(pre.chartCount,3);
  if(corrupt){assert(pre.fixture&&pre.fixture.before!==pre.fixture.after,'Synthetic corruption not installed');assert.equal(pre.fixture.floor,pre.grids[0].id);}else assert.equal(pre.fixture,null);
  await installFrameWindow(page);let held=false;
  try{
@@ -76,7 +76,7 @@ async function runBakedNavigationFlow({page,corrupt=false,reference=null}){
    let s,rounds=0;do{s=SchoolGame.player.prepareNavigation(128);if(s.worked>128||++rounds>1000)throw Error('Navigation item budget');}while(!s.complete);
    return {stats:__qaBaked.planner.stats(),data:__qaBaked.planner.exportBaked(),original:__qaBaked.original,draws:__qaFrameWindow.draws.length};
   });
-  assert.equal(complete.stats.readyGrids,pre.grids.length);assert.equal(complete.stats.bakedGrids,corrupt?1:2);assert.equal(complete.stats.workItems,pre.grids.reduce((sum,g)=>sum+2*g.width*g.height,0));assert.deepEqual(complete.data,complete.original,'Accepted baked/fallback graph must be byte-identical to clean original');
+  assert.equal(complete.stats.readyGrids,pre.grids.length);assert.equal(complete.stats.bakedGrids,corrupt?pre.chartCount-1:pre.chartCount);assert.equal(complete.stats.workItems,pre.grids.reduce((sum,g)=>sum+2*g.width*g.height,0));assert.deepEqual(complete.data,complete.original,'Accepted baked/fallback graph must be byte-identical to clean original');
   const result={route:first.route,data:complete.data};if(reference)assert.deepEqual(result,reference,'Corrupt fixture must preserve exact clean route and graph');
   console.log(`Baked ${corrupt?'synthetic checksum fallback':'healthy'}: ${first.stats.bakedGrids}→${complete.stats.bakedGrids} accepted baked grids; trusted G after actual draw #1 before #2, movement after real resume and release; graph and route parity.`);
   return result;

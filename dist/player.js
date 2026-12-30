@@ -62,7 +62,7 @@
     // Geometry and planner hold only the immutable fictional world; this
     // controller supplies the explicit live pose and dynamic interaction goal.
     const geometry=Geometry.create(world),planner=Planner.create(world,geometry);
-    const {floorZones,rooms,regions,colliders,restrictToRooms,zoneAt,baseY,
+    const {floorZones,rooms,regions,colliders,restrictToRooms,zoneAt,baseY,stair,physicalDistance,stairLeg,crossStair,
       sameZone,blocked,lineClear,insideCampus,pathClear}=geometry;
     function getFloor(){return zoneAt(camera.x,camera.z)?.id??0;}
     function crouchRequested(){return keys.has('KeyC')||keys.has('ControlLeft')||keys.has('ControlRight')||touchCrouch||padCrouch;}
@@ -93,11 +93,11 @@
       return {p,a,b,other};
     }
     function getFloorTransition(target){
-      if(!target||!floorZones.length)return null;if(typeof target==='string')target=(world.interactables||[]).find(q=>q.id===target);if(!target)return null;
+      if(world.stair||!target||!floorZones.length)return null;if(typeof target==='string')target=(world.interactables||[]).find(q=>q.id===target);if(!target)return null;
       const pos=getInteractionPosition(target);if(!pos)return null;const here=zoneAt(camera.x,camera.z),there=zoneAt(pos.x,pos.z);if(!here||!there||here===there)return null;
       for(const q of world.interactables||[]){if(q.floor!==here.id||q.targetFloor!==there.id)continue;const link=stairLink(q);if(link&&link.a===here&&link.b===there)return link.p;}return null;
     }
-    function useStairs(item){const link=stairLink(item);if(!allow()||!link||getFloor()!==link.a.id||getNear()!==link.p)return false;clearInput();return setRoom(link.p.targetX,link.p.targetZ,link.p.targetYaw);}
+    function useStairs(item){if(world.stair)return false;const link=stairLink(item);if(!allow()||!link||getFloor()!==link.a.id||getNear()!==link.p)return false;clearInput();return setRoom(link.p.targetX,link.p.targetZ,link.p.targetYaw);}
 
     function place(x,z){
       if(!Number.isFinite(x)||!Number.isFinite(z))return false;const zone=zoneAt(x,z);if(floorZones.length&&!zone)return false;
@@ -126,8 +126,9 @@
     }
     function goToInteraction(item){
       if(dead||!item)return false;const p=(world.interactables||[]).find(q=>q===item||q.id===(typeof item==='string'?item:item.id));if(!p)return false;
+      const destination=getInteractionPosition(p);if(world.stair&&(!destination||destination.floor!==getFloor()||p.kind==='stairs'))return false;
       if(!dynamicInteraction(p))return setRoom(p.x,p.z,camera.yaw);
-      const pos=getInteractionPosition(p),n=npcById.get(p.npcId||p.id);if(!pos||!n)return false;
+      const pos=destination,n=npcById.get(p.npcId||p.id);if(!pos||!n)return false;
       // A deliberate optional journal shortcut. Never place the camera in the symbolic
       // avatar or automatically open its dialogue. Prefer a comfortable face-to-face offset.
       const facing=num(n.yaw),count=24,distances=[Math.min(1.25,pos.radius*.9),Math.min(1.1,pos.radius*.78),Math.min(.9,pos.radius*.7),Math.min(.72,pos.radius*.55),Math.min(.55,pos.radius*.42)];
@@ -217,10 +218,31 @@
       if(typeof target==='string')target=(world.interactables||[]).find(p=>p.id===target);
       if(!target)return null;
       const pos=getInteractionPosition(target);if(!pos)return null;
-      const across=!sameZone(camera.x,camera.z,pos.x,pos.z),via=across?getFloorTransition(target):null;
-      if(across&&!via)return null;
-      const route=planner.findRoute(camera,matcher(via||target));
-      return route&&via?{...route,needsStairs:true,via}:route;
+      const x=camera.x,z=camera.z,across=!sameZone(x,z,pos.x,pos.z);
+      if(stair){
+        const here=getFloor(),there=zoneAt(pos.x,pos.z)?.id;
+        // Clear an aligned landing before turning sideways; a diagonal toward
+        // the next local corridor must not immediately re-enter the stair seam.
+        if(here===there&&target.kind!=='stairs'&&here!==2){
+          const seam=here===1?stair.exitZ:stair.entryZ,center=here===1?stair.upperX:stair.lowerX,dir=here===1?1:-1;
+          const ahead=dir*(z-seam),end=seam+dir*.38;
+          if(ahead>=0&&ahead<.30&&Math.abs(x-center)<1.12&&pathClear(x,z,x,end,R))return {distance:Math.abs(end-z),next:{x,z:end},length:1,approximate:true,walkingStairs:true,stairStage:'landing',targetFloor:there};
+        }
+        if(across){const leg=stairLeg(here,there);if(!leg)return null;
+          const approach={x:leg.center,z:leg.seam-leg.dir*.35},through={x:leg.center,z:leg.seam+leg.dir*.32};
+          const canCross=(px,pz)=>!!crossStair(px,pz,through.x,through.z,R);
+          const tag={walkingStairs:true,stairStage:'approach',targetFloor:there,nextFloor:leg.next};
+          if(Math.hypot(x-approach.x,z-approach.z)<.56&&canCross(x,z))return {distance:Math.max(.4,Math.hypot(through.x-x,through.z-z)),next:through,length:1,approximate:true,...tag,stairStage:'crossing'};
+          const m=matcher({id:'stair-route-'+here+'-'+leg.next,x:approach.x,z:approach.z,radius:.35});
+          // Every planner approach goal must actually be able to cross the
+          // seam. Do not report a zero-length arrival at a blocked edge.
+          const original=m.isGoal;m.isGoal=(px,pz,margin=0)=>original(px,pz,margin)&&canCross(px,pz);
+          const route=planner.findRoute(camera,m);return route?{...route,...tag}:null;
+        }
+        return planner.findRoute(camera,matcher(target));
+      }
+      const via=across?getFloorTransition(target):null;if(across&&!via)return null;
+      const route=planner.findRoute(camera,matcher(via||target));return route&&via?{...route,needsStairs:true,via}:route;
     }
 
     // Only the static lattice is prewarmed; exact routes and dynamic goal fields
@@ -289,7 +311,17 @@
       if(!pose||!Number.isFinite(pose.x)||!Number.isFinite(pose.z))return fallback();
       const x=pose.x,z=pose.z;let zone=zoneAt(x,z);
       if(floorZones.length){if(!zone){let nearest=Infinity;for(const q of floorZones){const d=Math.hypot(x-clamp(x,q.minX,q.maxX),z-clamp(z,q.minZ,q.maxZ));if(d<nearest&&d<=2.4){nearest=d;zone=q;}}}if(!zone)return fallback();
-        if(zoneAt(sx,sz)!==zone){const inbound=(world.interactables||[]).map(stairLink).find(link=>link&&link.b===zone);if(!inbound)return fallback();sx=inbound.p.targetX;sz=inbound.p.targetZ;sy=wrap(inbound.p.targetYaw);}}
+        if(zoneAt(sx,sz)!==zone){
+          if(stair){
+            // Legacy saved poses retain their logical chart coordinates. Use
+            // a real walkable seam anchor instead of an obsolete lift/portal.
+            const lower={x:stair.lowerX,z:stair.entryZ-.45},flight={x:stair.stairX,z:stair.entryZ+.20},upper={x:stair.upperX,z:stair.exitZ+.50};
+            if(!crossStair(lower.x,lower.z,lower.x,stair.entryZ+.20,R)||!pathClear(flight.x,flight.z,stair.stairX,stair.exitZ-.30,R)||!crossStair(stair.stairX,stair.exitZ-.30,stair.stairX,stair.exitZ+.20,R)||!pathClear(upper.x,stair.exitZ+.20,upper.x,upper.z,R))return fallback();
+            const spawnGoal=matcher({x:sx,z:sz,radius:.65});if(!planner.canReach(lower,spawnGoal,spawn))return fallback();
+            if(zone.id===1){sx=upper.x;sz=upper.z;sy=0;}else if(zone.id===2){sx=stair.stairX;sz=(stair.entryZ+stair.exitZ)/2;sy=0;}else return fallback();
+          }else if(world.stair)return fallback();
+          else{const inbound=(world.interactables||[]).map(stairLink).find(link=>link&&link.b===zone);if(!inbound)return fallback();sx=inbound.p.targetX;sz=inbound.p.targetZ;sy=wrap(inbound.p.targetYaw);}
+        }}
       // Explicit bounds prevent corrupt storage from placing the player outside the fictional campus.
       let l=sx-4,r=sx+4,n=sz-4,f=sz+4;
       if(zone){l=zone.minX;r=zone.maxX;n=zone.minZ;f=zone.maxZ;}
@@ -405,7 +437,7 @@
         const alternate=subject&&Object.prototype.hasOwnProperty.call(source.subjectRoutes,subject)&&Array.isArray(source.subjectRoutes[subject])?source.subjectRoutes[subject]:null;
         const key=alternate?'subject:'+subject:'default';if(w.routeKey===key)continue;
         const route=alternate?alternate.map(q=>({x:q?.x,z:q?.z})):w.defaultRoute;
-        if(!route.length||route.some((q,j)=>!Number.isFinite(q.x)||!Number.isFinite(q.z)||!sameZone(source.x,source.z,q.x,q.z)||blocked(q.x,q.z,.20)||(j>0&&!lineClear(route[j-1].x,route[j-1].z,q.x,q.z,.20))))continue;
+        if(!route.length||route.some((q,j)=>!Number.isFinite(q.x)||!Number.isFinite(q.z)||!sameZone(stair?route[0].x:source.x,stair?route[0].z:source.z,q.x,q.z)||blocked(q.x,q.z,.20)||(j>0&&!lineClear(route[j-1].x,route[j-1].z,q.x,q.z,.20))))continue;
         const start=route[0];w.route=route;w.routeKey=key;w.index=route.length>1?1:0;w.dir=1;w.wait=.3+(i%5)*.11;w.speedNow=0;w.legDistance=0;
         n.x=start.x;n.z=start.z;n.y=baseY(n.x,n.z);n.floor=zoneAt(n.x,n.z)?.id??num(source.floor,0);n.moving=false;n.moveSpeed=n.walkBlend=n.turning=0;n.stride=i*.87;n.walkPhase=n.stride%TAU;n.teachingSubject=alternate?subject:null;
         if(route.length>1)n.yaw=Math.atan2(route[1].x-n.x,route[1].z-n.z);
@@ -484,8 +516,8 @@
       if(floorZones.length){p.y=baseY(xx,zz);p.floor=zoneAt(xx,zz)?.id??p.floor;}gait(step);
     }}
     function slide(dx,dz){
-      const moved=geometry.slide(camera.x,camera.z,dx,dz);
-      camera.x=moved.x;camera.z=moved.z;if(moved.blockedX)vx=0;if(moved.blockedZ)vz=0;syncHeight();
+      const moved=geometry.slide(camera.x,camera.z,dx,dz),before=getFloor();
+      camera.x=moved.x;camera.z=moved.z;if(getFloor()!==before)planner.resetRoute();if(moved.blockedX)vx=0;if(moved.blockedZ)vz=0;syncHeight();
     }
     const PAD_MOVE_DEAD=.18,PAD_LOOK_DEAD=.20;
     function padAxes(ax,ay,deadzone){ax=clamp(num(ax),-1,1);ay=clamp(num(ay),-1,1);const mag=Math.hypot(ax,ay);if(mag<=deadzone)return [0,0];const scaled=(Math.min(1,mag)-deadzone)/(1-deadzone);return [ax/mag*scaled,ay/mag*scaled];}
@@ -524,7 +556,7 @@
       const align=clamp((Math.cos(wrap(want-camera.yaw))-.36)/.64,0,1),v=Math.min(2.65*align,Math.sqrt(Math.max(0,14*d)));
       assistSpeed+=clamp(v-assistSpeed,-12*t,8*t);assistSpeed=clamp(assistSpeed,0,2.65);
       vx=vz=0;const len=Math.min(d,assistSpeed*t);if(len>0)slide(dx/d*len,dz/d*len);
-      const actual=Math.hypot(camera.x-x,camera.z-z);updateViewMotion(t,actual);
+      const actual=physicalDistance(x,z,camera.x,camera.z);updateViewMotion(t,actual);
       if(len>.006&&actual<len*.15)assistStall+=t;else assistStall=0;
       if(assistStall>1.1){planner.resetRoute();stopAssist();options.onToast?.('Zatrzymano prowadzenie przy przeszkodzie. Zrób krok samodzielnie.');}
       return true;
@@ -583,7 +615,7 @@
         vx=move.vx;vz=move.vz;
         const x=camera.x,z=camera.z;
         if(move.dx||move.dz)slide(move.dx,move.dz);
-        updateViewMotion(t,Math.hypot(camera.x-x,camera.z-z));syncHeight();
+        updateViewMotion(t,physicalDistance(x,z,camera.x,camera.z));syncHeight();
         return true;
       });
     }

@@ -218,6 +218,11 @@ function openDirector(){
  $("lesson-content").innerHTML=`<div class="eyebrow">SZKOŁA • DYREKCJA</div><h2>Gabinet dyrekcji w grze</h2><div class="teacher-attribution"><span class="faculty-role">Dyrektor w grze</span><strong>${safe(head?.name||"Nie ustalono")}</strong><small>${safe(head?.role||"")}</small></div><p class="source-note">Fikcyjne stanowisko informacyjne, nie odwzorowanie prawdziwego gabinetu ani rozmowy z dyrektorem. Fikcyjny punkt informacyjny.</p><div class="panel"><h3>Sprawy szkolne w symulatorze</h3><p>Tu możesz sprawdzić swój plan, postępy i nauczycieli. Wszystkie oceny dotyczą gry.</p><p>Witaj w fikcyjnej społeczności szkolnej.</p></div><div class="action-row" id="director-actions"></div>`;
  const actions=$("director-actions");action(session,"Otwórz dziennik",()=>showMenu(),"primary",actions);action(session,"Zobacz kadrę",()=>{showMenu("faculty");document.getElementById("journal-faculty")?.scrollIntoView({block:"start"});document.getElementById("journal-faculty")?.focus({preventScroll:true});},"secondary",actions);action(session,"Wróć na korytarz",()=>closeModal(),"secondary",actions);focusStage(session.host);
 }
+function openStaffroom(){
+ const opened=begin("staffroom");if(!opened)return;const session=opened,host=session.host;
+ host.innerHTML='<div class="eyebrow">SZKOŁA • KADRA</div><h2>Pokój nauczycielski</h2><p>W tej fikcyjnej przestrzeni nauczyciele przygotowują lekcje i odpoczywają na przerwie.</p><div class="panel">Stół konferencyjny, krzesła i regał z materiałami do lekcji.</div><div class="action-row" id="staffroom-actions"></div>';
+ action(session,"Wróć do gry",()=>closeModal(true),"primary",$("staffroom-actions"));focusStage(host);
+}
 function openPlayground(){
  const opened=begin("playground");if(!opened)return;const session=opened;chime("interaction");let next=1,errors=0;
  const host=$("lesson-content");host.innerHTML='<div class="eyebrow">PRZERWA • REKREACJA</div><h2>Plac zabaw</h2><p>Odpocznij na świeżym powietrzu albo zagraj w wirtualne klasy. Wybierz pola od 1 do 8 we właściwej kolejności, bez limitu czasu.</p><div id="playground-count" class="panel" role="status" tabindex="-1">Znajdź pole 1.</div><div id="playground-tiles" class="choices" role="group" aria-label="Pola do gry w klasy"></div><div class="action-row" id="playground-actions"></div>';
@@ -227,7 +232,7 @@ function openPlayground(){
  for(const value of seq){const b=action(session,String(value),()=>{if(value!==next){errors++;chime("interaction");status.textContent="Szukamy pola "+next+". Spróbuj jeszcze raz.";return;}b.disabled=true;b.classList.add("good");chime("correct");next++;if(next<=8)status.textContent="Świetnie! Teraz pole "+next+".";else{const r=sim.markActivity("playground");status.textContent="Ukończono klasy! "+(errors===0?"Bez pomyłki. ":"Pomyłki: "+errors+". ")+(r?.message||"");updateHUD();}status.focus({preventScroll:true});},"choice",tiles);b.setAttribute("aria-label","Pole "+value);}
  action(session,"Jeszcze raz",reset,"secondary",actions);action(session,"Odpocznij",()=>{const r=sim.markActivity("playground");status.textContent=r?.message||"Odpoczywasz na placu zabaw.";updateHUD();},"primary",actions);action(session,"Wróć na dziedziniec",()=>closeModal(),"secondary",actions);focusStage(host);
 }
-return Object.freeze({openGym,openPractical,openCanteen,openDialogue,mountTeacherHelp,openTeacher,openAssembly,openToilet,openWashroom,openDirector,openPlayground,dispose,pause});
+return Object.freeze({openGym,openPractical,openCanteen,openDialogue,mountTeacherHelp,openTeacher,openAssembly,openToilet,openWashroom,openDirector,openStaffroom,openPlayground,dispose,pause});
 }
 global.SchoolActivityUI=Object.freeze({create:createActivities});
 })(/** @type {{SchoolActivityUI:SchoolActivityUIAPI}} */ (/** @type {unknown} */ (typeof window==="object"?window:globalThis)));

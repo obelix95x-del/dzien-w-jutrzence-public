@@ -9,7 +9,7 @@
   const validPoint=p=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.z);
   const validGoal=m=>!!m&&validPoint(m.point)&&Number.isFinite(m.r)&&m.r>=0&&typeof m.key==='string'&&typeof m.isGoal==='function';
   // Bump whenever the deterministic static grid builder/packing changes.
-  const bakeVersion='jutr-grid-rle-2';
+  const bakeVersion='jutr-grid-rle-3';
   let defaultBaked=root.SchoolNavigationBaked||null;
   if(!defaultBaked&&typeof module==='object'&&module.exports){try{defaultBaked=require('./navigation-baked.js');}catch{}}
   function geometrySignature(g){
@@ -22,7 +22,7 @@
     const boxes=g.colliders.map(b=>[b.l,b.r,b.n,b.f]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]||a[3]-b[3]);
     const navProfile={capsuleRadius:profile.capsuleRadius,navigationSkin:profile.navigationSkin};
     return JSON.stringify([bakeVersion,navProfile,g.indexRadius,!!g.restrictToRooms,
-      g.floorZones.map(q=>[q.id,q.minX,q.maxX,q.minZ,q.maxZ]),boxes,g.restrictToRooms?g.regions:[]]);
+      g.floorZones.map(q=>[q.id,q.minX,q.maxX,q.minZ,q.maxZ]),boxes,g.restrictToRooms?g.regions:[],g.stair]);
   }
   // Deterministic bounded PackBits-like byte packets: low seven bits are
   // count-1, high bit distinguishes a repeated byte from a literal span.

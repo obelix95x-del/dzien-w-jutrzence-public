@@ -81,8 +81,22 @@ def package(destination):
             'preview': {'file': name, 'bytes': html.stat().st_size, 'sha256': content_hash},
             'sources': before,
         }
-        (bundle / 'manifest.json').write_text(json.dumps(manifest, sort_keys=True, indent=2, ensure_ascii=False)+'\n', encoding='utf-8')
-        (bundle / 'SHA256SUMS').write_text(f'{content_hash}  {name}\n{digest(bundle / "manifest.json")}  manifest.json\n', encoding='ascii')
+        artifacts = [html]
+        # The upstream room designer is already an independent standalone HTML;
+        # preserve its exact source bytes as a companion, not linked to the
+        # main game save/DOM and not inserted into the one-file game bundle.
+        designer_source = ROOT / 'dist/projektant.html'
+        if designer_source.is_file():
+            designer = bundle / f'Jutrzenka-Projektant-{version}.html'
+            designer.write_bytes(designer_source.read_bytes())
+            if digest(designer) != before['dist/projektant.html']:
+                raise ValueError('Designer changed during packaging')
+            manifest['designer'] = {'file': designer.name, 'bytes': designer.stat().st_size, 'sha256': digest(designer)}
+            artifacts.append(designer)
+        manifest_path = bundle / 'manifest.json'
+        manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2, ensure_ascii=False)+'\n', encoding='utf-8')
+        artifacts.append(manifest_path)
+        (bundle / 'SHA256SUMS').write_text(''.join(f'{digest(path)}  {path.name}\n' for path in artifacts), encoding='ascii')
         # Temporary directory is on the output filesystem; rename only if the
         # target is still absent. The intended target is a new CI artifact.
         if destination.exists():

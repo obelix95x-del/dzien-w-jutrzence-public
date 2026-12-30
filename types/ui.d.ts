@@ -9,11 +9,11 @@ interface UIDom {
 }
 interface UIPosition {x:number;z:number}
 interface UICamera extends UIPosition {yaw:number}
-interface UIRouteTarget {id:string;label:string}
-interface UIRouteLeg {next?:UIPosition;distance?:number;needsStairs?:boolean;via?:UIRouteTarget}
+interface UIRouteTarget {id:string;label:string;kind?:string}
+interface UIRouteLeg {next?:UIPosition;distance?:number;needsStairs?:boolean;via?:UIRouteTarget;walkingStairs?:boolean;stairStage?:"approach"|"crossing"|"landing";targetFloor?:number;nextFloor?:number}
 interface UIRouteContext {
  mode:string;phase:string;explicit?:boolean;target?:UIRouteTarget|null;nearId?:string|null;
- route?:UIRouteLeg|null;camera:UICamera;breakTitle?:string;breakMinutes?:number;
+ route?:UIRouteLeg|null;camera:UICamera;breakTitle?:string;breakMinutes?:number;physicalStairs?:boolean;
 }
 interface UIRouteView {
  kicker:string;title:string;detail:string;angle:number|null;kind:"idle"|"near"|"route"|"stairs"|"unknown";

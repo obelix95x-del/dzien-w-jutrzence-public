@@ -23,7 +23,7 @@ function attempt(seat){
 }
 let chairs=0,benches=0,upstairs=0;const unavailable=[];
 for(const s of W.seats){if(attempt(s)){if(s.kind==='bench')benches++;else chairs++;if(s.x>30)upstairs++;}else unavailable.push(s.id);}
-assert.deepEqual({chairs,benches,upstairs,unavailable},{chairs:44,benches:23,upstairs:15,unavailable:['seat-66']});
+assert.deepEqual({chairs,benches,upstairs,unavailable},{chairs:62,benches:26,upstairs:36,unavailable:['seat-66']});
 // Existing fictional upper bench center faces a partition with only 15cm
 // clearance. Keep the upstream seat metadata; never jump across furniture or
 // a partition to expose a physically unreachable selection.

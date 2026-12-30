@@ -73,7 +73,20 @@ async function checkScreens(browser,url,width,height,touch){
     for(const name of ['study','atlas','faculty','settings']){
       await click(id('tab-'+name));await id('sheet-'+name).waitFor({state:'visible'});await scan('journal-'+name);
     }
-    await click(id('tab-atlas'));await id('atlas-fast-travel').check();await id('room-filter').fill('matematyka');
+    await click(id('tab-atlas'));await id('atlas-fast-travel').check();
+    if(await p.evaluate(()=>SchoolWorld.stair?.stacked===true)){
+      // Actual enabled cross-floor control and route-only HUD. This preserves
+      // the original default Atlas scan and adds two settled states; choosing
+      // the route may not move the player or trigger a floor transition.
+      const before=await p.evaluate(()=>({pose:SchoolGame.player.getPose(),state:JSON.parse(JSON.stringify(SchoolGame.sim.state))}));
+      await id('room-filter').fill('pokój nauczycielski');const walking=btn('Wyznacz trasę pieszo: Pokój nauczycielski');
+      assert(await walking.isVisible());assert.equal(await btn('Przejdź do: Pokój nauczycielski').count(),0);await scan('atlas-walking-only');
+      await click(walking);await id('menu-modal').waitFor({state:'hidden'});await p.waitForFunction(()=>SchoolGame.player.getNavigationStatus().targetId==='pokoj-nauczycielski');
+      assert.deepEqual(await p.evaluate(()=>({pose:SchoolGame.player.getPose(),state:JSON.parse(JSON.stringify(SchoolGame.sim.state))})),before);
+      assert.match(await id('route-detail').innerText(),/schod/i);assert.doesNotMatch(await id('route-detail').innerText(),/E\s*[·:]/);await scan('world-cross-floor-route');
+      await click(id('atlas-btn'));await id('sheet-atlas').waitFor({state:'visible'});assert(await id('atlas-fast-travel').isChecked());
+    }
+    await id('room-filter').fill('matematyka');
     await click(btn('Przejdź do: Matematyka'));await id('interact-btn').waitFor({state:'visible'});await click(id('interact-btn'));
     await id('lesson-picker').waitFor({state:'visible'});await scan('lesson-picker');
     await click(id('lesson-picker').locator('button').first());await scan('theory');
@@ -195,7 +208,7 @@ async function checkExtraScreens(browser,url,width,height,touch){
     browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true,args:['--disable-webgl','--mute-audio']});
     version=browser.version();diagnosticVersion=version;console.log(`Chromium ${version}; axe-core ${require('axe-core/package.json').version}; local offline bundle`);
     for(const [w,h,touch] of viewports){await checkScreens(browser,url,w,h,touch);await checkExtraScreens(browser,url,w,h,touch);}
-    assert.equal(records.length,64,'Expected all 32 screens in both viewports');
+    assert.equal(records.length,68,'Expected all 34 screens including stacked Atlas/HUD in both viewports');
     assert.deepEqual(errors,[],'Page/console/request errors during audit');assert.deepEqual(external,[],'Unexpected external request');
     const significant=records.flatMap(s=>s.violations.filter(v=>v.impact==='critical'||v.impact==='serious').map(v=>({viewport:s.viewport,state:s.state,id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.summary}))})));
     if(significant.length){

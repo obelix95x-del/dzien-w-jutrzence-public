@@ -10,7 +10,7 @@ concurrency:
 jobs:
   game:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -43,6 +43,10 @@ jobs:
         env:
           QA_FAILURE_ARTIFACTS: ${{ runner.temp }}/jutrzenka-qa-failure
         run: npm run test:a11y
+      - name: Play and validate the separate fictional room designer
+        env:
+          QA_FAILURE_ARTIFACTS: ${{ runner.temp }}/jutrzenka-qa-failure
+        run: npm run test:designer
       - name: Package verified offline preview (no deployment)
         run: python3 scripts/release-package.py --output preview-artifact
       - name: Upload preview and source manifest
@@ -51,6 +55,7 @@ jobs:
           name: jutrzenka-preview-${{ github.sha }}
           path: |
             preview-artifact/Jutrzenka-3D-*.html
+            preview-artifact/Jutrzenka-Projektant-*.html
             preview-artifact/manifest.json
             preview-artifact/SHA256SUMS
           if-no-files-found: error

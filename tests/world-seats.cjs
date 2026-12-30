@@ -5,12 +5,12 @@ const assert=require('node:assert/strict'),{createHash}=require('node:crypto');
 global.window=global;for(const mod of ['faculty','world'])require('../dist/'+mod+'.js');
 const W=SchoolWorld,{seats,boxes,colliders,floorZones}=W;
 const close=(a,b)=>Math.abs(a-b)<.0011;
-// Exact upstream 71a3972 semantic list: adding a style or adjusting artwork
+// Exact upstream 5b08d9e stacked semantic list: adding a style or adjusting artwork
 // must not silently shift later IDs or omit any of the twelve atelier chairs.
-assert.equal(createHash('sha256').update(JSON.stringify(seats)).digest('hex'),'84fa8921f5c957b3dda94ff7e46806e9f7a0f403a6b763aa096604411299da07');
-assert.equal(seats.length,68);
-assert.equal(seats.filter(s=>s.kind==='chair').length,44);
-assert.equal(seats.filter(s=>s.kind==='bench').length,24);
+assert.equal(createHash('sha256').update(JSON.stringify(seats)).digest('hex'),'9d31fcf5b1dfead4366cd6d0d94f7c64a6b61ae3a8d0b44c7e2512dbbbe570b5');
+assert.equal(seats.length,89);
+assert.equal(seats.filter(s=>s.kind==='chair').length,62);
+assert.equal(seats.filter(s=>s.kind==='bench').length,27);
 let atelier=0,upper=0;
 for(const [i,s] of seats.entries()){
  assert.equal(s.id,'seat-'+i);
@@ -35,8 +35,8 @@ for(const [i,s] of seats.entries()){
  }
 }
 assert.equal(atelier,12);
-assert(upper>=6);
-assert.equal(W.colliders.length,244);
+assert.equal(upper,37);
+assert.equal(W.colliders.length,300);
 assert.equal(W.npcs.length,33);
-assert.equal(W.interactables.length,59);
-console.log(JSON.stringify({seats:seats.length,chairs:44,benches:24,atelier,upper,colliders:244,actors:33,interactions:59}));
+assert.equal(W.interactables.length,60);
+console.log(JSON.stringify({seats:seats.length,chairs:62,benches:27,atelier,upper,colliders:300,actors:33,interactions:60}));

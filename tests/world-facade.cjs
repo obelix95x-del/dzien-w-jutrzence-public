@@ -3,7 +3,7 @@
 // peripheral plaques were behind canopy supports from the ordinary spawn.
 const assert=require('node:assert/strict');
 global.window=global;require('../dist/faculty.js');require('../dist/world.js');
-const w=SchoolWorld,ids=['SZKOŁA','WITAJ W GRZE!'];
+const w=SchoolWorld,occluders=w.boxes.map(b=>typeof w.physical==='function'?w.physical(b):b),ids=['SZKOŁA','WITAJ W GRZE!'];
 const signs=ids.map(t=>{const s=w.signs.filter(x=>x.text===t);assert.equal(s.length,1,t);return s[0];});
 assert.equal(w.signs.filter(s=>s.text==='SZKOŁA • JUTRZENKA').length,1);
 for(const s of signs){
@@ -22,7 +22,7 @@ const eyes=[[w.spawn.x,1.62,w.spawn.z],[0,1.62,-6],[0,1.62,-4.7],[-.60,1.62,-6],
 let count=0;
 for(const c of eyes)for(const s of signs)for(let i=0;i<9;i++)for(let j=0;j<3;j++){
  const q=[s.x+(i-4)*s.width*.09,s.y+(j-1)*s.height*.23,s.z-.001];
- const obstructed=w.boxes.find(b=>b.z-b.d/2<q[2]&&b.z+b.d/2>c[2]&&!b.rotX&&!b.rotZ&&hit(c,q,b));
+ const obstructed=occluders.find(b=>b.z-b.d/2<q[2]&&b.z+b.d/2>c[2]&&!b.rotX&&!b.rotZ&&hit(c,q,b));
  assert(!obstructed,s.text+' obstructed from '+c.join(',')+' by '+JSON.stringify(obstructed));
  count++;
 }

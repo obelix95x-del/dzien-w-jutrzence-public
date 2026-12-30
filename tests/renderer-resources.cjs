@@ -7,9 +7,9 @@ require('../dist/render-pacer.js');
 require('../dist/renderer.js');
 
 function fixture(mode) {
-  const handles = new Map(), events = new Map(), stats = { uploads: [], pointers: 0, draws: [], fields: [], dynamic: [] };
+  const handles = new Map(), events = new Map(), stats = { uploads: [], pointers: 0, draws: [], fields: [], dynamic: [], projectedBinds: [], projectedActors: [], uploadedRefs: [], arrayDraws: [] };
   let id = 0, deletes = 0, bytes = 0;
-  let activeBuffer,activeVAO=null,syncResult=11;const elements=new Map(),storage=new Map();
+  let activeBuffer,activeVAO=null,syncResult=11,activeTexture=100,currentBase=0,currentPools=[],currentField=null;const textureUnits=new Map();const elements=new Map(),storage=new Map();
   const make = kind => { const h = {kind, id: ++id}; handles.set(h, kind); return h; };
   const drop = (kind,h) => {
     assert.equal(handles.get(h), kind, 'deleted an invalid '+kind);
@@ -17,13 +17,13 @@ function fixture(mode) {
   };
   const gl = {
     MAX_VIEWPORT_DIMS: 1, MAX_TEXTURE_SIZE: 2, MAX_RENDERBUFFER_SIZE: 3,
-    FRAMEBUFFER_COMPLETE: 4, ARRAY_BUFFER: 5,ELEMENT_ARRAY_BUFFER: 6, UNSIGNED_SHORT: 7, DYNAMIC_DRAW: 8,SYNC_GPU_COMMANDS_COMPLETE: 10,TIMEOUT_EXPIRED:11,ALREADY_SIGNALED:12,CONDITION_SATISFIED:13,WAIT_FAILED:14, getParameter(n) { return n===1?[4096,4096]:2048; },
+    TEXTURE0:100,TEXTURE1:101,TEXTURE_2D:102,FRAMEBUFFER_COMPLETE: 4, ARRAY_BUFFER: 5,ELEMENT_ARRAY_BUFFER: 6, UNSIGNED_SHORT: 7, DYNAMIC_DRAW: 8,SYNC_GPU_COMMANDS_COMPLETE: 10,TIMEOUT_EXPIRED:11,ALREADY_SIGNALED:12,CONDITION_SATISFIED:13,WAIT_FAILED:14, getParameter(n) { return n===1?[4096,4096]:2048; },
     getShaderParameter:()=>true, getProgramParameter:()=>true,
     checkFramebufferStatus:()=>4,
     getAttribLocation:(_,n)=>['aPos','aUV','aNormal','aColor','aKind','aAO','aBone'].indexOf(n),
     getUniformLocation:(_,n)=>n, vertexAttribPointer(){ stats.pointers++; },
     bindBuffer(target,b){if(target===6){elements.set(activeVAO,b);}else activeBuffer=b;},
-    bufferData(target,data,usage){const b=target===6?elements.get(activeVAO):activeBuffer;assert(handles.has(b));bytes+=data.byteLength;stats.uploads.push(data.byteLength);storage.set(b,data);if(usage===8)stats.dynamic.push(data);},
+    bufferData(target,data,usage){const b=target===6?elements.get(activeVAO):activeBuffer;assert(handles.has(b));bytes+=data.byteLength;stats.uploads.push(data.byteLength);stats.uploadedRefs.push(data);storage.set(b,data);if(usage===8)stats.dynamic.push(data);},
     getExtension(n){
       if(n!=='OES_vertex_array_object'||mode!=='oes')return null;
       return { createVertexArrayOES:()=>make('VertexArray'), deleteVertexArrayOES:h=>drop('VertexArray',h),bindVertexArrayOES(v){activeVAO=v;} };
@@ -43,21 +43,25 @@ function fixture(mode) {
    gl.clientWaitSync=(h,flags,timeout)=>{assert.equal(handles.get(h),'Sync');assert.equal(flags,0);assert.equal(timeout,0);return syncResult;};
    gl.deleteSync=h=>drop('Sync',h);gl.flush=()=>{};
   }
-  gl.drawArrays=(_,start,count)=>stats.draws.push(count);
+  gl.drawArrays=(_,start,count)=>{stats.draws.push(count);stats.arrayDraws.push(count);};
   gl.drawElements=(_,count,type,offset)=>{
    assert.equal(type,7);assert.equal(offset,0);const data=storage.get(elements.get(activeVAO));
    assert(data instanceof Uint16Array&&count<=data.length,'draw has wrong or stale element buffer');
    stats.draws.push(count);
   };
-  gl.texImage2D=(target,level,internal,w,h,border,format,type,data)=>{if(data instanceof Uint8Array)stats.fields.push({w,h,data});};
-  gl.uniform2fv=(name,v)=>{if(name==='uFeet[0]')stats.feet=Array.from(v);};
+  gl.activeTexture=unit=>{activeTexture=unit;};gl.bindTexture=(target,tex)=>{textureUnits.set(activeTexture,tex);};
+  gl.texImage2D=(target,level,internal,w,h,border,format,type,data)=>{if(data instanceof Uint8Array)stats.fields.push({w,h,data,texture:textureUnits.get(activeTexture)});};
+  gl.uniform1f=(name,v)=>{if(name==='uBaseY')currentBase=v;};
+  gl.uniform4fv=(name,v)=>{if(name==='uPools[0]')currentPools=Array.from(v);};
+  gl.uniform2fv=(name,v)=>{if(name==='uFeet[0]'){stats.feet=Array.from(v);currentField=textureUnits.get(gl.TEXTURE1);stats.projectedBinds.push({base:currentBase,feet:stats.feet,pools:currentPools,texture:currentField});}};
+  gl.uniform4f=(name,x,y,z,w)=>{if(name==='uPerson'&&w===1)stats.projectedActors.push({position:[x,y,z],base:currentBase,texture:currentField});};
   gl.uniform3f=(name,x,y,z)=>{if(name==='uEye')stats.eye=[x,y,z];};
   const canvas = {
     clientWidth: 320, clientHeight: 200, width: 0,height: 0,
     getContext:(type)=>type===(mode==='webgl2'?'webgl2':'webgl')?gl:null,
     addEventListener:(type,fn)=>events.set(type,fn), removeEventListener:(type)=>events.delete(type),
   };
-  return {canvas,events,stats,handles,finish(){syncResult=12;},get deletes(){return deletes;},get bytes(){return bytes;}};
+  return {canvas,gl,events,stats,handles,finish(){syncResult=12;},get deletes(){return deletes;},get bytes(){return bytes;}};
 }
 const world = {boxes:[
   {kind:'wall',x:0,y:1,z:4,w:1,h:2,d:1,color:'#aaa'},
@@ -224,5 +228,89 @@ for(const mode of ['webgl2','oes','manual']) {
  assert.equal(r.getRenderStats(),null);f.events.get('webglcontextrestored')();assert.equal(r.getRenderStats().actors,null);
  assert.equal(r.renderFrame(camera,[hidden,visible]),'drawn');assertCounts(counts);
  r.dispose();assert.equal(f.handles.size,0);
+}
+// Incoming stacked logical charts must project exactly once. Floor-specific
+// texture/feet/pool context follows the drawn level, not the camera.
+function stackedFixture(){
+ const calls=[];
+ const floorZones=[{id:0,minX:-10,maxX:10,minZ:-10,maxZ:20,y:0},{id:1,minX:33,maxX:53,minZ:-10,maxZ:20,y:3.9},{id:2,minX:70,maxX:74,minZ:-10,maxZ:20,y:0}];
+ const physical=p=>{const floor=Number.isInteger(p.floor)?p.floor:floorZones.find(f=>p.x>=f.minX&&p.x<=f.maxX)?.id??0;calls.push({x:p.x,z:p.z,floor,camera:p.renderStanding!==undefined});return {...p,x:p.x-(floor===1?43:floor===2?72:0),floor};};
+ const boxes=[],rooms=[],signs=[];
+ for(const [floor,shift,y] of [[0,0,0],[1,43,3.9],[2,72,0]]){
+  boxes.push({kind:'floor',x:shift,y:y-.06,z:4,w:floor===2?2.8:8,h:.12,d:floor===2?.28:8,color:floor===1?'#c2ae87':'#aec2b2',floor});
+  boxes.push({kind:'wall',x:shift+1.5,y:y+1.5,z:7,w:2,h:3,d:.2,color:'#ddd',floor});
+  if(floor!==2){boxes.push({kind:'light',x:shift,y:y+2.7,z:3+floor,w:1,h:.08,d:.4,color:'#fff',floor});boxes.push({kind:'window',x:shift+3.9,y:y+1.9,z:3+floor,w:.1,h:1.55,d:2,color:'#a7d6df',floor});}
+  rooms.push({id:'r'+floor,x:shift,z:4,w:8,d:8,subject:'fictional',floor});
+  signs.push({text:'F'+floor,x:shift+1.5,y:y+1.8,z:6.85,bg:'#235f62',color:'#ffffff',normal:{x:0,z:-1},width:1,height:.3,floor});
+ }
+ const student=SchoolWorld.npcs.find(p=>p.id==='student-k'),teacher=SchoolWorld.npcs.find(p=>p.kind==='teacher'),adult=SchoolWorld.npcs.find(p=>p.kind==='adult'&&p.staffName);
+ const people=[{...student,x:.5,y:0,z:4,floor:0,walkBlend:0},{...teacher,x:43.75,y:undefined,z:5,floor:1,walkBlend:0},{...adult,x:72.125,y:1.95,z:5.2,floor:2,walkBlend:0}];
+ const world={boxes,rooms,signs,npcs:people,stair:{stacked:true},physical,floorZones};
+ return {world,people,calls,physical,camera:{x:43,y:5.55,z:0,pitch:0,yaw:0,floor:1,renderStanding:true}};
+}
+{
+ const s=stackedFixture(),f=fixture('webgl2');global.document={createElement(type){assert.equal(type,'canvas');return rasterCanvas(256,64).canvas;}};
+ try{const r=SchoolRenderer.create(f.canvas,s.world),staticCalls=s.world.boxes.length+s.world.signs.length+s.world.rooms.length;
+ assert.equal(s.calls.length,staticCalls,'static projection not exactly once');assert(s.world.boxes.some(b=>b.floor===1&&b.x>40),'logical source mutated');
+ const projectedBuffers=f.stats.uploadedRefs.filter(x=>x instanceof Float32Array&&x.length>=36&&x.length%12===0);assert(projectedBuffers.length>0);
+ for(const a of projectedBuffers)for(let i=0;i<a.length;i+=12)assert(Math.abs(a[i])<10,'logical static chart leaked into render vertex');
+ assert.equal(r.renderFrame(s.camera,s.people,0),'drawn');assert.equal(s.calls.length,staticCalls+4,'accepted frame projection not once');assert.deepEqual(f.stats.eye,[0,5.55,0]);
+ const stats=r.getRenderStats().actors;assert.deepEqual(stats,{proofEnabled:false,input:3,invalid:0,broadSkipped:0,frustumSkipped:0,wallSkipped:0,drawn:3});
+ assert.deepEqual(f.stats.projectedActors.map(a=>[a.position,a.base]),[[[.5,0,4],0],[[.75,3.9,5],3.9],[[.125,1.95,5.2],0]]);
+ const actors=f.stats.projectedActors.slice();assert.equal(new Set(actors.map(a=>a.texture)).size,3,'cross-floor contact texture shared');
+ const signGeometry=f.stats.uploadedRefs.filter(x=>x instanceof Float32Array&&x.length===30);assert(signGeometry.length>=3,'missing per-level sign geometry');
+ for(const a of signGeometry)for(let i=0;i<a.length;i+=5)assert(Math.abs(a[i])<10,'logical sign XZ leaked into render data');
+ assert(f.stats.arrayDraws.filter(n=>n===6).length>=3,'not all three visible sign levels drawn');
+ const marker=f.stats.dynamic.at(-1);assert(marker instanceof Float32Array&&marker.length===60,'expected upper and stair staff marker quads');
+ for(let i=0;i<marker.length;i+=5)assert(Math.abs(marker[i])<2,'logical marker chart leaked');
+ const yAt=part=>Array.from({length:6},(_,i)=>marker[part*30+i*5+1]).reduce((a,b)=>a+b,0)/6;
+ const expectedMarker=(p,y)=>y+1.88*Math.max(.75,Math.min(1.12,SchoolCharacterProfiles.get(p).height/1.76))+.16;
+ assert(Math.abs(yAt(0)-expectedMarker(s.people[1],3.9))<1e-5,'upper marker own floor base');assert(Math.abs(yAt(1)-expectedMarker(s.people[2],1.95))<1e-5,'stair marker absolute base');
+ const expectedFeet=[[.5,4],[.75,5],[.125,5.2]];for(let i=0;i<actors.length;i++){
+  const bind=f.stats.projectedBinds.find(b=>b.texture===actors[i].texture&&b.base===actors[i].base);assert(bind,'missing per-level field bind');assert(Math.abs(bind.feet[0]-expectedFeet[i][0])<1e-6&&Math.abs(bind.feet[1]-expectedFeet[i][1])<1e-6);assert(bind.feet.slice(2).every(v=>v===8192),'another level cast foot shadow');
+  if(i<2){assert(bind.pools[0]!==8192,'projected room window pool missing');const field=f.stats.fields.find(x=>x.texture===actors[i].texture);assert(field?.data.some((v,j)=>j%4===3&&v===255),'mapped room interior missing');assert(field?.data.some((v,j)=>j%4===1&&v>150),'mapped room practical missing');}
+  else assert(bind.pools[0]===8192,'stair received another level light pool');
+ }
+ // Main/upper/stair field textures are cached and one draw gate prevents
+ // allocation/projection during deferred RAF. Rejected frame stays latest-only.
+ const after=f.stats.fields.length;assert.equal(after,3);
+ for(let j=0;j<5;j++)assert.equal(r.renderFrame({...s.camera,z:j},s.people,1),'deferred');assert.equal(s.calls.length,staticCalls+4);
+ f.finish();const seam={...s.camera,x:72,z:1,y:3.2,floor:2};assert.equal(r.renderFrame(seam,s.people,2),'drawn');assert.deepEqual(f.stats.eye,[0,3.2,1]);assert.equal(s.calls.length,staticCalls+8);assert.equal(f.stats.fields.length,after);
+ f.handles.clear();f.events.get('webglcontextlost')({preventDefault(){}});assert.equal(r.renderFrame(seam,s.people,2),'unavailable');assert.equal(s.calls.length,staticCalls+8);
+ f.events.get('webglcontextrestored')();assert.equal(r.renderFrame(seam,s.people,3),'drawn');assert.equal(s.calls.length,staticCalls+12,'restore remapped static world');assert.equal(r.getRenderStats().actors.proofEnabled,false);r.dispose();assert.equal(f.handles.size,0);
+ console.log(JSON.stringify({stackedGL:{mappedStatic:staticCalls,perAccepted:4,fieldCount:3,actorPositions:actors.map(a=>a.position),levelBases:actors.map(a=>a.base),drawn:3,proofEnabled:false,signLevels:3,markerCenters:[yAt(0),yAt(1)]}}));
+ }finally{delete global.document;}
+}
+// Actual CPU raster (minimal Canvas adapter), compare logical input projection
+// against an independently preprojected source with identical physical basis.
+function rasterCanvas(w=180,h=128){let image;const canvas={width:w,height:h,clientWidth:w,clientHeight:h,getContext(kind){return kind==='2d'?ctx:null;},addEventListener(){},removeEventListener(){}};
+ const ctx={createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:im=>{image={width:im.width,height:im.height,data:new Uint8ClampedArray(im.data)};},drawImage(src){if(src.__image)image=src.__image;},fillText(){},fillRect(){},measureText:v=>({width:String(v).length*8}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})};Object.defineProperty(canvas,'__image',{get:()=>image});return {canvas,read:()=>image};}
+{
+ const s=stackedFixture(),A=rasterCanvas(),B=rasterCanvas(),map=s.physical;
+ // Project the independent reference before resetting call log. Do not retain
+ // physical mapper on reference, since its data is already in render space.
+ const projected={...s.world,physical:undefined,boxes:s.world.boxes.map(map),rooms:s.world.rooms.map(map),signs:s.world.signs.map(map)};
+ const people=s.people.map(p=>{const q=map(p);return Number.isFinite(q.y)?q:{...q,y:s.world.floorZones.find(f=>f.id===q.floor).y};});const cam={...s.camera,x:72,y:3.2,floor:2,pitch:0},physicalCam=map(cam);s.calls.length=0;
+ const a=SchoolRenderer.create(A.canvas,s.world),b=SchoolRenderer.create(B.canvas,projected);assert.equal(a.mode,'Canvas 3D');assert.equal(b.mode,'Canvas 3D');a.setQuality('eco');b.setQuality('eco');a.setReducedMotion(true);b.setReducedMotion(true);
+ const statics=s.world.boxes.length+s.world.rooms.length+s.world.signs.length;assert.equal(s.calls.length,statics);
+ assert.equal(a.renderFrame(cam,s.people,0),'drawn');assert.equal(b.renderFrame(physicalCam,people,0),'drawn');assert.equal(s.calls.length,statics+4);
+ const first=A.read(),reference=B.read();assert(first&&reference&&first.data.length>0);assert.deepEqual(first.data,reference.data,'logical CPU raster differs from preprojected reference');
+ a.render(cam,s.people,0);b.render(physicalCam,people,0);assert.equal(s.calls.length,statics+8);assert.deepEqual(A.read().data,B.read().data);
+ a.dispose();b.dispose();
+ // A separate open-shaft visual fixture: the original upper slab normally
+ // occludes upper actors from below, so remove that slab for this test only.
+ // This ensures actual visible cross-floor actors, not an occluded hypothesis.
+ const C=rasterCanvas(),openWorld={...s.world,boxes:s.world.boxes.filter(b=>!(b.floor===1&&b.kind==='floor'))},open=SchoolRenderer.create(C.canvas,openWorld);open.setQuality('eco');open.setReducedMotion(true);const shaftCam={...cam,y:2.9};open.render(shaftCam,s.people,0);const all=C.read();
+ const differences=(im)=>{let n=0;for(let i=0;i<im.data.length;i+=4)if(im.data[i]!==all.data[i]||im.data[i+1]!==all.data[i+1]||im.data[i+2]!==all.data[i+2])n++;return n;};
+ open.render(shaftCam,s.people.filter(p=>p.floor!==0),0);const lowerPixels=differences(C.read());open.render(shaftCam,s.people.filter(p=>p.floor!==1),0);const upperPixels=differences(C.read());assert(lowerPixels>0&&upperPixels>0,JSON.stringify({lowerPixels,upperPixels}));open.dispose();
+ console.log(JSON.stringify({stackedCanvas:{mappedStatic:statics,projectedPerDraw:4,renderAndFrameExact:true,pixels:first.width*first.height,openShaftLowerAndUpperActorPixels:[lowerPixels,upperPixels]}}));
+}
+// A shader init failure keeps the GL canvas but uses its internal CPU scratch
+// renderer. The original public projection must not run a second time there.
+{
+ const s=stackedFixture(),f=fixture('webgl2'),scratch=[];let firstShader=true;
+ f.gl.getShaderParameter=()=>{if(firstShader){firstShader=false;return false;}return true;};f.gl.getShaderInfoLog=()=> 'injected shader failure for fallback contract';
+ global.document={createElement(type){assert.equal(type,'canvas');const c=rasterCanvas();scratch.push(c);return c.canvas;}};
+ try{const r=SchoolRenderer.create(f.canvas,s.world);assert.equal(r.mode,'Canvas 3D');const statics=s.world.boxes.length+s.world.rooms.length+s.world.signs.length;assert.equal(s.calls.length,statics);assert.equal(r.renderFrame(s.camera,s.people,0),'drawn');assert.equal(s.calls.length,statics+4,'fallback remapped physical coordinates');assert(scratch.some(c=>c.read()?.data.length>0),'fallback never rasterized');r.dispose();assert.equal(f.handles.size,0);console.log(JSON.stringify({stackedGLCpuFallback:{projectedPerDraw:4,scratchRasters:scratch.filter(c=>c.read()).length,handles:0}}));}finally{delete global.document;}
 }
 console.log('Renderer lifecycle: native VAO, OES and manual layouts passed; lazy foliage, shadow bake, context restore and disposal.');

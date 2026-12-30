@@ -6,9 +6,9 @@ const assert=require('node:assert/strict'),crypto=require('node:crypto');
 global.window=global;for(const m of ['faculty','world','art-assets'])require('../dist/'+m+'.js');
 const w=SchoolWorld,e=SchoolArtAssets.emitShape,eps=.002;
 const sha=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
-assert.equal(sha(w.seats),'84fa8921f5c957b3dda94ff7e46806e9f7a0f403a6b763aa096604411299da07');
-assert.equal(sha(w.signs),'574bb60b84cb0e8c56d229aa1ac352a2bd56f7aa623cfe46ffb6118f0edaca0d');
-assert.equal(w.boxes.length,4595);
+assert.equal(sha(w.seats),'9d31fcf5b1dfead4366cd6d0d94f7c64a6b61ae3a8d0b44c7e2512dbbbe570b5');
+assert.equal(sha(w.signs),'1f146d75988d698a5208f869dad456d5148ff2bb917be0a7ee9a6205e114e61a');
+assert.equal(w.boxes.length,5257);
 assert.equal(w.boxes.filter(b=>b.shape).length,98);
 
 const bank=w.colliders.filter(b=>Math.abs(b.z-6.97)<1e-8&&Math.abs(Math.abs(b.x)-2.57)<1e-8);

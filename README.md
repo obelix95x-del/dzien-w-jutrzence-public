@@ -15,10 +15,10 @@ Otwórz [http://localhost:8000](http://localhost:8000).
 Gra działa również bez sieci w samodzielnym pliku HTML:
 
 ```bash
-python build_offline.py --version v22
+python build_offline.py --version v23
 ```
 
-Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v22.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
+Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v23.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
 
 ## Sterowanie
 
@@ -37,13 +37,15 @@ npm test
 npm ci --ignore-scripts
 npx --no-install playwright-core install --only-shell chromium
 npm run check:types
+npm run check:navigation
 npm run test:browser
 npm run test:a11y
+npm run test:designer
 ```
 
 Opcjonalnie `CHROME_PATH` wskaże lokalną przeglądarkę Chromium. Szczegóły: [procedura QA](tests/QA.md), [architektura i kompatybilność](docs/ARCHITECTURE.md).
 
-## Wersja 22 (dopracowanie świata i ustawień)
+## Wersja 23 (fizyczne schody i fikcyjny projektant sali)
 
 Kolejna iteracja reworku: spójniejsze oświetlenie i oryginalna geometria wnętrz, ograniczanie zaległych klatek WebGL, udoskonalone wskaźniki i dostępność, z zachowaniem modułowych fundamentów v16 i równoległych zmian z main. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md).
 
@@ -62,3 +64,11 @@ Siatka nawigacji statycznej jest powtarzalnie generowana z fikcyjnego świata. `
 Po pomyślnych testach CI przygotowujemy przenośny HTML i manifest źródeł z sumami SHA-256 jako artefakt workflow (bez automatycznej publikacji gry). Lokalnie z czystego commita: `python3 scripts/release-package.py --output preview-artifact`.
 
 Wersja 22 rozwija wyposażenie pierwszego odcinka korytarza i pracowni naukowej bez zmiany kolizji lub identyfikatorów; układ ustawień grafiki dostosowuje małe ekrany oraz większy rozmiar tekstu.
+
+## Projektant fikcyjnej sali
+
+`dist/projektant.html` to niezależny, samodzielny edytor wyposażenia wymyślonej sali. Można go otworzyć bez serwera albo pod `http://localhost:8000/projektant.html`. Umożliwia ustawianie, obracanie, kolorowanie, cofanie oraz eksport/import własnego projektu JSON. Plik jest lokalną propozycją, nie automatycznym importem do świata gry ani planem rzeczywistej szkoły. W pakiecie wydania projektant ma osobny samodzielny HTML i sumę SHA-256; dziennik postępu gry jest odrębnym zapisem.
+
+## Piętra
+
+Pomiędzy fikcyjnymi kondygnacjami przechodzi się po fizycznych schodach, bez starego skrótu interakcji E. Prowadzenie przez G prowadzi po kolejnych odcinkach drogi. Opcjonalne szybkie przejście w atlasie działa tylko w dozwolonej lokalnej kondygnacji; wybór innego piętra ustawia cel pieszy. Zapis nadal przechowuje logiczną pozycję; renderer pokazuje fizycznie nałożone kondygnacje.

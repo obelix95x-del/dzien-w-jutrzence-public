@@ -63,7 +63,7 @@ function ambientTick(now){
  const zone=soundZone(),kind=zone==="outdoor"?"ambienceOutdoor":zone==="hall"?"ambienceHall":"ambienceClass";
  sound?.play(kind);nextAmbientAt=now+5500+Math.random()*5500;
 }
-function updateSteps(){const p=player.camera;if(previousPosition&&canInput()){const d=Math.hypot(previousPosition.x-p.x,previousPosition.z-p.z);if(d<.6){footDistance+=d;if(footDistance>=.82){footDistance-=.82;stepSound()}}else footDistance=0;}else footDistance=0;previousPosition={x:p.x,z:p.z};}
+function updateSteps(){const p=world.physical?world.physical(player.camera):player.camera;if(previousPosition&&canInput()){const d=Math.hypot(previousPosition.x-p.x,previousPosition.z-p.z);if(d<.6){footDistance+=d;if(footDistance>=.82){footDistance-=.82;stepSound()}}else footDistance=0;}else footDistance=0;previousPosition={x:p.x,z:p.z};}
 function toast(text){const el=$("toast");el.textContent=text;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3200);}
 let renderer;
 try {renderer=SchoolRenderer.create(canvas,world);}catch(error){console.error(error);toast("Nie udało się uruchomić grafiki 3D.");return;}
@@ -111,10 +111,10 @@ function saveProgress(){if(!screen.running)return;if(sim.save())savePose();updat
 
 function phase(){return sim.state.phase;}
 function current(){return sim.current();}
-function currentRoom(){const p=player.camera;return (world.rooms||[]).find(r=>Math.abs(p.x-r.x)<=r.w/2&&Math.abs(p.z-r.z)<=r.d/2);}
-function floorID(){const p=player.camera;return (world.floorZones||[]).find(f=>p.x>=f.minX&&p.x<=f.maxX&&p.z>=f.minZ&&p.z<=f.maxZ)?.id??0;}
+function currentRoom(){const p=player.camera,level=floorID();return (world.rooms||[]).find(r=>(r.floor===undefined||r.floor===level)&&Math.abs(p.x-r.x)<=r.w/2&&Math.abs(p.z-r.z)<=r.d/2); }
+function floorID(){return player.getFloor?.()??0;}
 function floorName(id=floorID()){return (world.floorZones||[]).find(f=>f.id===id)?.label||(id===1?"Piętro 1":"Parter");}
-function locationText(){const p=player.camera,play=world.interactables.find(i=>i.kind==="playground");if(play&&floorID()===0&&Math.hypot(p.x-play.x,p.z-play.z)<=play.radius+1.5)return "Plac zabaw";const r=currentRoom();if(r)return r.label;return floorID()===0&&p.z<0?"Dziedziniec":"Korytarz";}
+function locationText(){const p=player.camera,play=world.interactables.find(i=>i.kind==="playground");if(play&&floorID()===0&&Math.hypot(p.x-play.x,p.z-play.z)<=play.radius+1.5)return "Plac zabaw";const r=currentRoom();if(r)return r.label;return floorID()===2?"Schody":floorID()===0&&p.z<0?"Dziedziniec":"Korytarz";}
 function showScreen(){
  screen.sync();updateSaveStatus();
  if(!screen.running){const st=sim.getOverview?.(0)||sim.getStats();$("continue-btn").hidden=!(st.completedCount||st.xp||sim.state.day>1||sim.state.period>0||sim.persistence==="saved");$("start-btn").hidden=!$("continue-btn").hidden;
@@ -143,7 +143,7 @@ function updateHUD(){
  const model=seated?{kicker:"ODPOCZYNEK",title:"Siedzisz",detail:"E / F · wstań",angle:null,kind:"idle"}:crouchBlocksRoute?{
   kicker:"KUCASZ",title:target.label,detail:"Wyprostuj się, aby użyć prowadzenia",angle:null,kind:"idle"
  }:SchoolUI.routeView({
-  mode:s.mode,phase:phase(),explicit:!!selectedTarget,target,nearId:near?.id??null,
+  mode:s.mode,phase:phase(),explicit:!!selectedTarget,target,nearId:near?.id??null,physicalStairs:!!world.stair?.stacked,
   route,camera:player.camera,breakTitle:c?.breakTitle,breakMinutes:c?.durationMinutes
  });
  for(const [id,value] of [["goal-kicker",model.kicker],["goal-label",model.title],["route-detail",model.detail]]){
@@ -155,8 +155,9 @@ function updateHUD(){
 
  $("goal-label").closest(".goal-chip")?.classList.toggle("is-teacher",target?.kind==="teacher"||near?.kind==="teacher");
  $("interact-btn").classList.toggle("is-teacher",near?.kind==="teacher");
- $("interact-hint").hidden=!near;
- if(near){
+ const actionableNear=near&&!(world.stair?.stacked&&near.kind==="stairs");
+ $("interact-hint").hidden=!actionableNear;
+ if(actionableNear){
  const btn=$("interact-btn"),caption=btn.querySelector("span");if(caption.textContent!==near.label)caption.textContent=near.label;
  const seatAction=near.kind==="seat"||near.kind==="stand";
  const key=btn.querySelector("kbd");if(key)key.textContent=seatAction?"E / F":"E";
@@ -251,8 +252,10 @@ function transitionFloor(item){
 }
 function interact(item){
  if(!canInput()||!item)return;
+ if(item.kind==="stairs"&&world.stair){toast("Idź pieszo po stopniach — nie musisz naciskać E.");return;}
  if(selectedTarget?.id===item.id)selectedTarget=null;
  if(item.kind==="stairs"){transitionFloor(item);return;}
+ if(item.kind==="staffroom"){activityUI.openStaffroom(item);return;}
  if(item.kind==="gym"&&window.SchoolPEPhysics){openGym(item);return;}
  if(item.kind==="teacher"){openTeacher(item);return;}
  if(item.kind==="npc"){openDialogue(item);return;}
@@ -355,7 +358,7 @@ function loop(now){
   const dt=Math.min(.10,Math.max(0,(now-last)/1000));last=now;
   if(canInput()){player.update(dt,true);updateSteps();ambientTick(now);}
   if(scene.needsFrame(!screen.modal)){
-   const renderCamera={...player.camera,renderStanding:player.getRenderStanding()};
+   const renderCamera={...player.camera,floor:floorID(),renderStanding:player.getRenderStanding()};
    const raw=typeof renderer.renderFrame==="function"?renderer.renderFrame(renderCamera,player.npcs,now/1000):(renderer.render(renderCamera,player.npcs,now/1000),"drawn");
    const outcome=raw==="drawn"||raw==="deferred"?raw:"unavailable";
    acceptRender(outcome);

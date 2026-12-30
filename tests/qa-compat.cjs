@@ -17,10 +17,11 @@ const engine=process.env.QA_COMPAT_ENGINE || 'chromium';
 const which=process.env.QA_COMPAT_CASE || 'both';
 const forcedCanvas=process.env.QA_COMPAT_FORCE_CANVAS==='1';
 const extended=process.env.QA_COMPAT_EXTENDED==='1';
+const stacked=process.env.QA_COMPAT_STACKED==='1';
 assert(['chromium','firefox','webkit'].includes(engine));
 assert(['both','http','standalone'].includes(which));
 assert(!forcedCanvas||engine==='chromium','Chromium is required for the explicit --disable-webgl fixture');
-assert(!extended||which==='both','Extended compatibility runs preserve both original entry paths');
+assert(!(extended||stacked)||which==='both','Additional compatibility runs preserve both original entry paths');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'jutrzenka-compat-'));
 const files=new Map(fs.readdirSync(dist,{recursive:true,withFileTypes:true}).filter(x=>x.isFile())
   .map(x=>{const p=path.join(x.parentPath,x.name);return ['/'+path.relative(dist,p).split(path.sep).join('/'),p]}));
@@ -30,7 +31,7 @@ const server=http.createServer((req,res)=>{
   if(!file){res.writeHead(404).end();return;}
   res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});fs.createReadStream(file).pipe(res);
 });
-const report={engine,forcedCanvas,extended,version:null,bundleSha256:null,scenarios:[],failed:null};
+const report={engine,forcedCanvas,extended,stacked,version:null,bundleSha256:null,scenarios:[],failed:null};
 async function flow(browser,name,url,offline){
   const ctx=await browser.newContext({viewport:{width:960,height:640},deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL'});
   const errors=[],external=[],requests=[];
@@ -165,7 +166,10 @@ async function extendedFlows(browser,httpUrl,fileUrl){
     if(which!=='standalone')await flow(browser,'http',`http://127.0.0.1:${server.address().port}/index.html`,false);
     if(which!=='http')await flow(browser,'standalone',pathToFileURL(file).href,true);
     if(extended)await extendedFlows(browser,`http://127.0.0.1:${server.address().port}/index.html`,pathToFileURL(file).href);
-    assert.equal(report.scenarios.length,extended?5:which==='both'?2:1);
+    if(stacked)await extraFlow(browser,{name:'stacked-manual-stairs-offline',url:pathToFileURL(file).href,offline:true,
+      exercise:require(path.join(root,'tests','ui-stacked-stairs-flow.cjs')),
+      fixture:'actual keyboard route selection, guide approach, manual W ascent/descent and real mid-stair reload; outer-frame observer only, no debug teleport'});
+    assert.equal(report.scenarios.length,(extended?5:which==='both'?2:1)+(stacked?1:0));
   }catch(err){report.failed=String(err);throw err;}
   finally{
     await browser?.close();if(server.listening)await new Promise(ok=>server.close(ok));

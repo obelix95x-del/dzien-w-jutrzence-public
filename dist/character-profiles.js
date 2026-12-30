@@ -7,7 +7,7 @@
 const skinPalette=['#dcb397','#cba187','#ad795e','#e7bfa5','#956b57','#c58e71','#d4a080','#b88770'];
 const hairPalette=['#342b29','#574338','#795c43','#9b805a','#4d3a33','#735448','#92867c','#4f4947','#29282a','#79583f','#ab9f91','#b39772'];
 const eyePalette=['#617277','#646649','#584234','#708086','#796b45','#474b48','#5c7069','#655047'];
-// [height, build, head shape, hair style, skin index, hair index, iris index, glasses, wardrobe, shirt, outerwear, trousers, footwear, highlight, accessory]
+// [height, build, head shape, hair style, skin index, hair index, iris index, glasses, wardrobe, shirt, outerwear, trousers, footwear, highlight, accessory, optional formal tie]
 // These creative assignments are intentionally independent of an actual person's appearance.
 const cast={
  'student-k':[1.64,1.17,'round','crop',0,2,4,false,'hoodie','#e1e4dc','#6e8498','#394d5c','#d6d3cb','#7a9d92','bag'],
@@ -28,7 +28,7 @@ const cast={
  'rozmowa-radosz':[1.82,1.12,'square','buzz',4,0,5,false,'sports','#9db1b0','#365c65','#3e4955','#718487','#c7cfc2','watch'],
  'rozmowa-melania':[1.68,1.08,'round','wavy',5,6,4,true,'cardigan','#e9dbbd','#946f5d','#4b5956','#604e44','#bdad83','book'],
  'pietro-mila':[1.59,.94,'narrow','tied',6,9,3,false,'hoodie','#e0dfd0','#80925d','#545950','#ebe1cd','#b1b694','bag'],
- 'teacher-alfa':[1.81,1.07,'square','sidepart',0,7,0,true,'blazer','#e5e5dd','#394e5c','#3e4650','#493a34','#9e8c66','clipboard'],
+ 'teacher-alfa':[1.81,1.13,'square','sidepart',0,7,0,true,'blazer','#f2f1e8','#24344b','#24344b','#654837','#b8a27a','clipboard','#71303e'],
  'teacher-theta':[1.65,.98,'round','bob',3,3,1,false,'cardigan','#ede3d0','#997961','#4a5050','#645043','#c1a989','book'],
  'teacher-iota':[1.72,1.01,'oval','tied',1,4,2,true,'sweater','#e8ddca','#5c827c','#4a5058','#53483f','#b9a471','watch'],
  'teacher-kappa':[1.70,1.05,'narrow','long',6,5,6,false,'cardigan','#e6dfca','#61775b','#4c5156','#594b3d','#b59861','book'],
@@ -83,7 +83,7 @@ function get(npc={},index=0){
  const existing=cache.get(id);if(existing)return existing;
  const seed=hash('fictional-cast-v12:'+id),rand=n=>unit(seed,n),adult=isAdult(npc)||id.startsWith('teacher-')||otherAdultIds.has(id);
  const row=Object.prototype.hasOwnProperty.call(cast,id)?cast[id]:genericProfile(npc,rand,adult);
- const [height,build,faceShape,hairStyle,skinIndex,hairIndex,eyeIndex,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory]=row;
+ const [height,build,faceShape,hairStyle,skinIndex,hairIndex,eyeIndex,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,formalTie]=row;
  // Stable small shifts within one chromatic family: avoid rows of orange skin or black hair,
  // keep hair and eyebrow hues related, and preserve each established character's visual cues.
  const skin=mixColor(skinPalette[skinIndex],rand(32)<.5?'#b68376':'#dec1a6',.06+rand(33)*.07),
@@ -95,7 +95,7 @@ function get(npc={},index=0){
  const ratio=(salt,center,variation)=>Math.round((center+(rand(salt)-.5)*variation)*1000)/1000;
  const faceWidth={square:1.055,round:1.075,oval:1,narrow:.925}[faceShape];
  const profile=Object.freeze({
-  id,seed,adult,fictional:true,height,build,faceShape,hairStyle,skin,hair,eyes,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,
+  id,seed,adult,fictional:true,height,build,faceShape,hairStyle,skin,hair,eyes,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,formalTie:validColor(formalTie)?formalTie:null,
   brow:mixColor(hair,'#493b34',.16+rand(38)*.13),lip:mouthHue,
   skinFlush:mixColor(skin,'#b37170',.17),hairHighlight:mixColor(hair,'#b6a48c',.12+rand(39)*.07),
   fabric:textile[outfit]||'oxford',seam:mixColor(outer,'#282831',.17),lining:mixColor(shirt,accent,.19),

@@ -15,8 +15,15 @@ try{
  assert.equal(hash(path.join(root,'preview',manifest.preview.file)),manifest.preview.sha256);
  assert.equal(fs.statSync(path.join(root,'preview',manifest.preview.file)).size,manifest.preview.bytes);
  for(const [name,digest] of Object.entries(manifest.sources))assert.equal(hash(path.join(root,name)),digest);
- for(const name of ['manifest.json','SHA256SUMS',manifest.preview.file])assert.deepEqual(fs.readFileSync(path.join(root,'preview',name)),fs.readFileSync(path.join(root,'repeat',name)));
- assert.equal(fs.readdirSync(path.join(root,'preview')).length,3); assert.ok(R('preview',false).stderr.includes('new output directory'));
+ const expected=['manifest.json','SHA256SUMS',manifest.preview.file];
+ if(fs.existsSync(path.join(root,'dist','projektant.html'))){assert.ok(manifest.designer);const local=path.join(root,'preview',manifest.designer.file);assert.deepEqual(fs.readFileSync(local),fs.readFileSync(path.join(root,'dist','projektant.html')));assert.equal(hash(local),manifest.designer.sha256);assert.equal(fs.statSync(local).size,manifest.designer.bytes);expected.push(manifest.designer.file);}else assert.equal(manifest.designer,undefined);
+ // The checksum text is part of the public handoff; ensure every artifact
+ // is listed exactly once, in deterministic order, with its actual bytes.
+ const checksumFiles=[manifest.preview.file,...(manifest.designer?[manifest.designer.file]:[]),'manifest.json'];
+ const checksumText=checksumFiles.map(name=>`${hash(path.join(root,'preview',name))}  ${name}\n`).join('');
+ assert.equal(fs.readFileSync(path.join(root,'preview','SHA256SUMS'),'ascii'),checksumText);
+ for(const name of expected)assert.deepEqual(fs.readFileSync(path.join(root,'preview',name)),fs.readFileSync(path.join(root,'repeat',name)));
+ assert.deepEqual(fs.readdirSync(path.join(root,'preview')).sort(),expected.sort()); assert.ok(R('preview',false).stderr.includes('new output directory'));
  fs.appendFileSync(path.join(root,'dist','lessons.js'),'\n// dirty synthetic test');assert.ok(R('dirty',false).stderr.includes('must be clean'));assert.ok(!fs.existsSync(path.join(root,'dirty')));execute('git',['restore','dist/lessons.js']);
  fs.appendFileSync(path.join(root,'.git','info','exclude'),'\ndist/.synthetic\n');fs.writeFileSync(path.join(root,'dist','.synthetic'),'fixture');assert.ok(R('ignored',false).stderr.includes('untracked inputs'));assert.ok(!fs.existsSync(path.join(root,'ignored')));
  console.log('Release package: repeated byte-exact preview + manifest, source commit/hash validation, rejects dirty or ignored inputs and occupied destination.');

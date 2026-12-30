@@ -25,7 +25,7 @@ for(const id of ['maks','tamara','kalina']){
 // Three support actors and one student came from upstream. Stable profiles
 // must classify each fictional actor correctly before a first world visit.
 assert.equal(SchoolWorld.npcs.length,33);
-assert.equal(SchoolWorld.interactables.length,59);
+assert.equal(SchoolWorld.interactables.length,60);
 let supportRouteSamples=0;
 for(const id of ['canteen-worker','cleaner-one','cleaner-two','student-k']){
  const first=SchoolCharacterProfiles.get({id}),p=SchoolWorld.npcs.find(a=>a.id===id);
