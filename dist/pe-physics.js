@@ -9,8 +9,10 @@ function sample(t,mirrored=false){
 const format=(v)=>Math.abs(v)<0.00005?"0":(v<0?"−":"+")+Math.abs(v).toFixed(1).replace(".0","").replace(".",",");
 function mount(host,callbacks={}){
   if(!host||typeof host.replaceChildren!=="function") throw new Error("Brak pola aktywności");
-  let disposed=false,frame=0,choice=null,start=0,ended=false,mirrored=false,firstReveal=false,focusTimer;
-  const make=(tag,cls,content)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(content!=null)e.textContent=content;return e;};
+  const doc=host.ownerDocument || document, view=doc.defaultView || root;
+  let disposed=false,frame=null,choice=null,phase="predict",time=0,last=0;
+  let awarded=false,manualSecond=0,revealed=false;
+  const make=(tag,cls,content)=>{const e=doc.createElement(tag);if(cls)e.className=cls;if(content!=null)e.textContent=content;return e;};
   const action=(parent,content,fn,cls="secondary")=>{const b=make("button",cls,content);b.type="button";b.addEventListener("click",fn);parent.append(b);return b;};
   const h=make("section","pitch-workshop");
   h.append(make("div","eyebrow","SALA GIMNASTYCZNA • FIZYKA NA WF-IE"),make("h2","","Próba Kane’a: zatrzymaj piłkę"),make("p","","Piłka toczy się w lewo z prędkością 6 m/s. Tarcie wywołuje przyspieszenie 2 m/s² w prawo aż do zatrzymania. Prawo uznajemy za zwrot dodatni."));
@@ -22,37 +24,80 @@ function mount(host,callbacks={}){
   const prompt=make("h3","","Jaką prędkość ma piłka po 2 sekundach?");
   const options=make("div","choices");
   const result=make("div","","");result.setAttribute("role","status");result.setAttribute("aria-live","polite");result.hidden=true;
-  const controls=make("div","action-row");let playBtn,againBtn,returnBtn;
+  const controls=make("div","action-row");let playBtn,stepBtn,againBtn;
   const staticFeedback=()=>choice===1?"Dobrze!":"Nie tym razem. Poprawna odpowiedź: B.";
   let buttonList=[];
-  function render(t){const st=sample(t,mirrored),x=320+20*st.x;ball.setAttribute("transform","translate("+x+",125) rotate("+(-st.x*16)+")");
+  function render(t){const st=sample(t),x=320+20*st.x;ball.setAttribute("transform","translate("+x+",125) rotate("+(-st.x*16)+")");
     const arrows=[[vel,velText,svg.querySelector("[data-vector-vel]"),st.v,14],[acc,accText,svg.querySelector("[data-vector-acc]"),st.a,22]];
     for(const [line,txt,g,value,scale] of arrows){g.style.display=Math.abs(value)<1e-8?"none":"";line.setAttribute("x1",x);line.setAttribute("x2",x+value*scale);txt.setAttribute("x",x+value*scale/2);}
     timeP.textContent="t = "+st.t.toFixed(1).replace(".",",")+" s";
-    // Quiz remains a prediction; no live values or vectors until playback reaches the reveal.
     vxP.textContent="v = "+format(st.v)+" m/s";axP.textContent="a = "+format(st.a)+" m/s²";posP.textContent="x = "+format(st.x)+" m";
     return st;
   }
-  function select(index){if(disposed||ended||frame)return;choice=index;buttonList.forEach((b,i)=>{b.setAttribute("aria-pressed",i===index?"true":"false");b.classList.toggle("current",i===index)});playBtn.disabled=false;}
-  function play(){if(disposed||choice===null||frame)return;ended=false;result.hidden=true;playBtn.disabled=true;againBtn.disabled=true;buttonList.forEach(b=>b.disabled=true);start=performance.now();let revealPause=true;
-    function tick(now){if(disposed)return;let elapsed=Math.max(0,(now-start)/1000);
-      // Pause at the exact quiz time for a clear, legible comparison, then finish the roll.
-      let t=elapsed<=2?elapsed:elapsed<=3.35?2:elapsed-1.35;
-      t=Math.min(t,3);render(t);
-      if(t>=2&&revealPause){revealPause=false;result.hidden=false;result.className="panel "+(choice===1?"good":"bad");result.textContent=staticFeedback()+" Po 2 s: v = −6 + 2·2 = −2 m/s. Piłka nadal toczy się w lewo, chociaż przyspieszenie i siła wskazują w prawo.";}
-      if(t>=3){frame=0;ended=true;result.textContent=staticFeedback()+" Po 2 s: v = −2 m/s, zwrot w lewo. Po 3 s piłka się zatrzymuje (x = −9 m); tarcie nie spowoduje samoistnego odwrócenia ruchu. Wtedy v = 0 i a = 0.";againBtn.disabled=false;if(!firstReveal){firstReveal=true;callbacks.onComplete?.({correct:choice===1,total:1,activity:"gym"});}return;}
-      frame=requestAnimationFrame(tick);
-    }
-    frame=requestAnimationFrame(tick);
+  function select(index){
+    if(disposed||phase!=="predict")return;
+    choice=index;
+    buttonList.forEach((b,i)=>{b.setAttribute("aria-pressed",i===index?"true":"false");b.classList.toggle("current",i===index);});
+    playBtn.disabled=stepBtn.disabled=false;
   }
-  function replay(){if(disposed)return;if(frame)cancelAnimationFrame(frame);frame=0;choice=null;ended=false;result.hidden=true;playBtn.disabled=true;againBtn.disabled=true;buttonList.forEach(b=>{b.disabled=false;b.setAttribute("aria-pressed","false");b.classList.remove("current")});render(0);buttonList[0].focus();}
+  function showState(t){
+    render(t);
+    if(t>=QUESTION_TIME&&!revealed){
+      revealed=true;result.hidden=false;result.className="panel "+(choice===1?"good":"bad");
+      result.textContent=staticFeedback()+" Po 2 s: v = −6 + 2·2 = −2 m/s. Prędkość wskazuje w lewo, a przyspieszenie w prawo.";
+    }
+    if(t<DURATION)return;
+    phase="done";playBtn.disabled=stepBtn.disabled=true;againBtn.disabled=false;
+    result.textContent=staticFeedback()+" Po 2 s: v = −2 m/s. Po 3 s piłka staje na x = −9 m. Tarcie nie zawraca piłki: teraz v = 0 i a = 0.";
+    if(!awarded){awarded=true;callbacks.onComplete?.({correct:choice===1,total:1,activity:"gym"});}
+  }
+  function cancelFrame(){if(frame!==null){view.cancelAnimationFrame(frame);frame=null;}}
+  function pause(){
+    if(phase!=="playing")return;
+    cancelFrame();phase="paused";playBtn.textContent="Wznów animację";
+  }
+  function tick(now){
+    frame=null;
+    if(disposed||phase!=="playing")return;
+    if(doc.hidden){pause();return;}
+    time+=Math.max(0,now-last)/1000;last=now;
+    // Hold the exact prediction time so the two independent arrows can be read.
+    showState(Math.min(DURATION,time<=QUESTION_TIME?time:Math.max(QUESTION_TIME,time-1.35)));
+    if(phase==="playing")frame=view.requestAnimationFrame(tick);
+  }
+  function play(){
+    if(disposed||choice===null)return;
+    if(phase==="playing"){pause();return;}
+    if((phase!=="paused"&&phase!=="predict")||doc.hidden)return;
+    phase="playing";buttonList.forEach(b=>b.disabled=true);stepBtn.disabled=true;
+    playBtn.textContent="Wstrzymaj animację";last=view.performance.now();frame=view.requestAnimationFrame(tick);
+  }
+  function step(){
+    if(disposed||choice===null||(phase!=="steps"&&phase!=="predict"))return;
+    phase="steps";buttonList.forEach(b=>b.disabled=true);playBtn.disabled=true;
+    manualSecond++;
+    if(manualSecond===1){result.hidden=false;result.className="panel";result.textContent="Po 1 s: x = −5 m, v = −4 m/s. Porównaj oba wektory.";}
+    stepBtn.textContent=manualSecond<DURATION?"Pokaż: "+(manualSecond+1)+" s":"Koniec próby";
+    showState(manualSecond);
+  }
+  const visibility=()=>{if(doc.hidden)pause();};
+  doc.addEventListener("visibilitychange",visibility);
+  function replay(){
+    if(disposed||phase!=="done")return;
+    cancelFrame();choice=null;phase="predict";time=manualSecond=0;revealed=false;result.hidden=true;
+    playBtn.textContent="Uruchom animację";stepBtn.textContent="Krok po kroku: 1 s";
+    playBtn.disabled=stepBtn.disabled=againBtn.disabled=true;
+    buttonList.forEach(b=>{b.disabled=false;b.setAttribute("aria-pressed","false");b.classList.remove("current");});
+    render(0);buttonList[0].focus();
+  }
   const entries=["A. 2 m/s w prawo","B. 2 m/s w lewo","C. Piłka stoi","D. 10 m/s w lewo"];
   buttonList=entries.map((s,i)=>action(options,s,()=>select(i),"choice"));buttonList.forEach(b=>b.setAttribute("aria-pressed","false"));
-  playBtn=action(controls,"Sprawdź na boisku",play,"primary");playBtn.disabled=true;
+  playBtn=action(controls,"Uruchom animację",play,"primary");playBtn.disabled=true;
+  stepBtn=action(controls,"Krok po kroku: 1 s",step);stepBtn.disabled=true;
   againBtn=action(controls,"Powtórz próbę",replay);againBtn.disabled=true;
-  returnBtn=action(controls,"Wróć do szkoły",()=>{destroy();callbacks.onClose?.()});
+  action(controls,"Wróć do szkoły",()=>{destroy();callbacks.onClose?.()});
   stage.append(stats,legend);h.append(stage,result,prompt,options,controls);host.replaceChildren(h);render(0);
-  function destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);frame=0;clearTimeout(focusTimer);}
+  function destroy(){if(disposed)return;disposed=true;cancelFrame();doc.removeEventListener("visibilitychange",visibility);}
   return {destroy};
 }
 root.SchoolPEPhysics=Object.freeze({sample,mount,questionTime:QUESTION_TIME,stopTime:DURATION});

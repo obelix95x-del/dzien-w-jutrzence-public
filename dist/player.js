@@ -11,7 +11,7 @@
     const doc = canvas.ownerDocument || document, win = doc.defaultView || global;
     const listeners = [], keys = new Set(), contacts = new Map(), added = [];
     let vx=0,vz=0,targetYaw=0,targetPitch=0,live=false,dead=false,stickX=0,stickY=0;
-    let drag=null, stickId=null, sprintTouch=false,stickKnob=null, locked=false,ignoreUnlock=false, pauseAt=-Infinity,sprintLatched=false;
+    let drag=null, stickId=null, sprintId=null, sprintTouch=false,stickKnob=null, locked=false,ignoreUnlock=false, pauseAt=-Infinity,sprintLatched=false;
     let focusActive=true,padIdentity=null,padConnected=false,padReady=false,padMask=0,padSprintLatched=false,inputSource='keyboard',localLookAt=-Infinity;
     let navTarget=null,assistSource=null,assistSpeed=0,assistStall=0,assistMissing=0,assistPadBlocked=false;
     let guideWrap=null,guideButton=null,touchGuidePointer=null,touchGuideKey=null,guideVisualState='';
@@ -32,11 +32,11 @@
     // A very small render-only vertical gait cue. Horizontal capsule coordinates,
     // yaw/pitch, interaction distances and saved pose remain completely independent.
     let motionQuery=null;try{motionQuery=win.matchMedia?.('(prefers-reduced-motion: reduce)')||null;}catch(e){}
-    let motionPreference=typeof options.reducedMotion==='boolean'?options.reducedMotion:null,systemReduced=!!motionQuery?.matches,viewPhase=0,viewAmplitude=0,viewOffset=0,jumpTime=-1,jumpLift=0;
+    let motionPreference=typeof options.reducedMotion==='boolean'?options.reducedMotion:null,systemReduced=!!motionQuery?.matches,viewPhase=0,viewAmplitude=0,viewOffset=0,jumpTime=-1;
     function reducedMotion(){return motionPreference===null?systemReduced:motionPreference;}
     function resetViewMotion(){viewPhase=viewAmplitude=viewOffset=0;}
     function getReducedMotion(){return {preference:motionPreference,effective:reducedMotion()};}
-    function setReducedMotion(value=null){motionPreference=typeof value==='boolean'?value:null;if(reducedMotion()){resetViewMotion();syncHeight();}return getReducedMotion();}
+    function setReducedMotion(value=null){motionPreference=typeof value==='boolean'?value:null;if(reducedMotion())resetViewMotion();syncHeight();return getReducedMotion();}
     function updateViewMotion(dt,distance){
       if(reducedMotion()||lessonSeat||!allow()){resetViewMotion();syncHeight();return;}
       if(dt<=0)return;const d=Math.max(0,num(distance)),speed=d/dt,ratio=clamp(speed/walkingSpeed,0,1.55),wanted=Math.min(.028,.018*ratio);
@@ -52,11 +52,15 @@
     function getFloor(){return zoneAt(camera.x,camera.z)?.id??0;}
     function baseY(x,z){return num(zoneAt(x,z)?.y,0);}
     function sameZone(x,z,tx,tz){if(!floorZones.length)return true;const a=zoneAt(x,z);return !!a&&a===zoneAt(tx,tz);}
-    function syncHeight(){camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:EYE+(reducedMotion()?0:viewOffset)+jumpLift);}
+    function syncHeight(){
+      const reduced=reducedMotion(),fraction=Math.max(0,jumpTime)/.62;
+      const lift=(reduced?.12:.36)*4*fraction*(1-fraction);
+      camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:EYE+(reduced?0:viewOffset)+lift);
+    }
     // A small virtual camera hop. Horizontal capsule/obstacles stay unchanged; no jumping over walls.
-    function startJump(){if(!allow()||jumpTime>=0)return false;jumpTime=0;jumpLift=0;return true;}
-    function clearJump(){jumpTime=-1;jumpLift=0;}
-    function stepJump(dt){if(jumpTime<0)return;jumpTime+=dt;const fraction=jumpTime/.62;if(fraction>=1){clearJump();return;}jumpLift=(reducedMotion()?.12:.36)*4*fraction*(1-fraction);}
+    function startJump(){if(!allow()||jumpTime>=0)return false;jumpTime=0;return true;}
+    function clearJump(){jumpTime=-1;}
+    function stepJump(dt){if(jumpTime<0)return;jumpTime+=dt;if(jumpTime>=.62)clearJump();}
     function stairLink(item){
       if(!floorZones.length||!item?.id)return null;
       const p=(world.interactables||[]).find(q=>q.id===item.id&&q.kind==='stairs');if(!p||!p.targetId||![p.targetX,p.targetZ,p.targetYaw].every(Number.isFinite))return null;
@@ -74,8 +78,9 @@
 
     const colliders=(world.colliders||[]).filter(b=>Number.isFinite(b.x+b.z+b.w+b.d)&&b.w>0&&b.d>0)
       .map(b=>({l:b.x-b.w*.5,r:b.x+b.w*.5,n:b.z-b.d*.5,f:b.z+b.d*.5}));
-    const spatial=new Map(),cell=4;
-    for (const b of colliders) for(let i=Math.floor((b.l-NAV_R)/cell);i<=Math.floor((b.r+NAV_R)/cell);i++) for(let j=Math.floor((b.n-NAV_R)/cell);j<=Math.floor((b.f+NAV_R)/cell);j++){
+    // Pad broad-phase buckets enough to certify an entire short navigation edge.
+    const spatial=new Map(),cell=4,indexRadius=NAV_R+.8;
+    for (const b of colliders) for(let i=Math.floor((b.l-indexRadius)/cell);i<=Math.floor((b.r+indexRadius)/cell);i++) for(let j=Math.floor((b.n-indexRadius)/cell);j<=Math.floor((b.f+indexRadius)/cell);j++){
       const k=i+';'+j;let list=spatial.get(k);if(!list)spatial.set(k,list=[]);list.push(b);
     }
     function blocked(x,z,r=R) {
@@ -91,10 +96,10 @@
       }}return false;
     }
     const listen=(el,t,cb,opts)=>{if(!el||!el.addEventListener)return;el.addEventListener(t,cb,opts);listeners.push(()=>el.removeEventListener(t,cb,opts));};
-    const motionChanged=e=>{systemReduced=!!e.matches;if(reducedMotion()){resetViewMotion();syncHeight();}};
+    const motionChanged=e=>{systemReduced=!!e.matches;if(reducedMotion())resetViewMotion();syncHeight();};
     if(motionQuery?.addEventListener)listen(motionQuery,'change',motionChanged);else if(motionQuery?.addListener){motionQuery.addListener(motionChanged);listeners.push(()=>motionQuery.removeListener(motionChanged));}
     function stickCenter(){stickX=stickY=0;if(stickKnob)stickKnob.style.transform='translate(0px,0px)';}
-    function clear(){stopAssist();clearJump();resetViewMotion();syncHeight();disarmPad();keys.clear();contacts.clear();stickCenter();stickId=null;drag=null;sprintTouch=sprintLatched=false;vx=vz=0;targetYaw=camera.yaw;targetPitch=camera.pitch;}
+    function clear(){stopAssist();clearJump();resetViewMotion();syncHeight();disarmPad();keys.clear();contacts.clear();stickCenter();stickId=null;sprintId=null;drag=null;sprintTouch=sprintLatched=false;vx=vz=0;targetYaw=camera.yaw;targetPitch=camera.pitch;}
     const allow=()=>!dead&&live&&!lessonSeat&&!doc.hidden&&focusActive&&(!options.canInput||options.canInput());
     const now=()=>win.performance?win.performance.now():Date.now();
     function pause(){if(!allow())return;const t=now();if(t-pauseAt<250)return;pauseAt=t;clear();if(options.onPause)options.onPause();}
@@ -142,7 +147,19 @@
       }return false;
     }
     function canInteractAt(p,x,z){const pos=getInteractionPosition(p);return !!pos&&sameZone(x,z,pos.x,pos.z)&&Math.hypot(pos.x-x,pos.z-z)<=pos.radius&&lineClear(x,z,pos.x,pos.z,.028);}
-    function getNearAt(x,z){let item=null,dist=Infinity;for(const p of world.interactables||[]){const pos=getInteractionPosition(p);if(!pos||!sameZone(x,z,pos.x,pos.z))continue;const distance=Math.hypot(pos.x-x,pos.z-z);if(distance<=pos.radius&&distance<dist&&lineClear(x,z,pos.x,pos.z,.028)){dist=distance;item=p;}}return item;}
+    function getNearAt(x,z){
+      let item=null,bestSquared=Infinity;
+      for(const q of world.interactables||[]){
+        // Use the live pose only for a moving teacher. Most stations are nowhere
+        // near the capsule: avoid allocating a position or querying two floors.
+        const teacher=q.kind==='teacher',p=teacher?npcById.get(q.npcId||q.id):q;
+        if(!p)continue;
+        const radius=num(q.radius,teacher?1.45:1.9),dx=p.x-x,dz=p.z-z,d2=dx*dx+dz*dz;
+        if(radius>=0&&d2<=radius*radius&&d2<bestSquared&&sameZone(x,z,p.x,p.z)&&lineClear(x,z,p.x,p.z,.028)){
+          bestSquared=d2;item=q;
+        }
+      }return item;
+    }
 
     function getNear(){const {x,z}=camera;if(navTarget){const preferred=getFloorTransition(navTarget)||navTarget;if(canInteractAt(preferred,x,z))return preferred;}return getNearAt(x,z);}
     function clearInput(){clear();unlock();}
@@ -157,7 +174,6 @@
     const regions=rooms.map(r=>[r.x-r.w*.5-1e-8,r.z-r.d*.5-1e-8,r.x+r.w*.5+1e-8,r.z+r.d*.5+1e-8]);
     function insideCampus(x,z){if(!regions.length)return true;for(const b of regions)if(x>=b[0]&&z>=b[1]&&x<=b[2]&&z<=b[3])return true;return false;}
     const restrictToRooms=rooms.length&&insideCampus(num(world.spawn?.x),num(world.spawn?.z))&&(world.interactables||[]).every(p=>insideCampus(p.x,p.z));
-    function freeNav(x,z,zone){return (!floorZones.length||zoneAt(x,z)===zone)&&(!restrictToRooms||insideCampus(x,z))&&!blocked(x,z,NAV_R);}
     function pathClear(x,z,tx,tz,r=R){
       if(!sameZone(x,z,tx,tz)||!lineClear(x,z,tx,tz,r))return false;
       if(restrictToRooms){const n=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.16));for(let i=1;i<=n;i++)if(!insideCampus(x+(tx-x)*i/n,z+(tz-z)*i/n))return false;}return true;
@@ -177,14 +193,32 @@
       const free=new Uint8Array(count),links=new Uint8Array(count);
       function pos(i){return {x:left+i%width*step,z:top+Math.floor(i/width)*step};}
       function index(x,z){const ix=Math.round((x-left)/step),iz=Math.round((z-top)/step);return ix>=0&&ix<width&&iz>=0&&iz<height?iz*width+ix:-1;}
-      for(let i=0;i<count;i++){const p=pos(i);free[i]=freeNav(p.x,p.z,zone)?1:0;}
+      // In an open cell, a disk of radius (capsule + longest edge) bounds every
+      // swept edge beginning there. Only narrow cells need an exact rectangle sweep.
+      // Cells sharing one convex room also cannot leave it along a straight edge.
+      const clearEdge=new Uint8Array(count),roomIndex=restrictToRooms?new Int32Array(count):null;
+      const edgeRadius=NAV_R+Math.SQRT2*step;
+      for(let i=0;i<count;i++){
+        const {x,z}=pos(i);
+        if(zone&&zoneAt(x,z)!==zone)continue;
+        if(roomIndex){
+          const room=regions.findIndex(b=>x>=b[0]&&z>=b[1]&&x<=b[2]&&z<=b[3]);
+          if(room<0)continue;
+          roomIndex[i]=room+1;
+        }
+        if(blocked(x,z,NAV_R))continue;
+        free[i]=1;
+        if(edgeRadius<=indexRadius&&!blocked(x,z,edgeRadius))clearEdge[i]=1;
+      }
       // Every edge is validated once. Diagonals cannot squeeze through a blocked corner.
       for(let i=0;i<count;i++)if(free[i]){
         const x=i%width,z=Math.floor(i/width),a=pos(i);
         for(const k of [0,2,4,5]){const [ox,oz]=navDirs[k],nx=x+ox,nz=z+oz;if(nx<0||nx>=width||nz<0||nz>=height)continue;
           const j=nz*width+nx;if(!free[j])continue;
           if(ox&&oz&&(!free[i+ox]||!free[i+oz*width]))continue;
-          const b=pos(j);if(!pathClear(a.x,a.z,b.x,b.z,NAV_R))continue;
+          if((!clearEdge[i]&&!clearEdge[j])||(roomIndex&&roomIndex[i]!==roomIndex[j])){
+            const b=pos(j);if(!pathClear(a.x,a.z,b.x,b.z,NAV_R))continue;
+          }
           links[i]|=1<<k;links[j]|=1<<([1,0,3,2,7,6,5,4][k]);
         }
       }
@@ -198,10 +232,10 @@
       const bucket=.44,key=moving?[actual.id,'mobile',Math.floor(point.x/bucket),Math.floor(point.z/bucket),r,point.floor].join(':'):[actual?.id||'',point.x,point.z,r].join(':');
       return {point,r,isGoal,key,moving};
     }
-    function directTeacherGoal(m,x,z){
-      if(!m.moving)return null;const p=m.point,dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);if(d<1e-8)return null;
-      // Find a genuine interaction point on the visible approach to the teacher, not the
-      // avatar's centre. This keeps the player from colliding with room furniture while following.
+    function directApproach(m,x,z){
+      const p=m.point,dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);if(d<1e-8)return null;
+      // Prefer a point just inside the interaction boundary, not the object's centre.
+      // Never skip the swept capsule check, even when the centre is visible.
       for(const gap of [Math.max(0,m.r-.22),m.r*.45,0]){const k=Math.max(0,d-gap)/d,px=x+dx*k,pz=z+dz*k;if(k<=1&&m.isGoal(px,pz)&&pathClear(x,z,px,pz,R))return {distance:Math.hypot(px-x,pz-z),next:{x:px,z:pz},length:1,approximate:true};}
       return null;
     }
@@ -245,13 +279,35 @@
       const x=camera.x,z=camera.z,across=!sameZone(x,z,pos.x,pos.z),via=across?getFloorTransition(target):null;
       if(across&&!via)return null;const m=matcher(via||target),result=r=>via?{...r,needsStairs:true,via}:r;if(!m)return null;
       if(m.isGoal(x,z)){routeMemo=null;return result({distance:0,next:{x,z},length:0,approximate:true});}
-      const direct=directTeacherGoal(m,x,z);if(direct){routeMemo=null;return result(direct);}
+      // Keep following the verified polyline instead of repeating string-pulling every
+      // 32 cm. A manual detour or a moved destination invalidates this local corridor.
       let memo=routeMemo;
-      if(!memo||memo.key!==m.key||Math.hypot(memo.x-x,memo.z-z)>.32||!memo.points.length||(m.moving&&!m.isGoal(memo.points[memo.points.length-1].x,memo.points[memo.points.length-1].z))||!pathClear(x,z,memo.points[0].x,memo.points[0].z,R)||Math.hypot(memo.points[0].x-x,memo.points[0].z-z)<.15){
-        const points=routePoints(m);routeMemo=memo=points?{key:m.key,x,z,points}:null;
+      if(memo&&memo.key===m.key){
+        const {points}=memo;
+        let i=memo.index,from=i?points[i-1]:memo.start;
+        // Only cut a bend when the next segment is physically clear from our exact pose.
+        while(i+1<points.length&&Math.hypot(points[i].x-x,points[i].z-z)<.15
+          &&pathClear(x,z,points[i+1].x,points[i+1].z,R)){from=points[i++];}
+        const to=points[i],dx=to.x-from.x,dz=to.z-from.z;
+        const u=clamp(((x-from.x)*dx+(z-from.z)*dz)/(dx*dx+dz*dz||1),0,1);
+        const drift=Math.hypot(x-from.x-u*dx,z-from.z-u*dz);
+        const remaining=Math.hypot(to.x-x,to.z-z);
+        if(drift<.65&&remaining>.008&&(!m.moving||m.isGoal(points[points.length-1].x,points[points.length-1].z))
+          &&pathClear(x,z,to.x,to.z,R)){
+          memo.index=i;
+          return result({distance:remaining+memo.tail[i],next:{...to},length:points.length-i,approximate:true});
+        }
       }
-      if(!memo)return null;const pts=memo.points;let distance=Math.hypot(pts[0].x-x,pts[0].z-z);for(let n=1;n<pts.length;n++)distance+=Math.hypot(pts[n].x-pts[n-1].x,pts[n].z-pts[n-1].z);
-      return result({distance,next:{...pts[0]},length:pts.length,approximate:true});
+      routeMemo=null;
+      const direct=directApproach(m,x,z);
+      if(direct)return result(direct);
+      const points=routePoints(m);
+      if(!points?.length)return null;
+      const tail=new Float64Array(points.length);
+      for(let i=points.length-2;i>=0;i--)
+        tail[i]=tail[i+1]+Math.hypot(points[i+1].x-points[i].x,points[i+1].z-points[i].z);
+      routeMemo={key:m.key,start:{x,z},points,index:0,tail};
+      return result({distance:Math.hypot(points[0].x-x,points[0].z-z)+tail[0],next:{...points[0]},length:points.length,approximate:true});
     }
 
     function interact(){if(!allow())return null;const item=getNear();if(item&&options.onInteract){clear();unlock();options.onInteract(item);}return item;}
@@ -313,7 +369,7 @@
     const writable=t=>t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     listen(win,'keydown',e=>{if(e.defaultPrevented||!allow()||writable(e.target)||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
       if(movement.has(e.code)){e.preventDefault();if(!e.repeat||keys.has(e.code))markLocal('keyboard');if(settings.sprintToggle&&e.code.startsWith('Shift')&&!e.repeat&&!keys.has(e.code))sprintLatched=!sprintLatched;if(!e.repeat||keys.has(e.code))keys.add(e.code);return;}
-      if(e.code==='Space'){e.preventDefault();if(!e.repeat){markLocal('keyboard');startJump();}return;}
+      if(e.code==='Space'){if(e.target?.closest?.('button, a[href], summary, [role="button"]'))return;e.preventDefault();if(!e.repeat){markLocal('keyboard');startJump();}return;}
       if(e.code==='KeyG'){e.preventDefault();if(!e.repeat&&!keys.size&&!contacts.size&&stickId===null&&!drag){markLocal('keyboard');startAssist('keyboard');}return;}
       if(e.code==='KeyM'&&!e.repeat&&typeof options.onMap==='function'){e.preventDefault();markLocal('keyboard');clearInput();options.onMap();return;}
       if(e.code==='Escape'){e.preventDefault();if(!e.repeat){markLocal('keyboard');unlock();pause();}return;}
@@ -336,6 +392,14 @@
       try{const p=canvas.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(err){} });
     listen(doc,'pointerlockchange',()=>{const l=doc.pointerLockElement===canvas;if(locked&&!l&&!ignoreUnlock)pause();locked=l;ignoreUnlock=false;drag=null;if(l&&!allow())unlock();});
     // Pad works without pointer lock. Created controls live only inside the designated touch UI.
+    // Capture is best-effort (for example after a DOM/layout change on mobile).
+    // idempotent window-level release also covers a finger or mouse ending off-control.
+    function releasePointer(e){
+      endDrag(e);contacts.delete(e.pointerId);
+      if(stickId===e.pointerId){stickCenter();stickId=null;}
+      if(sprintId===e.pointerId){sprintId=null;sprintTouch=false;}
+    }
+    for(const t of ['pointerup','pointercancel'])listen(win,t,releasePointer);
     const pad=doc.getElementById&&doc.getElementById('touch-pad');
     if(pad){const dirs=Array.from(pad.querySelectorAll('[data-dir]'));
       function capture(el,e){if(el.setPointerCapture)try{el.setPointerCapture(e.pointerId);}catch(err){} if(e.cancelable)e.preventDefault();}
@@ -350,7 +414,7 @@
         pad.appendChild(sprint);added.push(sprint);
         function placeStick(e){const rect=ring.getBoundingClientRect(),rx=(e.clientX-rect.left-rect.width*.5)/(rect.width*.40||1),rz=(rect.top+rect.height*.5-e.clientY)/(rect.height*.40||1),len=Math.hypot(rx,rz),a=Math.max(1,len);stickX=rx/a;stickY=rz/a;if(len<.08)stickX=stickY=0;knob.style.transform='translate('+Math.round(stickX*24)+'px,'+Math.round(-stickY*24)+'px)';}
         listen(ring,'pointerdown',e=>{if(!allow()||stickId!==null)return;markLocal('touch');stickId=e.pointerId;capture(ring,e);placeStick(e);});listen(ring,'pointermove',e=>{if(stickId===e.pointerId)placeStick(e);});
-        let sprintId=null;listen(sprint,'pointerdown',e=>{if(!allow())return;markLocal('touch');sprintId=e.pointerId;if(settings.sprintToggle)sprintLatched=!sprintLatched;else sprintTouch=true;capture(sprint,e);});
+        listen(sprint,'pointerdown',e=>{if(!allow()||sprintId!==null)return;markLocal('touch');sprintId=e.pointerId;if(settings.sprintToggle)sprintLatched=!sprintLatched;else sprintTouch=true;capture(sprint,e);});
         for(const t of ['pointerup','pointercancel','lostpointercapture']){listen(ring,t,e=>{if(stickId===e.pointerId){stickCenter();stickId=null;}});listen(sprint,t,e=>{if(sprintId===e.pointerId){sprintId=null;sprintTouch=false;}});}
       }
       // Nested wrapper is deliberately separate from the direct sprint-button styling.
@@ -495,7 +559,7 @@
         if(lessonSeat){syncHeight();return;}}
       syncHeight();
       if(!allow()){if(prev){clear();unlock();}else{disarmPad();clearJump();resetViewMotion();syncHeight();}return;}stepJump(t);syncHeight();stepNPCs(t);
-      const g= pollGamepad(keys.size>0||contacts.size>0||stickId!==null||sprintTouch||!!drag||now()-localLookAt<130);
+      const g= pollGamepad((assistSource!==null&&assistSource!=='gamepad')||keys.size>0||contacts.size>0||stickId!==null||sprintTouch||!!drag||now()-localLookAt<130);
       if(g?.pause){unlock();pause();return;}if(g?.jump){stopAssist();startJump();}
       if(g?.interact){stopAssist();const selected=interact();if(selected||!allow())return;}
       const padManual=!!(g&&(g.lateral||g.forward||g.lx||g.ly||g.sprint));

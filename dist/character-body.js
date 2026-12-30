@@ -7,7 +7,7 @@
  const color=(x,d='#778895')=>typeof x==='string'&&/^#[a-f\d]{6}$/i.test(x)?x:d;
  function shade(c,m){c=color(c);return '#'+[1,3,5].map(i=>clamp(Math.round(parseInt(c.slice(i,i+2),16)*m),0,255).toString(16).padStart(2,'0')).join('');}
  function build(api,profile={},detail=1){
-  const put=api.put;const level=clamp(Number(detail)||1,.4,1.8),fine=level>=.92,high=level>=1.25;
+  const level=clamp(Number(detail)||1,.4,1.8),fine=level>=.92,high=level>=1.25;
   const width=clamp(Number(profile.build)||1,.84,1.18),adult=profile.adult!==false;
   const skin=color(profile.skin,'#cf9e82'),shirt=color(profile.shirt,'#e1e4dc'),jacket=color(profile.jacket,'#657c88'),pants=color(profile.pants,'#454e5e'),shoes=color(profile.shoes,'#444a4d'),accent=color(profile.accent,'#d7c6a9');
   const outfit=profile.outfit||'shirt',accessory=profile.accessory||'none';
@@ -17,6 +17,36 @@
   const shoulderFit=fit('shoulderRatio'),waistFit=fit('waistRatio'),hipFit=fit('hipRatio');
   const dress=outfit==='blazer'||(adult&&outfit==='cardigan'),trainer=sport||hood||!adult;
   const seam=color(profile.seam,shade(outer,.79)),lining=color(profile.lining,shade(outer,1.08));
+  // A relaxed asymmetric bind pose, shared by every LOD. Sleeves, hands and
+  // carried props use the same deformation as their arm; no orphan book or
+  // hard seam at the wrist. Bone labels and the original walk pivots survive.
+  const favored=(profile.seed&1)?1:-1, carries=accessory==='book'||accessory==='clipboard';
+  const stanceDepth=favored*(sport?.125:.083);
+  const armPose=[null,null,null,...[-1,1].map(side=>{
+   const supporting=carries&&side===1,theta=supporting?.99:side===favored?(sport?.63:.53):.23;
+   const inward=supporting?.27:side===favored?.18:.08,forward=Math.sin(theta);
+   return {side,spread:side*(supporting?.058:.105),back:supporting?-.05:-.088,
+    inward:-side*inward,forward,lift:1-Math.sqrt(Math.max(.12,1-forward*forward-inward*inward))};
+  })];
+  function put(pos,normal,hex,kind,ao,bone){
+   if(!bone){api.put(pos,normal,hex,kind,ao,bone);return;}
+   const [x,y,z]=pos;let dx=0,dy=0,dz=0,dxdY=0,dydY=1,dzdY=0;
+   if(bone>=3){
+    const pose=armPose[bone],upper=Math.max(0,1.37-y);
+    // C1 hinge over an 8 cm elbow band; no creased/collapsed cylinder.
+    const blend=clamp((1.155-y)/.08,0,1);
+    const bend=y<1.075?1.115-y:.04*blend*blend;
+    dx=upper*pose.spread+bend*pose.inward;dy=bend*pose.lift;dz=upper*pose.back+bend*pose.forward;
+    dxdY=(upper?-pose.spread:0)-blend*pose.inward;dydY=1-blend*pose.lift;dzdY=(upper?-pose.back:0)-blend*pose.forward;
+   }else{
+    // One planted foot and one resting slightly ahead. Both soles stay level.
+    const side=bone===1?-1:1,fall=Math.max(0,.82-y);
+    const out=side*(side===favored?.075:.03),step=side*stanceDepth;
+    dx=fall*out;dz=fall*step;if(fall){dxdY=-out;dzdY=-step;}
+   }
+   const [nx,ny,nz]=normal;
+   api.put([x+dx,y+dy,z+dz],norm(nx,(ny-dxdY*nx-dzdY*nz)/dydY,nz),hex,kind,ao,bone);
+  }
   const signedPow=(a,q)=>Math.sign(a)*Math.pow(Math.abs(a),q);
   function bilinearNormal(b,t,u,d){const a=t.map((v,k)=>v-b[k]),c=d.map((v,k)=>v-u[k]);return norm(a[1]*c[2]-a[2]*c[1],a[2]*c[0]-a[0]*c[2],a[0]*c[1]-a[1]*c[0]);}
   const seg=(n)=>Math.max(7,Math.min(23,Math.round(n*level)));
@@ -36,7 +66,8 @@
     p.n=bilinearNormal(rings[j][(i+n-1)%n].p,rings[j][(i+1)%n].p,lo.p,hi.p);}
    function v(e,col=hex,ao=.96){put(e.p,e.n,col,kind,ao,bone);}
    for(let j=1;j<N;j++)for(let i=0;i<n;i++){const k=(i+1)%n;const quad=[rings[j-1][i],rings[j-1][k],rings[j][k],rings[j][i]];for(let t of [0,1,2,0,2,3])v(quad[t],hex,j===1?.92:.98);}
-   if(cap)for(const e of [0,N-1]){const r=rows[e],normal=[0,e===0?-1:1,0],center=[x+(r[3]||0),r[0],z+(r[4]||0)];for(let i=0;i<n;i++){const k=(i+1)%n;for(let p of e===0?[center,rings[e][k].p,rings[e][i].p]:[center,rings[e][i].p,rings[e][k].p])put(p,normal,shade(hex,.94),kind,.94,bone);}}
+   const capColour=cap?shade(hex,.94):hex;
+   if(cap)for(const e of [0,N-1]){const r=rows[e],normal=[0,e===0?-1:1,0],center=[x+(r[3]||0),r[0],z+(r[4]||0)];for(let i=0;i<n;i++){const k=(i+1)%n;for(let p of e===0?[center,rings[e][k].p,rings[e][i].p]:[center,rings[e][i].p,rings[e][k].p])put(p,normal,capColour,kind,.94,bone);}}
   }
   function oval(x,y,z,rx,ry,rz,c,kind,bone=0,n=10){tube(x,z,[[y-ry,.001,.001],[y-ry*.68,rx*.74,rz*.74],[y,rx,rz],[y+ry*.68,rx*.74,rz*.74],[y+ry,.001,.001]],c,kind,bone,n);}
   function face(p,col,kind=C.cloth,bone=0,ao=.97){const a=p[0],b=p[1],c=p[2],u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);const normal=norm(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]);for(const x of p)put(x,normal,col,kind,ao,bone);}
@@ -120,6 +151,31 @@
    else if(outfit==='shirt'){line([[0,.87],[0,1.35]],shade(shirt,.9),C.cloth,0,.005);}
    if(fine&&outfit!=='tee')for(let j=0;j<(outfit==='polo'?2:5);j++){const y=1.315-j*.083,[x,yy,z]=front(0,y,.009);oval(x,yy,z,.006,.006,.003,shade(accent,.76),C.metal,0,7);}
    if(fine&&outfit==='shirt'){frontQuad([-.156,1.185],[-.084,1.185],[-.084,1.245],[-.156,1.245],shade(shirt,.96),.009);line([[-.154,1.244],[-.084,1.244]],shade(shirt,.83),C.cloth,0,.004);}
+  }
+  // A small original wardrobe vocabulary that reads at game distance. The
+  // art follows the curved chest, rather than a flat logo floating in front.
+  if(hood){
+   // Screen-printed rising sun and staggered horizon, no bitmap or lettering.
+   const sand='#efd3a0',ink=shade(accent,.70),cx=-.009,cy=1.145;
+   for(let j=0;j<8;j++){
+    const a=j*Math.PI/8,b=(j+1)*Math.PI/8;
+    const A=front(w(cx),cy,.005),B=front(w(cx+.052*Math.cos(a)),cy+.053*Math.sin(a),.007),D=front(w(cx+.052*Math.cos(b)),cy+.053*Math.sin(b),.007);
+    face([A,B,D],sand);
+   }
+   line([[-.082,1.133],[.072,1.133]],ink,C.cloth,0,.009);
+   line([[-.057,1.117],[.047,1.117]],sand,C.cloth,0,.005);
+  }else if(outfit==='sweater'){
+   // Jacquard diamonds: wider than a stitch so the rhythm survives a low LOD.
+   for(let i=-2;i<=2;i++){
+    const x=i*.042,y=1.215,h=.018;
+    frontQuad([x-h,y],[x,y+h],[x+h,y],[x,y-h],i%2===0?lining:accent,.003);
+   }
+   line([[-.117,1.183],[.117,1.183]],lining,C.cloth,0,.005);
+  }else if(outfit==='sports'){
+   for(let j=0;j<2;j++)line([[.056,1.268-j*.018],[.082,1.289-j*.018],[.112,1.286-j*.018]],lining,C.cloth,0,.008);
+  }else if(outfit==='blazer'){
+   frontTri([.084,1.225],[.126,1.248],[.144,1.225],lining,.007);
+   line([[.077,1.220],[.149,1.220]],seam,C.cloth,0,.008);
   }
   // The collar sits against the throat, with a higher back than front.
   // Shallow relief (rather than painted black creases) lets folds change when

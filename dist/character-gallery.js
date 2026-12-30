@@ -7,36 +7,71 @@ if(!trigger||!dialog||!window.SchoolRenderer||!window.SchoolWorld)return;
 const select=$("gallery-person"),angle=$("gallery-angle"),zoom=$("gallery-zoom"),stage=$("gallery-stage"),role=$("gallery-role"),error=$("gallery-error"),light=$("gallery-light"),walk=$("gallery-walk");
 const actors=window.SchoolWorld.npcs.map(p=>({...p,x:0,z:0,y:0,yaw:Math.PI,waypoints:[],floor:0,galleryPreview:true}));
 for(let i=0;i<actors.length;i++){const p=actors[i],o=d.createElement("option");o.value=String(i);o.textContent=p.id?.startsWith("apel-uczen-")?"Uczeń w grze "+p.id.slice(-1):(p.name||p.staffName||"Postać "+(i+1));select.appendChild(o);}
-let r=null,canvas=null,raf=0,observer=null,dirty=true,last=0,walking=false,walkStart=0,drag=null;
-function changed(){const p=actors[Number(select.value)]||actors[0];role.textContent=p?.role||"Postać fikcyjna";dirty=true;}
+// A quiet museum set, shared across every pose and built once per page load.
+function studio(){
+ const boxes=[],put=(x,y,z,w,h,d,color,kind='wall')=>boxes.push({x,y,z,w,h,d,color,kind});
+ put(0,-.17,0,9,.16,9,'#94a59b','floor');
+ put(0,2.4,2.85,9,5.1,.18,'#c7d2c4');
+ // Pale central field keeps skin, hair and silhouette readable. Peripheral
+ // ribs and a copper rail give the wider full-body view depth and scale.
+ put(0,1.81,2.68,2.98,3.8,.12,'#d7dfd1');
+ for(const side of [-1,1]){
+  put(side*2.50,1.80,2.63,1.88,3.80,.14,'#adc0b3');
+  for(let i=0;i<6;i++)put(side*(1.71+i*.29),1.81,2.49,.055,3.8,.13,'#c0cdbb');
+  put(side*1.52,1.81,2.56,.037,3.8,.048,'#b7945e');
+ }
+ put(0,.29,2.48,8.48,.055,.12,'#9b987d');
+ put(0,-.057,.07,1.58,.066,1.21,'#c8b994','floor');
+ put(0,-.013,.07,1.55,.026,1.18,'#dfd9c6','floor');
+ return {boxes,npcs:actors,rooms:[],signs:[],floorZones:[]};
+}
+const preview=studio();
+let r=null,canvas=null,raf=0,pending=false,observer=null,dirty=true,last=0,walking=false,walkStart=0,drag=null;
+function schedule(){
+ if(r&&dialog.open&&!pending&&!d.hidden){
+  pending=true;raf=requestAnimationFrame(frame);
+ }
+}
+function invalidate(){dirty=true;schedule();}
+function changed(){const p=actors[Number(select.value)]||actors[0];role.textContent=p?.role||"Postać fikcyjna";invalidate();}
 function frame(now){
- if(!r||!dialog.open)return;
+ pending=false;
+ if(!r||!dialog.open||d.hidden)return;
  if(dirty||(walking&&now-last>=50)){
   const p=actors[Number(select.value)]||actors[0];
   const portrait=zoom.value==="portrait", h=window.SchoolCharacterProfiles?.get(p)?.height||1.72, camera={x:0,y:portrait?h*.90:h*.52,z:portrait?-0.68:-Math.max(1.98,h*1.25),yaw:0,pitch:0,floor:0};
   try{r.render(camera,[{...p,yaw:Math.PI+Number(angle.value)*Math.PI/180,walkPhase:walking?(now-walkStart)*.006:0,walkBlend:walking?.88:0}],now/1000);last=now;dirty=false;}catch(e){error.hidden=false;error.textContent="Nie udało się wyświetlić modelu w galerii.";stop();return;}
  }
- raf=requestAnimationFrame(frame);
+ if(walking)schedule();
 }
-function stop(){if(raf)cancelAnimationFrame(raf);raf=0;observer?.disconnect();observer=null;r?.dispose?.();r=null;canvas?.remove();canvas=null;drag=null;walking=false;if(walk){walk.setAttribute("aria-pressed","false");walk.textContent="Pokaż chód";}}
+function stop(){if(raf)cancelAnimationFrame(raf);raf=0;pending=false;observer?.disconnect();observer=null;r?.dispose?.();r=null;canvas?.remove();canvas=null;drag=null;walking=false;if(walk){walk.setAttribute("aria-pressed","false");walk.textContent="Pokaż chód";}}
 function open(){
  if(dialog.open)return;
- error.hidden=true;dialog.showModal();changed();
+ dialog.showModal();mount();
+}
+function mount(){
+ error.hidden=true;changed();
  canvas=d.createElement("canvas");canvas.setAttribute("aria-label","Podgląd trójwymiarowej postaci");stage.replaceChildren(canvas);
- const preview={boxes:[{x:0,y:-.09,z:0,w:8,h:.18,d:8,color:"#d7d9d4",kind:"floor"},{x:0,y:2.6,z:2.6,w:8,h:5.2,d:.12,color:"#b9c9c3",kind:"wall"}],npcs:actors,rooms:[],signs:[],floorZones:[]};
- try{r=SchoolRenderer.create(canvas,preview);r.setQuality?.("high");r.setDaylight?.(light?.value||"10:30");r.setReducedMotion?.(true);r.resize();dirty=true;observer=typeof ResizeObserver==="function"?new ResizeObserver(()=>{r?.resize();dirty=true;}):null;observer?.observe(stage);raf=requestAnimationFrame(frame);}
+ try{r=SchoolRenderer.create(canvas,preview);canvas.addEventListener("webglcontextrestored",invalidate);r.setQuality?.("high");r.setDaylight?.(light?.value||"10:30");r.setReducedMotion?.(true);r.resize();dirty=true;observer=typeof ResizeObserver==="function"?new ResizeObserver(()=>{r?.resize();invalidate();}):null;observer?.observe(stage);invalidate();}
  catch(e){stop();error.hidden=false;error.textContent="Podgląd 3D jest niedostępny w tej przeglądarce. Możesz nadal korzystać z gry.";}
 }
 trigger.addEventListener("click",open);
 $("gallery-close").addEventListener("click",()=>dialog.close());
 dialog.addEventListener("close",()=>{stop();trigger.focus({preventScroll:true});});
-select.addEventListener("change",changed);angle.addEventListener("input",()=>dirty=true);zoom.addEventListener("change",()=>dirty=true);
-light?.addEventListener("change",()=>{r?.setDaylight?.(light.value);dirty=true;});
-walk?.addEventListener("click",()=>{walking=!walking;walkStart=performance.now();walk.setAttribute("aria-pressed",String(walking));walk.textContent=walking?"Zatrzymaj chód":"Pokaż chód";r?.setReducedMotion?.(!walking);dirty=true;});
+select.addEventListener("change",changed);angle.addEventListener("input",invalidate);zoom.addEventListener("change",invalidate);
+light?.addEventListener("change",()=>{r?.setDaylight?.(light.value);invalidate();});
+walk?.addEventListener("click",()=>{walking=!walking;walkStart=performance.now();walk.setAttribute("aria-pressed",String(walking));walk.textContent=walking?"Zatrzymaj chód":"Pokaż chód";r?.setReducedMotion?.(!walking);invalidate();});
 stage.addEventListener("pointerdown",e=>{if(e.button!==undefined&&e.button!==0)return;drag={id:e.pointerId,x:e.clientX,angle:Number(angle.value)};stage.setPointerCapture?.(e.pointerId);});
-stage.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;let a=drag.angle+(e.clientX-drag.x)*.8;a=((a+180)%360+360)%360-180;angle.value=String(Math.round(a/5)*5);dirty=true;});
+stage.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;let a=drag.angle+(e.clientX-drag.x)*.8;a=((a+180)%360+360)%360-180;angle.value=String(Math.round(a/5)*5);invalidate();});
 const finishDrag=e=>{if(drag?.id===e.pointerId)drag=null;};
 stage.addEventListener("pointerup",finishDrag);stage.addEventListener("pointercancel",finishDrag);
-$("gallery-reset").addEventListener("click",()=>{angle.value=0;dirty=true;});
+$("gallery-reset").addEventListener("click",()=>{angle.value=0;invalidate();});
+stage.addEventListener("lostpointercapture",finishDrag);
+d.addEventListener?.("visibilitychange",()=>{
+ if(!d.hidden){invalidate();return;}
+ if(pending)cancelAnimationFrame(raf);
+ pending=false;raf=0;
+});
 window.addEventListener("pagehide",stop);
+window.addEventListener("pageshow",e=>{if(e.persisted&&dialog.open&&!r)mount();});
 })();

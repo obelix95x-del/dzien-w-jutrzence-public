@@ -313,11 +313,37 @@ extend('physics','konkurs-zwrot','Piętro mistrzów: zatrzymanie i zmiana zwrotu
 ['Wózek 3 kg ma prędkość 4 m/s w prawo. Przez 3 s działa wypadkowa 6 N w lewo, potem przez kolejne 4 s wypadkowa 3 N w prawo. Ile łącznie czasu w tym 7-sekundowym doświadczeniu wózek porusza się w lewo?','3 s','2 s','4 s','5 s','W pierwszej fazie a = −2 m/s², więc wózek zatrzymuje się po 2 s i jedzie w lewo przez 1 s. W drugiej fazie rusza od −2 m/s z a = +1 m/s². Jedzie w lewo jeszcze 2 s, razem 3 s.'],
 ['Wózek 4 kg początkowo jedzie 6 m/s w prawo. Przez 5 s działa stała wypadkowa 8 N w lewo, również po zatrzymaniu. Jaką całkowitą DROGĘ przebędzie w tym czasie?','13 m','5 m','9 m','25 m','a = −2 m/s². Zatrzymanie po 3 s, następnie 2 s w lewo, koniec z szybkością 4 m/s. Droga pierwsza (6 + 0)·3/2 = 9 m, druga (0 + 4)·2/2 = 4 m; łącznie 13 m. 5 m jest wartością przemieszczenia, nie drogi.']
 ]);
-root.SchoolLessons = {
- subjects,
- get(subjectId,lessonIndex=0) {
-   const s=subjects.find(item=>item.id===subjectId);
-   return s && Number.isInteger(lessonIndex) ? s.lessons[lessonIndex] || null : null;
+// Build immutable, validated indexes once. Stable IDs are the persistence
+// contract; the display order is independent of the lookup mechanism.
+const bySubject=new Map(), byLesson=new Map(), byQuestion=new Map();
+for(const subject of subjects){
+ if(bySubject.has(subject.id))throw new Error("Powtórzony przedmiot: "+subject.id);
+ bySubject.set(subject.id,subject);
+ for(const lesson of subject.lessons){
+  if(byLesson.has(lesson.id))throw new Error("Powtórzona lekcja: "+lesson.id);
+  byLesson.set(lesson.id,lesson);
+  for(const question of lesson.questions){
+   if(byQuestion.has(question.id) || !Number.isInteger(question.answer) ||
+      question.answer<0 || question.answer>=question.choices.length ||
+      new Set(question.choices).size!==question.choices.length){
+    throw new Error("Nieprawidłowe pytanie: "+question.id);
+   }
+   byQuestion.set(question.id,question);
+   Object.freeze(question.choices);Object.freeze(question);
+  }
+  Object.freeze(lesson.questions);Object.freeze(lesson);
  }
-};
+ Object.freeze(subject.lessons);Object.freeze(subject);
+}
+Object.freeze(subjects);
+root.SchoolLessons = Object.freeze({
+ subjects,
+ getSubject: id=>bySubject.get(id)||null,
+ getById: id=>byLesson.get(id)||null,
+ getQuestion: id=>byQuestion.get(id)||null,
+ get(subjectId,lessonIndex=0) {
+  return Number.isInteger(lessonIndex)&&lessonIndex>=0
+    ? bySubject.get(subjectId)?.lessons[lessonIndex]||null : null;
+ }
+});
 })(window);

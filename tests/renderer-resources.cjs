@@ -1,0 +1,93 @@
+// Driver-call accounting, not an image test. Existing characters.cjs exercises
+// the CPU rasterizer; a real browser is still needed for shader compilation.
+'use strict';
+const assert = require('node:assert/strict');
+require('../dist/renderer.js');
+
+function fixture(mode) {
+  const handles = new Map(), events = new Map(), stats = { uploads: [], pointers: 0, draws: [], fields: [] };
+  let id = 0, deletes = 0, bytes = 0;
+  let activeBuffer;
+  const make = kind => { const h = {kind, id: ++id}; handles.set(h, kind); return h; };
+  const drop = (kind,h) => {
+    assert.equal(handles.get(h), kind, 'deleted an invalid '+kind);
+    handles.delete(h); deletes++;
+  };
+  const gl = {
+    MAX_VIEWPORT_DIMS: 1, MAX_TEXTURE_SIZE: 2, MAX_RENDERBUFFER_SIZE: 3,
+    FRAMEBUFFER_COMPLETE: 4, getParameter(n) { return n===1?[4096,4096]:2048; },
+    getShaderParameter:()=>true, getProgramParameter:()=>true,
+    checkFramebufferStatus:()=>4,
+    getAttribLocation:(_,n)=>['aPos','aUV','aNormal','aColor','aKind','aAO','aBone'].indexOf(n),
+    getUniformLocation:(_,n)=>n, vertexAttribPointer(){ stats.pointers++; },
+    bindBuffer(_,b){ activeBuffer=b; },
+    bufferData(_,data){assert(handles.has(activeBuffer));bytes+=data.byteLength;stats.uploads.push(data.byteLength);},
+    getExtension(n){
+      if(n!=='OES_vertex_array_object'||mode!=='oes')return null;
+      return { createVertexArrayOES:()=>make('VertexArray'), deleteVertexArrayOES:h=>drop('VertexArray',h),bindVertexArrayOES(){} };
+    }
+  };
+  for (const kind of ['Shader','Program','Texture','Buffer','Framebuffer','Renderbuffer',...(mode==='webgl2'?['VertexArray']:[])]) {
+    gl['create'+kind]=()=>make(kind);
+    gl['delete'+kind]=h=>drop(kind,h);
+  }
+  for(const name of ['shaderSource','compileShader','attachShader','linkProgram','useProgram','bindVertexArray',
+    'bindTexture','texImage2D','texParameteri','bindFramebuffer','framebufferTexture2D','bindRenderbuffer','framebufferRenderbuffer',
+    'renderbufferStorage','enable','disable','clearColor','clear','viewport','depthFunc','enableVertexAttribArray','disableVertexAttribArray',
+    'activeTexture','drawArrays','uniform1f','uniform2f','uniform3f','uniform4f','uniform1i','uniform4fv','uniform2fv','uniform3fv','pixelStorei'])gl[name]=()=>{};
+  gl.drawArrays=(_,start,count)=>stats.draws.push(count);
+  gl.texImage2D=(target,level,internal,w,h,border,format,type,data)=>{if(data instanceof Uint8Array)stats.fields.push({w,h,data});};
+  gl.uniform2fv=(name,v)=>{if(name==='uFeet[0]')stats.feet=Array.from(v);};
+  const canvas = {
+    clientWidth: 320, clientHeight: 200, width: 0,height: 0,
+    getContext:(type)=>type===(mode==='webgl2'?'webgl2':'webgl')?gl:null,
+    addEventListener:(type,fn)=>events.set(type,fn), removeEventListener:(type)=>events.delete(type),
+  };
+  return {canvas,events,stats,handles,get deletes(){return deletes;},get bytes(){return bytes;}};
+}
+const world = {boxes:[
+  {kind:'wall',x:0,y:1,z:4,w:1,h:2,d:1,color:'#aaa'},
+  {kind:'plant',x:1,y:2,z:5,w:1,h:1,d:1,color:'#438235'}
+],npcs:[]};
+for(const mode of ['webgl2','oes','manual']) {
+  const f=fixture(mode), camera={x:0,y:1.55,z:0,pitch:0,yaw:0};
+  const r=SchoolRenderer.create(f.canvas,world);
+  assert.equal(r.mode,mode==='webgl2'?'WebGL 2':'WebGL 1');
+  for(const kind of ['Framebuffer','Renderbuffer'])assert(![...f.handles.values()].includes(kind),'bake target retained');
+  const bootBytes=f.bytes; r.render(camera);
+  assert.equal(f.bytes,bootBytes,'balanced foliage should already share the shadow mesh');
+  assert.equal(f.stats.fields.length,1);
+  const field=f.stats.fields[0];assert(field.data.length===field.w*field.h&&field.w<=384&&field.h<=384);
+  assert(field.data.some(x=>x<240)&&field.data.includes(255),'field needs contact and unobstructed floor');
+  const warm=f.stats.pointers; r.render(camera);assert.equal(f.stats.fields.length,1,'contact field rebaked every frame');
+  if(mode==='manual')assert(f.stats.pointers>warm);
+  else assert.equal(f.stats.pointers,warm,'unchanged buffers should reuse their VAOs');
+  const behind=[-48,-13,-32,-12,-19,-7,-24,-14,-21,-8,NaN].map((z,id)=>({id,x:0,z}));
+  r.render(camera,behind);
+  assert.deepEqual(f.stats.feet.filter((_,i)=>i%2),[-7,-8,-12,-13,-14,-19,-21,-24]);
+  r.render(camera,[]);assert(f.stats.feet.every(x=>x===8192),'old contacts retained in a smaller crowd');
+  const before=f.stats.uploads.length;
+  r.setQuality('high');r.render(camera);r.setQuality('eco');r.render(camera);
+  // Only 20x11 and 8x5 leaf grids. The 36 static wall vertices never duplicate.
+  assert.deepEqual(f.stats.uploads.slice(before),[20*11*6*12*4,8*5*6*12*4]);
+  r.render(camera);r.setQuality('high');r.render(camera);
+  assert.equal(f.stats.uploads.length,before+2);
+  // The driver invalidates every old handle on loss. No GL calls should try to
+  // delete them, submit another frame, or use these handles on restoration.
+  const prev=f.deletes,bytes=f.bytes; f.handles.clear();let cancelled=false;
+  f.events.get('webglcontextlost')({preventDefault(){cancelled=true;}});assert(cancelled);
+  r.render(camera);assert.equal(f.bytes,bytes);assert.equal(f.deletes,prev);
+  f.events.get('webglcontextrestored')();assert.equal(r.getQuality(),'high');r.render(camera);
+  assert(f.bytes>bytes);r.dispose();r.dispose();assert.equal(f.events.size,0);
+  assert.equal(f.handles.size,0,'renderer retained a GPU handle on disposal');
+}
+// A tall sheet centered outside the camera plane rotates into view. Using
+// unrotated width for chunk culling used to drop its visible tip.
+{
+  const f=fixture('webgl2');
+  const r=SchoolRenderer.create(f.canvas,{boxes:[{kind:'roof',x:13,y:0,z:4,w:.1,h:23,d:.2,rotZ:Math.PI/2,color:'#667'}],npcs:[]});
+  f.stats.draws.length=0; r.render({x:0,y:1.55,z:0,pitch:0,yaw:0});
+  assert(f.stats.draws.includes(36),'rotated tile culled while its roof edge is visible');
+  r.dispose();
+}
+console.log('Renderer lifecycle: native VAO, OES and manual layouts passed; lazy foliage, shadow bake, context restore and disposal.');

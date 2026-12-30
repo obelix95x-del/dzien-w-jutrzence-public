@@ -1,3 +1,28 @@
+# Zmiany w projekcie
+
+## v15 — modernizacja fundamentów, świata i rozgrywki, 30 grudnia 2026
+
+### Grafika i świat
+- Rozdzielone stałe bufory świata od poziomów szczegółowości roślin; cache układów atrybutów WebGL 2/WebGL 1 z rozszerzeniem VAO. Zwalnianie tymczasowych zasobów mapy cieni i odbudowa po utracie kontekstu.
+- Spójniejsze oświetlenie w trybach eco/high, filtrowanie wzoru podłogi, łagodna mgła, cienie kontaktowe i niebo osadzone w świecie.
+- Fikcyjna fasada z ciągłymi połaciami dachu, emblematem Jutrzenki, urozmaiconą zielenią, dekoracjami wnętrz i odświeżonym studiem galerii. Stylizowane 29 postaci z bardziej naturalną postawą, detalami ubioru i spójnymi sylwetkami na trzech LOD.
+
+### Rozgrywka i interfejs
+- Prowadzenie wykorzystuje ponownie zweryfikowane odcinki trasy zamiast ciągłego wyznaczania jej od zera; poprawki sterowania dotykiem, padem, skokiem i ograniczonego ruchu.
+- W ćwiczeniu fizycznym można zatrzymywać animację i przechodzić krok po kroku. Cztery warsztaty mają podsumowanie odpowiedzi i ponowną próbę wyłącznie błędnych zadań, bez wielokrotnej nagrody XP.
+- Nowy ekran startowy, HUD i dziennik z pięcioma zakładkami, wyszukiwany atlas i filtrowanie piętra, wspólne zasady klawiatury, responsywności i komunikatów.
+- Katalog nauczania ma niezmienne indeksy przedmiotów, lekcji i pytań; lokalny bank pomocy korzysta ze skompilowanych aliasów bez generowania odpowiedzi.
+
+### Niezawodność
+- Ochrona nieczytelnych i przyszłych formatów zapisu, zachowanie kopii v1, sprawdzenie surowych wartości przy zapisie i wykrywanie konfliktu kart. Nie jest to atomowa blokada synchronicznego Web Storage.
+- Komunikaty o wyniku w bieżącej sesji przy braku możliwości trwałego zapisu, również w ekranach ukończenia lekcji, pracy domowej i powtórki.
+- Zegar odporny na cofnięcie czasu, ograniczenie liczby aktywnych efektów audio, zatrzymywanie efektów po ukryciu karty, ograniczenie niepotrzebnych klatek w nieruchomym menu i galerii.
+
+### Budowanie i QA
+- Pakowanie HTML z rzeczywistej listy skryptów wejścia, walidacja lokalnych zasobów, atomowy zapis pliku wynikowego i SHA-256; nadal bez zależności wykonawczych.
+- Automatyczne zestawy geometrii, logiki, nawigacji, zapisu, zasobów i pakowania; test przeglądarkowy również przez plik offline z emulacją dotykową. Jedyna zależność deweloperska to wersjonowany Playwright Core. Workflow GitHub Actions nie wdraża aplikacji.
+- Zachowano wszystkie 16 przedmiotów, 46 lekcji, 156 pytań oraz 56 stacji i 29 fikcyjnych awatarów. Testy nie zastępują prób na rzeczywistym telefonie, sprzętowym GPU, z padem ani z czytnikiem ekranu.
+
 # Publiczna wersja 13
 
 Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja bez rzeczywistych nazwisk, nazw placówek, źródeł kadrowych i danych realnych lokalizacji.

@@ -475,33 +475,53 @@ function pair(entry){return {prompt:entry[0],answer:entry[1]}}
 function get(subjectId){
  return Object.prototype.hasOwnProperty.call(rows,subjectId)?rows[subjectId].map(pair):[];
 }
-function matchAlias(tokens,alias){
- const parts=normalize(alias).split(" ").filter(Boolean);
+function matchAlias(tokens,parts){
  if(!parts.length||parts.length>tokens.length)return false;
  for(let i=0;i<=tokens.length-parts.length;i++){
   if(parts.every((part,k)=>part.length>=4?tokens[i+k].startsWith(part):tokens[i+k]===part))return true;
  }
  return false;
 }
-function match(subjectId,query){
- if(typeof query!=="string"||!Object.prototype.hasOwnProperty.call(rows,subjectId))return null;
- const n=normalize(query);if(!n)return null;
- const tokens=n.split(" ");
- const list=rows[subjectId];
- const general=list.slice(0,list.length-examples[subjectId].length);
- const exact=general.find(entry=>normalize(entry[0])===n);
- if(exact)return pair(exact);
- // Konkretne zadania z liczbami lub cytowanym zdaniem rozpoznajemy wyłącznie
- // po dokładnym poleceniu albo zarejestrowanym dokładnym skrócie.
- const cn=normalizeCase(query,subjectId);
- const caseMatches=examples[subjectId].filter(entry=>[entry[0],...entry[2]].some(alias=>normalizeCase(alias,subjectId)===cn));
- if(caseMatches.length===1)return pair(caseMatches[0]);
- if(caseMatches.length>1)return null;
- const fingerprint=caseFingerprint(query,subjectId);
- if(examples[subjectId].some(entry=>[entry[0],...entry[2]].some(alias=>caseFingerprint(alias,subjectId)===fingerprint)))return null;
- const found=general.filter(entry=>entry[2].some(alias=>matchAlias(tokens,alias)));
- // Wieloznaczne i nieznane pytania nie są rozstrzygane na siłę.
- return found.length===1?pair(found[0]):null;
+// Compile the small curated bank once, without changing its wording or
+// guessing answers. Exact task matching must preserve signs, case and values.
+const index=new Map();
+for(const id of Object.keys(rows)){
+ const general=rows[id].slice(0,rows[id].length-examples[id].length);
+ const prompts=new Map(), tasks=new Map(), fingerprints=new Set();
+ const register=(map,key,entry)=>{
+  if(!map.has(key))map.set(key,entry);
+  else if(map.get(key)!==entry)map.set(key,null);
+ };
+ for(const entry of general)register(prompts,normalize(entry[0]),entry);
+ for(const entry of examples[id]){
+  for(const alias of [entry[0],...entry[2]]){
+   register(tasks,normalizeCase(alias,id),entry);
+   fingerprints.add(caseFingerprint(alias,id));
+  }
+ }
+ index.set(id,{prompts,tasks,fingerprints,general:general.map(entry=>({
+   entry, aliases:entry[2].map(alias=>normalize(alias).split(" ").filter(Boolean))
+ }))});
 }
-root.SchoolTeacherHelp={get,match,subjects:Object.freeze(Object.keys(rows)),mode:"offline-bank"};
+function match(subjectId,query){
+ // Do not truncate a task, since the discarded suffix might alter its answer.
+ if(typeof query!=="string"||query.length>2048)return null;
+ const data=index.get(subjectId),n=normalize(query);
+ if(!data||!n)return null;
+ if(data.prompts.has(n)){
+  const entry=data.prompts.get(n);
+  return entry?pair(entry):null;
+ }
+ const cn=normalizeCase(query,subjectId);
+ if(data.tasks.has(cn)){
+  const entry=data.tasks.get(cn);
+  return entry?pair(entry):null;
+ }
+ // Same task structure with changed values is not an exact match.
+ if(data.fingerprints.has(caseFingerprint(query,subjectId)))return null;
+ const tokens=n.split(" ");
+ const found=data.general.filter(row=>row.aliases.some(parts=>matchAlias(tokens,parts)));
+ return found.length===1?pair(found[0].entry):null;
+}
+root.SchoolTeacherHelp=Object.freeze({get,match,subjects:Object.freeze(Object.keys(rows)),mode:"offline-bank"});
 })(window);

@@ -66,7 +66,9 @@ function build(api,p={},detail=1){
   let u=1;while(u<frontArc.length-1&&r*Math.sin(frontArc[u])<X)u++;const t0=frontArc[u-1],t1=frontArc[u];
   const s0=Math.sin(t0),s1=Math.sin(t1);if(s1<=s0||X>r*s1+.00001)return faceZ(x,y);
   const xA=ring(a)[0]*s0,xB=ring(a)[0]*s1,xC=ring(b)[0]*s1,xD=ring(b)[0]*s0;
-  const zA=faceZ(xA,a),zB=faceZ(xB,a),zC=faceZ(xC,b),zD=faceZ(xD,b),left=mix(xA,xD,f),right=mix(xB,xC,f);
+  // The head grid already contains these exact depths. Reuse the displayed
+  // triangles when fitting eyes/lips instead of recomputing four facial fields.
+  const lo=skinGrid[idx-1],hi=skinGrid[idx],zA=lo[u-1][0][2],zB=lo[u][0][2],zC=hi[u][0][2],zD=hi[u-1][0][2],left=mix(xA,xD,f),right=mix(xB,xC,f);
   const diagonal=x>=0?mix(xA,xC,f):mix(xB,xD,f),zd=x>=0?mix(zA,zC,f):mix(zB,zD,f);
   return X<diagonal?mix(mix(zA,zD,f),zd,clamp((X-left)/Math.max(1e-8,diagonal-left),0,1)):mix(zd,mix(zB,zC,f),clamp((X-diagonal)/Math.max(1e-8,right-diagonal),0,1));
  }
@@ -76,10 +78,14 @@ function build(api,p={},detail=1){
   const shaded=blend(skin,faceWarm,c*(.57*cheek+.27*nose+.3*orbit));
   return blend(shaded,tint(skin,.84),c*(.5*orbit+.25*g(x,y,0,1.554,.015,.006)));
  }
- for(let j=1;j<rows.length;j++)for(let i=0;i<n;i++){const t=arc(TAU*i/n),a=arc(TAU*(i+1)/n),y0=rows[j-1],y1=rows[j],tc=(t+a)/2,yy=(y0+y1)/2;
-  // Anatomical colours and normals interpolate per vertex, with no rectangular blush patches.
-  const corners=[[t,y0],[a,y0],[a,y1],[t,y1]].map(([u,y])=>[pos(u,y),grad(u,y),skinTone(u,y)]);
-  for(const k of [0,1,2,0,2,3]){const v=corners[k];emit(v[0],v[1],v[2],24,.98);}
+ // The same analytic skin vertex is shared by up to four quads. Evaluate the
+ // expensive Gaussian shape, gradient and colour once per lattice point. Keep
+ // both seam samples (0 and TAU) to preserve the original floating-point output.
+ const angles=Array.from({length:n+1},(_,i)=>arc(TAU*i/n));
+ const skinGrid=rows.map(y=>angles.map(t=>[pos(t,y),grad(t,y),skinTone(t,y)]));
+ for(let j=1;j<rows.length;j++)for(let i=0;i<n;i++){
+  const lo=skinGrid[j-1],hi=skinGrid[j],A=lo[i],B=lo[i+1],C=hi[i+1],D=hi[i];
+  for(const node of [A,B,C,A,C,D])emit(node[0],node[1],node[2],24,.98);
  }
  function cap(y,bottom){for(let i=0;i<n;i++){const a=pos(arc(TAU*i/n),y),b=pos(arc(TAU*(i+1)/n),y),c=[0,yWorld(y),ring(y)[2]],normal=[0,bottom?-1:1,0];for(let q of (bottom?[a,c,b]:[a,b,c]))emit(q,normal,skin,24);}}
  cap(rows[0],true);cap(rows[rows.length-1],false);
@@ -116,7 +122,7 @@ function build(api,p={},detail=1){
    const q=[surf(a,0,.0018),surf(b,0,.0018),surf(b,1,.0018),surf(a,1,.0018)];
    quad(q,q.map(v=>faceNormal(v[0],EYE)),eyeWhite,22);
   }
-  const icx=cx+.00055*signature(3),icy=EYE+.0012,r=.0053*ew;
+  const icx=cx+.0018*signature(3),icy=EYE+.0004,r=.0061*ew;
   function irisBand(radius,color,offset){
    const outline=[],N=detail<.8?10:14;
    for(let j=0;j<N;j++){const a=j*TAU/N,x=icx+radius*Math.cos(a),u=(x-cx)/ex;
@@ -124,14 +130,14 @@ function build(api,p={},detail=1){
     outline.push([x,y]);}
    const normal=faceNormal(icx,icy);for(let i=0;i<N;i++){const a=outline[i],b=outline[(i+1)%N];emit(point(icx,icy,offset+.0003),normal,color,22);emit(point(...a,offset),normal,color,22);emit(point(...b,offset),normal,color,22);}
   }
-  irisBand(r,tint(iris,.70),.0038);irisBand(r*.84,iris,.0043);irisBand(r*.43,'#202528',.0048);
+  irisBand(r,tint(iris,.70),.0038);irisBand(r*.84,iris,.0043);irisBand(r*.49,'#29282a',.0048);
   if(detail>=.8)patch(icx-.00145,icy+.00165,.00078,.00078,.0055,'#fcf8ed',22,6,.0001);
   function lidPath(fn,count){return Array.from({length:count+1},(_,i)=>{const u=-1+2*i/count;return[cx+ex*u,fn(u),.14+.86*(1-u*u)];});}
   const up=lidPath(upper,8),lo=lidPath(lower,8);
   strip(up,.00155,.0051,blend(brow,skin,.24),22);
   strip(lo,.0012,.0048,blend(skin,'#b07565',.36),22);
   if(detail>=.8)strip(lidPath(u=>upper(u)+.0033*(1-u*u),7),.0014,.0025,blend(skin,'#866654',.28),24);
-  const by=1.626+signature(11)*.003+(get(p,'browRise',1)-1)*.025;
+  const by=1.627+signature(11)*.004+side*signature(4)*.003+(get(p,'browRise',1)-1)*.025;
   const browPath=[[-.016,-.001,.32],[-.010,.0005,.93],[0,.002,1],[.008,.003,.78],[.014,.001,.50],[.019,-.002,.08]].map(([x,y,w])=>[cx+side*x,by+y,w]);
   strip(browPath,.0038,.0028,brow,23);
  }
@@ -142,7 +148,7 @@ function build(api,p={},detail=1){
  }}
  // Lips emerge from the muzzle: two Cupid's bow peaks, a soft lower roll and one tapered mouth crease.
  const mY=1.5368+signature(10)*.003,tilt=signature(16)*.0022,mn=detail<.8?8:12;
- const crease=u=>mY+tilt*u+.0007*Math.cos(2.2*Math.PI*u)-.0004*u*u;
+ const crease=u=>mY+tilt*u+.00045*Math.cos(2.2*Math.PI*u)+(.0024+.0014*signature(7))*u*u;
  const upLip=u=> {const z=Math.abs(u);return .0033*(1-z*z)+.0023*Math.exp(-(((z-.24)/.16)**2))*(1-z);};
  const downLip=u=>.0050*Math.pow(Math.max(0,1-u*u),.83);
  let seam=[];
@@ -154,7 +160,7 @@ function build(api,p={},detail=1){
    const pts3=pts.map((z,j)=>point(...z,j<2?.0017:.0008)),normals=pts.map((z,j)=>{const a=faceNormal(...z);a[1]+=(1-(z[0]/mouthHalf)**2)*(hi?-.22:.19);return norm(a);});
    quad(pts3,normals,hi?blend(lip,skin,.06):blend(lip,skin,.21),24);
   }seam.push([u*mouthHalf,crease(u),.18+.82*(1-u*u)]);
- }seam.push([mouthHalf,crease(1),.18]);strip(seam,.0011,.0029,blend(lip,brow,.26),24);
+ }seam.push([mouthHalf,crease(1),.18]);strip(seam,.0015,.0031,blend(lip,brow,.26),24);
  // Hair cap varies the hairline, strand direction, volume, parting and shoulder length by style.
  const long=style==='long'||style==='wavy',bob=style==='bob',tied=style==='tied',buzz=style==='buzz',part=style==='sidepart',short=!(long||bob||tied);
  const fringeDir=signature(13)<0?-1:1;
@@ -188,18 +194,35 @@ function build(api,p={},detail=1){
   const shoulder=1.685;if(y>shoulder){const [bx,bz,bo]=ring(shoulder),q=clamp((y-shoulder)/(top-shoulder),0,1),rad=Math.sqrt(Math.max(.0006,1-q*q));
     const a=bx+thick+wave+profVolume,lift=(part||style==='wavy')?.005*root*(1+fringeDir*s):0;
     xx=(a+lift)*rad*s-.008*q*fringeDir;zz=bo+(bz+thick+wave+lift)*rad*c-.008*q;}
-  return [xx,yWorld(y),zz];}
+  // Sculpt a broad swept forelock into the *silhouette* of fuller styles.
+  // Lower edge and crown stay stitched; the same volumes exist in every LOD.
+  const swept=part||style==='short'||style==='wavy',envelope=root*Math.max(0,c);
+  let liftY=0;
+  if(swept||bob){
+   const sweptSide=.5+.5*fringeDir*s;
+   const quiff=envelope*(swept?.028:.014)*(.35+.65*sweptSide);
+   const parting=Math.exp(-(((s+.35*fringeDir)/.18)**2))*envelope*(swept?.009:.004);
+   liftY=quiff-parting;xx+=fringeDir*quiff*.41;zz+=quiff*.42;
+  }
+  return [xx,yWorld(y)+liftY,zz];}
  function hairNormal(t,f){const ds=sub(hp(t+.002,f),hp(t-.002,f)),dy=sub(hp(t,Math.min(1,f+.002)),hp(t,Math.max(0,f-.002))),nn=norm(cross(ds,dy));return Math.hypot(...nn)>.01?nn:[0,1,0];}
  const hRows=detail<.8?5:detail>1.2?11:8,hn=buzz?n:Math.min(42,n+6);
- const hairHi=p.hairHighlight||blend(hair,'#bfa690',.15),hairLo=tint(hair,.87);
+ const hairHi=blend(p.hairHighlight||hair,'#d7c6a9',.14),hairLo=tint(hair,.73);
  function fibreTint(i,v){const t=TAU*(i%hn)/hn,flow=.5+.5*Math.sin(11*t+Math.sin(5*t+v*1.9)+v*.65),
    luster=flow*(.46+.33*Math.sin(v*Math.PI))+.16*Math.sin(3*t+v*.5);
   return luster<.22?blend(hair,hairLo,.51-luster):blend(hair,hairHi,Math.max(0,luster-.16)*.80);}
- const hairNodes=new Map();
- function strand(i,v){const k=(i%hn)+':'+v;let e=hairNodes.get(k);
-  if(!e){const t=TAU*(i%hn)/hn;e=[hp(t,v),hairNormal(t,v),buzz?hair:fibreTint(i,v)];hairNodes.set(k,e);}return e;}
- for(let j=1;j<=hRows;j++)for(let i=0;i<hn;i++){const v=(j-1)/hRows,w=j/hRows,corners=[strand(i,v),strand(i+1,v),strand(i+1,w),strand(i,w)];
-  for(const k of [0,1,2,0,2,3]){const e=corners[k];emit(e[0],e[1],e[2],25,.97);}}
+ // Address the periodic hair grid by integer row/column, not float strings.
+ const hairNodes=Array.from({length:hRows+1},(_,j)=>{
+  const v=j/hRows;
+  return Array.from({length:hn},(_,i)=>{
+   const t=TAU*i/hn;
+   return [hp(t,v),hairNormal(t,v),buzz?hair:fibreTint(i,v)];
+  });
+ });
+ for(let j=1;j<=hRows;j++)for(let i=0;i<hn;i++){
+  const next=(i+1)%hn,lo=hairNodes[j-1],hi=hairNodes[j];
+  for(const e of [lo[i],lo[next],hi[next],lo[i],hi[next],hi[i]])emit(e[0],e[1],e[2],25,.97);
+ }
  for(let i=0;i<hn;i++){const a=hp(TAU*i/hn,1),b=hp(TAU*(i+1)/hn,1);for(const q of [a,b,[-.008*fringeDir,yWorld(top),ring(1.685)[2]-.008]])emit(q,[0,1,0],hair,25);}
  if(detail>=.8 && (part||style==='short'||style==='crop'||style==='wavy')){ // Ragged tips overlap the hairline; roots join the cap.
   const count=style==='crop'?9:6;

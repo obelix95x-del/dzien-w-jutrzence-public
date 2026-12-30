@@ -1552,3 +1552,106 @@ form.teacher-help-card input[type=search]:focus-visible{outline:2px solid #09789
 .gallery-actions{display:flex;gap:8px;flex-wrap:wrap}
 .gallery-actions button{flex:1}
 #gallery-walk[aria-pressed="true"]{background:#dcece4;border-color:#50947c}
+
+/* The field guide: a forest-green cover opens onto a light, paper-like journal. */
+.welcome {
+ --cover:#102e2a;--cover-ink:#fff8e6;--cover-dim:#bdd0c5;--brass:#f3c878;
+ color:var(--cover-ink);
+ background:
+  radial-gradient(ellipse at 87% 24%,#285043 0,transparent 55%),
+  repeating-linear-gradient(90deg,transparent 0 59px,#d2e8c706 60px),
+  var(--cover)
+}
+.welcome .masthead,.welcome .start-footer{border-color:#698579}
+.welcome .brand-mark{background:var(--brass);color:var(--cover)}
+.welcome :is(.brand-sub,.edition,.kicker,.lede,.controls-note,.start-footer,.start-footer p){color:var(--cover-dim)}
+.welcome .edition b{color:var(--cover-ink);border-color:#728b7d}
+.welcome .status-point,.welcome .kicker-rule{background:var(--brass)}
+.welcome .welcome-copy h1{font-size:clamp(3.55rem,7.1vw,6.35rem);letter-spacing:-.06em;line-height:1.04}
+.welcome .welcome-copy h1 em{color:var(--brass)}
+.welcome .lede{max-width:37ch;margin-bottom:1.12rem}
+.session-brief{display:flex;align-items:center;gap:12px;margin:0 0 1.15rem;border-block:1px solid #83988a66;padding-block:12px;max-width:25rem}
+.brief-marker{width:37px;height:37px;display:grid;place-items:center;border:1px solid #829786;border-radius:50%;color:var(--brass)}
+.session-brief small,.goal-copy small{display:block;font:700 .65rem/1.5 ui-monospace,Consolas,monospace;letter-spacing:.105em}
+.session-brief small{color:var(--brass)}
+.session-brief strong{display:block;font-size:1.04rem;line-height:1.35}
+.welcome .launch-actions{gap:8px;align-items:stretch}
+.welcome .launch-actions button{min-height:48px;white-space:normal;line-height:1.25;border-radius:9px}
+.welcome .launch-actions .primary{background:var(--brass);border-color:var(--brass);color:#152f29}
+.welcome .launch-actions .primary:hover:enabled{background:#ffdfa0;color:#142e27}
+.welcome .launch-actions .secondary{color:var(--cover-ink);border-color:#839b8a;background:#25453c}
+.welcome .launch-actions .secondary:hover:enabled{background:#315447}
+.welcome .controls-note kbd{color:#e4eadc;background:#29473e;border-color:#587266}
+.welcome .school-print{color:#173b31;background:#fbf6e8;border:1px solid #f9f0d7;border-radius:12px;box-shadow:0 18px 48px #071c1d57}
+.welcome .school-art{border:0;border-radius:6px}
+.welcome .start-footer i{background:var(--brass)}
+.plate-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px;border-top:1px solid #c9cdb7;padding-top:10px}
+.plate-actions .secondary{white-space:normal;min-height:46px;font-size:.81rem;padding:8px 6px;border-color:#a6b59d;color:#294a3d}
+#atlas-btn{pointer-events:auto;color:#fffbee;text-align:start;min-height:46px;align-items:center;gap:10px;justify-content:flex-start;background:#173c33ed}
+#atlas-btn:hover:enabled{background:#265143;color:#fffbee}
+#atlas-btn>.icon{margin-top:0}
+#atlas-btn .atlas-arrow{margin-left:auto;width:14px}
+.goal-copy{min-width:0}
+.goal-copy small{font-size:.59rem;letter-spacing:.095em;color:#f5cf80}
+.hud-save-status{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));border-radius:8px;padding:4px 8px;background:#ffedc5;color:#4f361e;font-size:.72rem}
+.save-status{padding:10px 12px;border-inline-start:4px solid #ad7727;background:#f8eaca;color:#4e3015;font-size:.91rem;line-height:1.47}
+#menu-modal .modal-paper{width:min(920px,100%);height:min(820px,100%)}
+#menu-modal .paper-body{overflow-y:auto;scrollbar-gutter:stable;scroll-padding-top:12px;overscroll-behavior:contain}
+#menu-modal .paper-header{background:#163d34;border-bottom:3px solid #dcb875}
+#menu-modal .paper-header h2{color:#fff8e6}
+#menu-modal .paper-header .kicker{color:#e6c58e}
+#journal-tabs{position:static;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 0 16px;padding:0 0 9px;gap:4px;box-shadow:none}
+#journal-tabs>button{min-height:46px;padding:8px 4px;line-height:1.25}
+#journal-tabs>button[aria-selected="true"]{color:#fffbee;background:#204f40;border-color:#204f40;box-shadow:inset 0 -3px 0 #e9c179}
+.journal-sheet{min-width:0;max-width:100%;overflow-wrap:anywhere;outline-offset:-3px}
+.journal-sheet>h2:first-child,.journal-sheet>h3:first-child{margin-top:0}
+.journal-sheet :is(.control-field,.sound-control,.action-row)>*{min-width:0;max-width:100%}
+.journal-sheet :is(input,textarea,select){min-width:0;max-width:100%}
+.journal-sheet .schedule-list li>*{min-width:0;overflow-wrap:anywhere}
+#room-list{margin:0;padding:0;min-width:0;border:0}
+#room-list .eyebrow{margin:0}
+#room-list h3{margin:3px 0}
+.atlas-query{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+.atlas-query label{display:grid;gap:4px;font-weight:700;font-size:.85rem}
+.atlas-query :is(input,select){width:100%;min-height:46px;background:#fffdf6;color:#214e3f;border:1px solid #aebda9;border-radius:8px;padding:8px;font-size:1rem}
+.atlas-summary{display:flex;align-items:center;justify-content:space-between;gap:7px;margin:10px 0;color:#425c50;min-height:34px;font-size:.87rem}
+#room-rows .action-row{min-width:0}
+@media(max-width:650px){
+ .welcome .intro-grid{align-content:start;padding:22px 0}
+ .welcome .welcome-copy h1{font-size:clamp(2.6rem,10vw,4.1rem)}
+ .welcome .welcome-copy h1 span{display:inline}
+ .welcome .lede{margin:8px 0 12px}
+ .welcome .session-brief{margin-bottom:12px;padding-block:9px}
+ .welcome .launch-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .welcome .launch-actions button{font-size:.84rem;padding:8px 6px}
+ .welcome .school-print{width:100%}
+ .plate-actions{margin-top:8px;padding-top:8px}
+ .welcome .start-footer>span{display:flex;margin-bottom:4px}
+ #menu-modal .paper-body{padding-inline:11px;scrollbar-gutter:auto}
+ #journal-tabs>button{font-size:.8rem}
+ .character-gallery .gallery-controls select{min-width:0}
+ #hud-save-status{top:auto;bottom:40%;max-width:47vw}
+}
+@media(max-width:370px){.atlas-query{grid-template-columns:minmax(0,1fr)}}
+@media(forced-colors:active){
+ #journal-tabs>button[aria-selected="true"]{border:2px solid Highlight;color:Highlight}
+ .save-status,.hud-save-status,.welcome .brand-mark,#atlas-btn{border:1px solid CanvasText}
+}
+#journal-navigation{flex:none;padding:0 clamp(16px,3vw,31px);border-bottom:1px solid #c5d0bd}
+#journal-navigation #journal-tabs{margin:0;padding:7px 0;border:0}
+.journal-sheet .next-stop{background:#e8efdf;border:1px solid #bacbb3;border-inline-start:4px solid #5b825d;padding:12px 15px;border-radius:8px;margin:12px 0 16px}
+.next-stop .eyebrow,.next-stop #next-stop-title{margin:0 0 5px}
+.next-stop #day-actions{margin:6px 0 0}
+#room-list:not(:empty){display:block;border:0;margin:0;padding:0}
+@media(max-width:650px){#journal-navigation{padding:0 8px}}
+@media(max-height:480px){#journal-navigation #journal-tabs{padding-block:3px}}
+/* Each destination is a vertical card. Wrapped column flexboxes can spill the
+   teacher detail into a second off-screen column when grid rows equalize. */
+#room-rows>.action-row{display:flex;flex-flow:column nowrap;align-items:stretch}
+#room-rows>.action-row>button,#room-rows>.action-row>small{width:100%;margin-inline:0;white-space:normal;overflow-wrap:anywhere}
+#menu-modal .close-x,#lesson-modal .close-x,#gallery-close{min-width:44px;min-height:44px}
+@media(min-resolution:1dppx){
+ .welcome :is(button,input,select):focus-visible{outline:3px solid #fff4bc;outline-offset:3px}
+ .welcome .plate-actions button:focus-visible{outline-color:#11655c}
+}
+.lesson-save-status{flex:0 1 auto;max-height:24vh;overflow:auto;margin:0;padding:7px 13px;font-size:.81rem}

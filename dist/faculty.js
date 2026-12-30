@@ -164,6 +164,18 @@ const staff=[
     []
   ]
 ].map(([name,role,subjects])=>Object.freeze({name,role,subjects:Object.freeze(subjects)}));
-const forSubject=id=>staff.filter(p=>p.subjects.includes(id));
-window.SchoolFaculty=Object.freeze({source,checked:"fikcja",staff:Object.freeze(staff),forSubject});
+const byName=new Map(), bySubject=new Map();
+for(const member of staff){
+ if(byName.has(member.name))throw new Error("Powtórzony awatar kadry: "+member.name);
+ byName.set(member.name,member);
+ for(const id of member.subjects){
+  if(!bySubject.has(id))bySubject.set(id,[]);
+  bySubject.get(id).push(member);
+ }
+}
+for(const list of bySubject.values())Object.freeze(list);
+// Return a fresh list for callers, immutable entries and an indexed lookup.
+const forSubject=id=>[...(bySubject.get(id)||[])];
+const getByName=name=>byName.get(name)||null;
+window.SchoolFaculty=Object.freeze({source,checked:"fikcja",staff:Object.freeze(staff),forSubject,getByName});
 })();

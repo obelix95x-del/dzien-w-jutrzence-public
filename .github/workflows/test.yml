@@ -1,0 +1,35 @@
+name: Game checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: jutrzenka-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+      - name: Test domain, geometry and portable build
+        run: npm test
+      - name: Install locked browser harness (dev only)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Select a browser
+        shell: bash
+        run: |
+          if command -v google-chrome >/dev/null; then
+            google-chrome --version
+            echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium
+          fi
+      - name: Play a lesson on desktop and in the offline touch build
+        run: npm run test:browser

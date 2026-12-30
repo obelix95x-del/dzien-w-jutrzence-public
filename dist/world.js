@@ -13,7 +13,27 @@ function table(x,z,w,d,accent=P.wood,h=.79){b(x,h,z,w,.085,d,accent);for(const d
 function chair(x,z,s,seat='#a6bab2'){b(x,.46,z,.46,.075,.44,seat);b(x-s*.215,.73,z,.078,.49,.43,seat);for(const dx of [-1,1])for(const dz of [-1,1])b(x+dx*.17,.22,z+dz*.17,.045,.45,.045,P.steel);block(x,z,.49,.47);}
 function bench(x,z,w=2.2){b(x,.47,z,w,.11,.52,P.wood);b(x,.78,z+.21,w,.24,.085,P.wood);for(const dx of [-1,1])b(x+dx*(w*.5-.22),.24,z,.095,.47,.44,P.navy);block(x,z,w,.55);}
 function plant(x,z,k=1){b(x,.23*k,z,.52*k,.46*k,.51*k,'#bd8b69','plant');b(x,.69*k,z,.09*k,.65*k,.09*k,P.edg,'plant');b(x,1.04*k,z,.56*k,.57*k,.49*k,'#518768','plant');b(x-.17*k,1.21*k,z+.09*k,.34*k,.39*k,.39*k,'#71a175','plant');block(x,z,.51*k,.51*k);}
-function tree(x,z,seed){const k=.89+.09*seed;b(x,1.24*k,z,.32*k,2.55*k,.36*k,'#91684d','plant');b(x,2.72*k,z,2.35*k,1.38*k,2.12*k,'#628b71','plant');b(x-.19,3.54*k,z+.14,1.73*k,.77*k,1.62*k,'#7aa17b','plant');b(x+.71*k,2.93*k,z+.29*k,1.20*k,1.16*k,1.14*k,'#799c72','plant');block(x,z,.4,.4);}
+// Trees share a small palette and collision footprint, not a copied silhouette.
+// The fixed location chooses the crown without mutable random state or save data.
+const crowns=[
+ {height:1.04,width:.93,lean:-.22,shade:'#58836b',leaf:'#719b75',tip:'#88aa7b'},
+ {height:.92,width:1.14,lean:.19,shade:'#668575',leaf:'#80a084',tip:'#99b18e'},
+ {height:1.13,width:.83,lean:.13,shade:'#547d70',leaf:'#74988b',tip:'#89aa99'}
+];
+function tree(x,z,seed){
+ const index=Math.abs(Math.round(x*13)+Math.round(z*17))%crowns.length;
+ const {height,width,lean,shade,leaf,tip}=crowns[index],k=.89+.09*seed,h=k*height,w=k*width;
+ b(x,1.18*h,z,.31*k,2.4*h,.34*k,'#8f7158','plant');
+ for(const side of [-1,1]){
+  b(x+side*.21*w,1.90*h,z,.14*k,.97*h,.16*k,'#96765a','plant');
+  boxes[boxes.length-1].rotZ=-side*.44;
+ }
+ b(x,2.63*h,z,2.23*w,1.40*h,1.81*w,shade,'plant');
+ b(x+lean*w,3.35*h,z+.08*w,1.60*w,1.04*h,1.56*w,leaf,'plant');
+ b(x-.65*w,2.81*h,z-.25*w,1.19*w,1.11*h,1.19*w,leaf,'plant');
+ b(x+.58*w,2.94*h,z+.29*w,1.27*w,1.12*h,1.20*w,tip,'plant');
+ block(x,z,.4,.4);
+}
 const W=13.7,H=3.65,C=2.85,L=42,S=8.4;
 // Courtyard and the main spine. The raised rows of colours suggest a school, not an actual floor plan.
 b(0,-.165,14,39,.2,56,'#9cc393','floor');b(0,-.057,-5.7,33.8,.09,11.4,'#c8c0ab','floor');b(0,-.007,-5.5,5.25,.04,11.1,'#eedbb2','floor');
@@ -127,9 +147,9 @@ b(0,.52,42.15,27.3,.52,.06,'#91aa9e','wall');b(0,3.39,42.15,27.3,.13,.06,'#96b6a
 for(const x of [-9,-3,3,9]){b(x,1.9,42.17,2.64,1.35,.09,'#d6e4dc','wall');for(let i=0;i<5;i++)for(let j=0;j<7;j++)if((i+j)%3!==1)b(x+(j-3)*.32,1.5+i*.19,42.23,.25,.15,.03,['#8ab5a4','#ded0a0','#83a9bf'][(i+j)%3],'wall');}
 room('ogrod-zaciszny','Ogród szkolny (fikcyjny)',0,44.25,39.2,4.5);
 point('ogrod-odpoczynek','rest','Ogród • odpoczynek',0,43.8,1.5,'Fikcyjna zielona strefa przerwy. Odpocznij lub obejdź budynek wirtualną alejką.');
-// Exterior art direction uses an invented blue and cream palette.
+// Exterior art direction uses an invented pine, ochre and limestone palette.
 // This is a new, invented elevation; the openings and all collision footprints stay fictional and unchanged.
-const exterior={cream:'#e3edf0',inset:'#91b3c9',salmon:'#597fa2',base:'#8796aa',white:'#fbf7f0',frame:'#e9e9de',glass:'#a6bac0',roof:'#3e5b72',roofAlt:'#486b83',trim:'#54788e'};
+const exterior={cream:'#eee4d0',inset:'#d1bea0',salmon:'#b47756',base:'#7d958a',white:'#fcf1d9',frame:'#e5d9bb',glass:'#96bab9',roof:'#345b5a',roofAlt:'#527570',trim:'#52756a'};
 function exteriorWindow(x,y,w,h){
   b(x,y,-.134,w+.27,h+.27,.054,exterior.inset,'wall');
   b(x,y,-.178,w,h,.10,exterior.white,'window');
@@ -174,6 +194,33 @@ function windowPlane(s,z,y=1.98){const x=s*(W-.12);b(x,y,z,.12,1.47,1.73,P.navy,
 function littleMap(x,z,s){b(x,1.82,z,2.04,1.29,.085,'#728e9b','board');b(x,1.82,z+s*.065,1.93,1.17,.055,'#b7d5d9','board');for(const [dx,dy,w,h] of [[-.5,.10,.60,.39],[-.12,.28,.46,.31],[.22,.03,.73,.37],[.51,-.14,.36,.25],[-.28,-.35,.23,.28]])b(x+dx,1.82+dy,z+s*.107,w,h,.025,'#82a778','board');}
 function laptop(x,z,s){b(x,.89,z,.43,.045,.53,'#344e5b');b(x+s*.16,1.08,z,.07,.38,.50,'#2d4353');b(x+s*.12,1.09,z,.018,.30,.42,'#89bfc3','light');}
 function lamp(x,z){b(x,H-.10,z,1.70,.10,.35,'#c4c0ac','light');b(x,H-.17,z,1.55,.04,.24,'#fff5cd','light');}
+// A compact subject frieze: abstract ink marks on the actual classroom wall,
+// above head height. Facing the board, the player can recognize the room even
+// before reading a sign. Every stroke is part of the static, batched scenery.
+const friezes={
+ lab:[[-.75,-.18,.05,.38],[-.50,-.1,.05,.54],[-.25,0,.05,.74],[.45,0,.66,.06,.65],[.74,-.08,.06,.42]],
+ lang:[[-.52,0,.75,.32],[-.67,-.18,.16,.16,.78],[.42,.10,.72,.28],[.62,-.08,.14,.15,-.78]],
+ science:[[-.62,.02,.34,.34,.78],[-.11,.02,.64,.06,.32],[.36,.16,.21,.21,.78],[.59,.01,.46,.05,-.56],[.83,-.12,.15,.15,.78]],
+ history:[[-.02,-.02,1.98,.055],[-.77,.08,.065,.30],[-.16,-.11,.065,.23],[.48,.10,.065,.32],[.84,-.09,.065,.18]],
+ tech:[[-.63,.00,.052,.48],[-.48,.215,.32,.052],[-.48,-.215,.32,.052],[0,0,.06,.48,.41],[.58,.00,.052,.48],[.43,.215,.32,.052],[.43,-.215,.32,.052]],
+ art:[[-.62,0,.38,.38,.78],[-.09,0,.28,.46],[.40,-.05,.17,.37],[.70,.03,.13,.54]],
+ map:[[-.65,-.08,.67,.06,.5],[-.13,.02,.51,.06,-.4],[.32,.08,.62,.06,.71],[.70,.17,.28,.06,-.45]]
+};
+function classroomBackdrop(r,zc){
+ const marks=friezes[r.m];if(!marks)return;
+ const s=r.s,x=s*(W-.15),tint={lab:'#b9d1c9',lang:'#e1bcac',science:'#c6d6a6',history:'#e0c999',tech:'#bccdd7',art:'#d7c0d0',map:'#b8d0bc'}[r.m];
+ b(x,2.96,zc,.07,.82,7.92,tint,'wall');
+ b(x-s*.046,2.56,zc,.07,.044,7.92,'#c7ab80','furniture');
+ // Ink and paper over a bold field. Mirror clockwise strokes on the opposite
+ // wall so the motif reads identically from either wing's doorway.
+ b(x-s*.056,2.98,zc,.028,.64,2.76,r.c,'board');
+ for(const [u,v,w,h,ang=0] of marks){
+  b(x-s*.080,2.98+v,zc+s*u,.024,h,w,'#fff0cc','sign');
+  if(ang)boxes[boxes.length-1].rotX=s*ang;
+ }
+ // Suspended acoustic fins follow the outer edge only, clear of the two lamps.
+ for(const dz of [-2.25,0,2.25])b(s*(W-1.10),H-.16,zc+dz,1.60,.14,.11,'#bc9d75','roof');
+}
 function station(r,sub,j){const [id,label]=sub;const z=(r.i+.5)*S+(r.subjects.length===2?(j?1.84:-1.84):0);const x=r.s*(W-2.22);point(id,'lesson',label,x,z,1.77,`${r.label} · przy tym stanowisku rozpoczniesz lekcję: ${label}.`,id);const boardX=r.s*(W-.22);if(r.subjects.length===2){plaque(boardX,1.36,z,-r.s,0,1.43,.32,label,P.white,r.c);} }
 for(const r of spec){
   const {s,c,m}=r,zc=(r.i+.5)*S,z0=r.i*S,x=s*(W+C)/2,ww=W-C,z1=z0+S;
@@ -194,6 +241,7 @@ for(const r of spec){
   if(r.i===4)solid(x,H/2,z1,ww,H,.19,P.milk);
   for(const dz of [-2.86,2.86])windowPlane(s,zc+dz);
   lamp(x,zc-2.30);lamp(x,zc+2.30);
+  classroomBackdrop(r,zc);
   if(m==='food'){
     for(const z of [zc-2.35,zc+2.35]){table(s*6.4,z,1.53,1.13,'#ceb16e');chair(s*7.52,z,s,'#6e9a80');chair(s*5.26,z,-s,'#6e9a80');}
     solid(s*11.83,.54,zc,1.12,1.08,4.0,'#548c7d','furniture');b(s*11.83,1.11,zc,1.25,.12,4.14,'#efe5c8');b(s*11.8,1.68,zc,.56,.11,3.22,P.steel);for(const dz of [-1.38,1.38])b(s*11.85,1.39,zc+dz,.07,.61,.07,P.steel);
@@ -271,7 +319,7 @@ function workshop(id,activitySlug,label,x,z,sx,sz,accent,heading,subheading,desc
   b(x,.019,z,1.09,.013,.88,accent,'floor');b(x,.031,z,1.0,.009,.78,'#e1d8be','floor');
   b(x,.038,z-.32,.91,.008,.035,accent,'floor');
 }
-workshop('warsztat-obwod','circuit','Warsztat obwodów',-6.92,12.6,-6.92,13.92,'#347f84','OBWÓD • 3 V','Symulacja edukacyjna','Otwórz wirtualny model obwodu niskonapięciowego. To symulacja komputerowa, bez podłączania prawdziwych urządzeń.');
+workshop('warsztat-obwod','circuit','Warsztat obwodów',-6.92,12.6,-6.92,13.92,'#347f84','OBWÓD • 12 V','Symulacja edukacyjna','Otwórz wirtualny model obwodu niskonapięciowego. To symulacja komputerowa, bez podłączania prawdziwych urządzeń.');
 // An abstract teaching exhibit: coloured circuit icons fitted to a flat model board; no mains equipment.
 const pcbX=-6.92,pcbZ=13.92;
 b(pcbX,.902,pcbZ,1.00,.035,.43,'#324f49','board');
@@ -282,12 +330,12 @@ b(pcbX-.05,.968,pcbZ+.15,.23,.069,.10,'#b9a776');for(const off of [-.06,.02,.08]
 b(pcbX+.37,.936,pcbZ+.04,.14,.08,.14,'#688b9b');b(pcbX+.37,1.01,pcbZ+.04,.14,.10,.14,'#efd28b','light');
 b(pcbX+.13,.948,pcbZ-.15,.13,.06,.10,'#c7ccb6');b(pcbX+.13,1.01,pcbZ-.15,.05,.058,.10,P.steel);
 // Reading, speaking and numeracy as optional visits in three other rooms.
-workshop('warsztat-czytelnia','library','Warsztat katalogu książek',8.78,35.55,8.78,34.24,'#667d96','KATALOG KSIĄŻEK','Tytuł • Autor • Dział','Odkryj dział czytelniczy i rozwiąż krótkie zadanie z katalogiem biblioteki.');
+workshop('warsztat-czytelnia','library','Warsztat chronologii',8.78,35.55,8.78,34.24,'#667d96','OŚ OPOWIEŚCI','Co po czym?','Ułóż fragmenty historii w kolejności. Szukaj wskazówek, co nastąpiło najpierw, a co z tego wynikło.');
 for(let k=0;k<4;k++){const x=8.78-.33+(k%2)*.34,z=34.24+.07-(k%2)*.18,y=.91+.047*Math.floor(k/2);b(x,y,z,.30,.043,.23,leaf[(k+2)%6]);b(x,y,z+.09,.26,.025,.04,'#f1e5c9');}
 b(9.23,.936,34.26,.19,.075,.29,P.navy);for(let n=0;n<3;n++)b(9.23,.978,34.19+n*.07,.144,.012,.044,'#f0e2c2');
 workshop('warsztat-angielski','english','Warsztat rozmówek angielskich',6.9,4.2,6.9,5.63,'#a46762','ENGLISH • DIALOG','Speaking practice','Rozwiąż krótką interaktywną rozmówkę w języku angielskim, we własnym tempie.');
 for(const off of [-.36,.0,.36]){b(6.9+off,.9,5.69,.29,.021,.27,'#f8eaca');for(let n=0;n<3;n++)b(6.9+off,.914,5.64+n*.045,.19-n*.029,.008,.014,'#9b988b');}b(6.67,.927,5.80,.21,.022,.021,'#cf985b');
-workshop('warsztat-stolowka','canteen','Warsztat zakupów na przerwie',-9.08,35.75,-9.08,34.34,'#a17645','BUDŻET ŚNIADANIA','Planowanie zakupów','Ćwicz dodawanie cen, procenty i planowanie szkolnej przekąski w fikcyjnym bufecie.');
+workshop('warsztat-stolowka','canteen','Warsztat zakupów na przerwie',-9.08,35.75,-9.08,34.34,'#a17645','BUDŻET ŚNIADANIA','Planowanie zakupów','Ułóż zamówienie, zsumuj ceny i oblicz resztę w fikcyjnym bufecie.');
 b(-9.08,.907,34.41,1.06,.045,.36,'#758c91','board');for(const off of [-.43,.43])b(-9.08+off,.934,34.41,.08,.042,.28,'#567788');
 b(-9.24,.961,34.41,.27,.055,.23,'#d5a367');b(-9.24,.995,34.41,.245,.031,.204,'#92a875');b(-9.24,1.024,34.41,.26,.039,.209,'#e4b979');
 b(-8.79,1.008,34.41,.115,.22,.115,'#91bacb');b(-8.79,1.145,34.41,.10,.055,.10,'#47798c');b(-9.58,.953,34.41,.13,.07,.13,'#c8865d');
@@ -540,8 +588,8 @@ conversation('melania','Pani Melania','Wirtualna opiekunka klubu czytelnika',9.0
 // raised render geometry, but a labelled level transition rather than the real school's circulation.
 // A purely decorative asymmetric elevation above the ground facade: the right wing is taller,
 // the left wing lower; both geometry and proportions are invented. The design is generated
-// locally below and mirrored as a cosmetic-only layer. Dark sloping roofs are
-// approximated with thin adjacent strips, supported by the box renderer and not collidable.
+// locally below and mirrored as a cosmetic-only layer. Pitched roof panels and their gables are
+// decorative only and remain outside collision.
 const upperFacadeStart=boxes.length;
 const tallLeft=-13.69,tallRight=4.72,upperBase=3.82,upperTop=7.24;
 const tallMid=(tallLeft+tallRight)/2,tallW=tallRight-tallLeft;
@@ -554,23 +602,54 @@ for(const x of [tallLeft,tallRight]){
   b(x,(upperBase+upperTop)/2,2.65,.20,upperTop-upperBase,5.30,exterior.cream,'wall');
   b(x,upperBase+.12,2.65,.24,.25,5.30,exterior.salmon,'wall');
 }
-// Dark fascia and stepped gable cladding give a coherent triangular silhouette from the courtyard.
-function gableRoof(left,right,base,rise,depth,count){
-  const w=(right-left)/count,cz=depth/2-.43;
-  b((left+right)/2,base-.035,cz,right-left+.30,.16,depth+.20,exterior.roof,'roof');
-  for(let i=0;i<count;i++){
-    const x=left+(i+.5)*w,hh=rise*(1-Math.abs(2*(i+.5)/count-1));
-    if(hh>.035)b(x,base+hh*.5,.02,w+.011,hh,.19,exterior.cream,'wall');
-    b(x,base+hh+.115,cz,w+.026,.22,depth+.06,i%5===0?exterior.roofAlt:exterior.roof,'roof');
-  }
-  b((left+right)/2,base+rise+.12,cz,.17,.19,depth+.18,exterior.roof,'roof');
+// Continuous pitched sheets share a single ridge. Stepped fill is hidden by the
+// front bargeboard, so oblique views no longer expose a staircase of roof edges.
+function gableRoof(left,right,base,rise,depth){
+ const half=(right-left)/2,mid=left+half,cz=depth/2-.43;
+ const angle=Math.atan2(rise,half),slope=Math.hypot(half,rise),front=-.54;
+ b(mid,base-.035,cz,2*half+.30,.16,depth+.20,exterior.roof,'roof');
+ const strips=Math.ceil(2*half/.27),dx=2*half/strips;
+ for(let i=0;i<strips;i++){
+  const x=left+(i+.5)*dx,hh=rise*(1-Math.abs(x-mid)/half);
+  b(x,base+hh*.5,.02,dx,hh,.19,exterior.cream,'wall');
+ }
+ for(const side of [-1,1]){
+  const cx=mid+side*half*.5,cy=base+rise*.5,rotZ=-side*angle;
+  const panel=(z,w,h,d,color)=>{
+   b(cx,cy+.10,z,w,h,d,color,'roof');
+   Object.assign(boxes[boxes.length-1],{rotZ,gableSheet:true});
+  };
+  panel(cz,slope+.16,.17,depth+.13,exterior.roof);
+  panel(front,slope+.19,.21,.10,exterior.roofAlt);
+ }
+ b(mid,base+rise+.12,cz,.17,.19,depth+.18,exterior.roof,'roof');
 }
-gableRoof(tallLeft-.18,tallRight+.18,upperTop,2.00,6.20,52);
-gableRoof(tallRight,13.89,3.77,1.46,5.80,31);
+// An invented sunrise medallion and two horizon lines are the campus signature.
+// Relief is deliberately modelled; it also appears in the offline Canvas renderer.
+function sunrise(x,y){
+ const ochre='#d6a64e';
+ for(let i=0;i<9;i++){
+  const theta=i*Math.PI/8,dx=Math.cos(theta),dy=Math.sin(theta);
+  b(x+.87*dx,y+.87*dy,-.128,.091,.33,.079,ochre,'sign');
+  boxes[boxes.length-1].rotZ=theta-Math.PI/2;
+ }
+ for(let i=0;i<9;i++){
+  const yy=(i+.5)/9;
+  b(x,y+yy*.62,-.13,1.24*Math.sqrt(1-yy*yy),.072,.075,ochre,'sign');
+ }
+ b(x,y-.067,-.145,2.55,.09,.08,exterior.trim,'sign');
+ b(x,y-.219,-.146,1.68,.054,.08,exterior.trim,'sign');
+}
+gableRoof(tallLeft-.18,tallRight+.18,upperTop,2.00,6.20);
+gableRoof(tallRight,13.89,3.77,1.46,5.80);
+sunrise(tallMid,upperTop+.28);
 // A second fictional eave return at the corner of the lower wing and a warmer band over its windows.
 b(9.26,3.54,-.14,8.94,.18,.13,exterior.inset,'wall');
 b(13.71,3.71,2.55,.32,.16,5.52,exterior.roof,'roof');
-for(let i=upperFacadeStart;i<boxes.length;i++)boxes[i].x=rnd(-boxes[i].x);
+for(const box of boxes.slice(upperFacadeStart)){
+ box.x=rnd(-box.x);
+ if(box.rotZ)box.rotZ=-box.rotZ;
+}
 // Forgiving, non-walkable stair visualization by the hall wall. Activate its sign to move upstairs.
 const lowerStair={x:-1.22,z:34.75},stairsCenter=-2.30;
 for(let j=0;j<5;j++){

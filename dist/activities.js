@@ -10,6 +10,14 @@ const info={
  english:{name:"Spotkanie z gościem",subject:"JĘZYK ANGIELSKI • DIALOG"},
  canteen:{name:"Kasa szkolnej stołówki",subject:"MATEMATYKA • BUDŻET"}
 };
+// A short, player-facing skill name for each decision. Training reuses only
+// the missed stages, without granting a second completion or changing XP.
+const skills={
+ circuit:["Napięcie na lampkach","Natężenie prądu","Moc jednej lampki"],
+ library:["Trop z zakładką","Plan wystawy","Relacja z lektury"],
+ english:["Podaj kierunek","Powtórz wskazówkę","Godzina i przybory"],
+ canteen:["Kanapka i napój","Reszta dla grupy","Klasowy budżet"]
+};
 function element(tag,cls,content,parent){
  const e=d.createElement(tag);if(cls)e.className=cls;if(content!==undefined&&content!==null)e.textContent=content;if(parent)parent.append(e);return e;
 }
@@ -227,6 +235,7 @@ function mount(host,slug,options={}){
  if(!host||typeof host.replaceChildren!=="function"||!Object.prototype.hasOwnProperty.call(rounds,slug))return null;
  const stages=rounds[slug],total=stages.length,meta=info[slug];
  let alive=true, index=0, correct=0, settled=false, delivered=false, finished=false, generation=0, listeners=[];
+ let path=stages.map((_,i)=>i),training=false,attempt=[];
  const sec=element("section","practical-workshop");
  sec.dataset.activity=slug;
  host.replaceChildren(sec);
@@ -244,11 +253,13 @@ function mount(host,slug,options={}){
   if(!alive)return;alive=false;clearEvents();sec.remove();
  }
  function header(title,desc){
-  clearEvents();sec.replaceChildren();element("div","eyebrow",meta.subject,sec);element("h2",null,title,sec);element("p","pill",desc,sec);
+  clearEvents();sec.replaceChildren();element("div","eyebrow",meta.subject,sec);
+  const titleEl=element("h2",null,title,sec);titleEl.tabIndex=-1;
+  element("p","pill",desc,sec);return titleEl;
  }
  function showRound(){
   if(!alive)return;settled=false;
-  header(meta.name,"Etap "+(index+1)+" / "+total);
+  const stage=path[index],heading=header(meta.name,(training?"Powtórka":"Etap")+" "+(index+1)+" / "+path.length+" · "+skills[slug][stage]);
   const body=element("div","activity-body",null,sec);
   const feedback=element("div",null,null,sec);feedback.setAttribute("aria-live","polite");
   const controls=element("div","action-row",null,sec);
@@ -256,33 +267,47 @@ function mount(host,slug,options={}){
   button(controls,"Wróć do szkoły","secondary",close);
   const ctx={body,button,answer(ok,why){
    if(!alive||finished||settled)return false;settled=true;if(ok)correct++;
+   attempt.push({stage,ok,why});
    for(const b of body.querySelectorAll("button"))b.disabled=true;
    const panel=element("div","feedback "+(ok?"good":"bad"),null,feedback);element("strong",null,ok?"Brawo!":"Sprawdź rozwiązanie",panel);element("p",null,why,panel);
-   if(index===total-1){
+   if(index===path.length-1){
     next=button(controls,"Zobacz wynik","primary",finish);
    }else{
     next=button(controls,"Następny etap","primary",()=>{index++;showRound();});
    }
    next.focus();return true;
   }};
-  stages[index](ctx);
+  stages[stage](ctx);
+  heading.focus({preventScroll:true});
  }
  function finish(){
-  if(!alive||!settled||finished||index!==total-1)return;finished=true;
-  header(meta.name,"Wynik pracowni");
-  const result=element("div","panel result-card",null,sec);element("h3",null,correct+" / "+total+" ukończonych poprawnie",result);
-  element("p",null,correct===total?"Świetna robota! Wszystkie trzy decyzje były poprawne.":"Każda próba zostawia Ci wyjaśnienie. Wróć do spokojnej powtórki, aby poprawić wynik.",result);
+  if(!alive||!settled||finished||index!==path.length-1)return;finished=true;
+  const heading=header(meta.name,training?"Wynik powtórki":"Wynik pracowni");
+  const result=element("div","panel result-card",null,sec);
+  element("h3",null,"Poprawne odpowiedzi: "+correct+" / "+path.length,result);
+  const missed=attempt.filter(a=>!a.ok).map(a=>a.stage);
+  element("p",null,missed.length?"Możesz wrócić tylko do zadań, które wymagały poprawy. Powtórka nie zmienia pierwszego wyniku ani XP.":"Wszystkie odpowiedzi poprawne. Możesz powtórzyć całą pracownię lub wrócić do szkoły.",result);
+  const ledger=element("ul","workshop-recap",null,result);
+  for(const a of attempt){
+    const row=element("li",null,null,ledger),details=element("details",null,null,row);
+    element("summary",null,(a.ok?"Poprawnie: ":"Do powtórki: ")+skills[slug][a.stage],details);
+    element("p",null,a.why,details);
+  }
   const actions=element("div","action-row",null,sec);
+  if(missed.length)button(actions,"Przećwicz tylko błędy ("+missed.length+")","primary",()=>begin(missed,true));
   button(actions,"Powtórz ćwiczenie","secondary",replay);
-  button(actions,"Wróć do szkoły","primary",close);
-  if(!delivered){
+  button(actions,"Wróć do szkoły",missed.length?"secondary":"primary",close);
+  heading.focus({preventScroll:true});
+  if(!delivered&&!training){
    delivered=true;
    if(typeof options.onComplete==="function")options.onComplete({activity:slug,correct,total});
   }
  }
- function replay(){
-  if(!alive)return;index=0;correct=0;settled=false;finished=false;showRound();
+ function begin(selected,isTraining){
+  if(!alive)return;
+  path=selected;training=isTraining;attempt=[];index=0;correct=0;settled=false;finished=false;showRound();
  }
+ function replay(){begin(stages.map((_,i)=>i),false);}
  showRound();
  return {destroy,replay,slug};
 }

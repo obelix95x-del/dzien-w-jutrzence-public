@@ -1,0 +1,20 @@
+// Separate processes keep the global-window fixtures isolated. No npm install required.
+const { readdirSync } = require('node:fs');
+const { resolve } = require('node:path');
+const { spawnSync } = require('node:child_process');
+const root = resolve(__dirname, '..');
+const suites = readdirSync(resolve(root, 'tests'))
+  .filter(name => name.endsWith('.cjs') && !['qa-browser.cjs', 'ui-journal-flow.cjs'].includes(name)).sort();
+let failures = 0;
+for (const name of suites) {
+  const start = Date.now();
+  const result = spawnSync(process.execPath, [resolve(root, 'tests', name)], {
+    cwd: root, encoding: 'utf8', timeout: 240_000, maxBuffer: 8 * 1024 * 1024,
+  });
+  if (result.status !== 0 || result.error) {
+    console.error(`FAIL ${name}\n`, result.error || result.signal || '', result.stdout, result.stderr);
+    failures++;
+  } else console.log(`PASS ${name} (${((Date.now() - start) / 1000).toFixed(1)}s)`);
+}
+console.log(`${suites.length - failures}/${suites.length} suites passed`);
+process.exitCode = failures ? 1 : 0;

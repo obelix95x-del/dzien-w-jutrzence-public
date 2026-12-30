@@ -6,19 +6,21 @@
     let ctx=null,master=null,noise=null,muted=!!options.muted;
     let volume=typeof options.volume==='number'&&Number.isFinite(options.volume)?Math.max(0,Math.min(1,options.volume)):.75;
     const active=new Set(),last=Object.create(null),supported=typeof Context==='function';
+    const VOICE_LIMIT=24;
     const disconnect=node=>{try{node?.disconnect();}catch(_){}};
     function getStatus(){return {available:supported,state:ctx?.state||(supported?'locked':'unsupported'),muted,volume};}
     function updateMaster(){
       if(!master||!ctx)return;
       const p=master.gain,value=muted?0:volume;
-      try{p.cancelScheduledValues(ctx.currentTime);p.setValueAtTime(value,ctx.currentTime);}catch(_){try{p.value=value;}catch(__){}}
+      try{p.cancelScheduledValues(ctx.currentTime);if(muted||value===0)p.setValueAtTime(0,ctx.currentTime);else if(typeof p.setTargetAtTime==='function')p.setTargetAtTime(value,ctx.currentTime,.015);else p.setValueAtTime(value,ctx.currentTime);}catch(_){try{p.value=value;}catch(__){}}
     }
     function ensure(){
       if(ctx&&ctx.state!=='closed'&&master)return true;
       if(!supported)return false;
+      stopAll();disconnect(master);ctx=null;master=null;noise=null;
       try{
         ctx=new Context();
-        master=ctx.createGain();master.connect(ctx.destination);
+        master=ctx.createGain();master.gain.value=muted?0:volume;master.connect(ctx.destination);
         noise=null;for(const k of Object.keys(last))delete last[k];
         updateMaster();return true;
       }catch(_){
@@ -29,9 +31,10 @@
     // Call directly inside a trusted click, pointerdown or keydown; resume() is
     // invoked synchronously, before any Promise boundary.
     function unlock(){
-      if(!ensure())return Promise.resolve(false);
-      if(ctx.state==='running')return Promise.resolve(true);
-      try{return Promise.resolve(ctx.resume()).then(()=>ctx?.state==='running',()=>false);}
+      if(muted||volume===0||!ensure())return Promise.resolve(false);
+      const current=ctx;
+      if(current.state==='running')return Promise.resolve(true);
+      try{return Promise.resolve(current.resume()).then(()=>ctx===current&&!muted&&volume>0&&current.state==='running',()=>false);}
       catch(_){return Promise.resolve(false);}
     }
     function stopAll(){
@@ -39,6 +42,12 @@
         try{h.source.stop();}catch(_){}
         h.cleanup();
       }
+    }
+    function silence(){stopAll();}
+    function dispose(){
+      silence();disconnect(master);const current=ctx;ctx=null;master=null;noise=null;
+      if(current&&current.state!=='closed'){try{return Promise.resolve(current.close()).then(()=>true,()=>false);}catch(_){return Promise.resolve(false);}}
+      return Promise.resolve(true);
     }
     function setMuted(value){muted=!!value;updateMaster();if(muted)stopAll();return muted;}
     function setVolume(value){if(typeof value==='number'&&Number.isFinite(value))volume=Math.max(0,Math.min(1,value));updateMaster();if(volume===0)stopAll();return volume;}
@@ -87,11 +96,12 @@
     const intervals={bell:.48,correct:.09,wrong:.09,interaction:.055,page:.11,stepIndoor:.12,stepOutdoor:.12,test:.25,water:.7,flush:1.0,gurgle:1.0,ambienceOutdoor:4,ambienceHall:4,ambienceClass:4};
     function play(kind){
       if(typeof kind!=='string')return false;
-      kind=aliases[kind]||kind;
+      kind=Object.prototype.hasOwnProperty.call(aliases,kind)?aliases[kind]:kind;
       if(!Object.prototype.hasOwnProperty.call(intervals,kind)||muted||volume===0||!ctx||ctx.state!=='running'||!master)return false;
       const now=ctx.currentTime;
       const key=kind.startsWith('step')?'footstep':kind;
-      if(active.size>22||(last[key]!==undefined&&now-last[key]<intervals[kind]))return false;
+      const needed=kind==='bell'?9:kind==='gurgle'?3:['test','stepIndoor','stepOutdoor','water','flush','ambienceOutdoor','ambienceHall','ambienceClass'].includes(kind)?2:1;
+      if(active.size+needed>VOICE_LIMIT||(last[key]!==undefined&&now-last[key]<intervals[kind]))return false;
       last[key]=now;
       const at=now+.008;
       try{
@@ -120,7 +130,7 @@
         return true;
       }catch(_){return false;}
     }
-    return {unlock,setMuted,setVolume,getStatus,play};
+    return {unlock,setMuted,setVolume,getStatus,play,silence,dispose};
   }
   root.SchoolAudio=Object.freeze({create});
 })(typeof window!=='undefined'?window:globalThis);

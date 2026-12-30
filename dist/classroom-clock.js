@@ -10,7 +10,8 @@
   ]);
   let sum=0;const boundaries=phases.map(p=>sum+=p.durationMs),totalMs=sum;
   function create(options={}){
-    const now=typeof options?.now==='function'?options.now:Date.now;
+    const now=typeof options?.now==='function'?options.now:
+      typeof root.performance?.now==='function'?()=>root.performance.now():Date.now;
     const rate=[1,3,9].includes(options?.rate)?options.rate:1;
     let elapsedMs=0,skippedMs=0,positionMs=0,started=false,running=false,anchor=null;
     const done=()=>started&&positionMs>=totalMs;
@@ -19,7 +20,7 @@
       if(!running||done())return;
       const t=readTime();if(t===null)return;
       if(anchor===null){anchor=t;return;}
-      if(t<anchor){anchor=t;return;} // a clock correction never adds negative study time
+      if(t<=anchor)return; // A rollback must not credit the same interval twice.
       const delta=Math.min((totalMs-positionMs)/rate,t-anchor);
       anchor=t;elapsedMs+=delta;positionMs=Math.min(totalMs,positionMs+delta*rate);
       if(done()){running=false;anchor=null;}

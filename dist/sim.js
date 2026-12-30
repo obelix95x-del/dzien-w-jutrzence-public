@@ -56,6 +56,7 @@
     ['dayGoals','Dzień z dobrym rytmem','Ukończ trzy opcjonalne cele podczas jednego dnia.']
   ];
   const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const knownSubject=id=>typeof id==='string'&&own(labels,id);
   const integer=(n,min,max,def)=>Number.isSafeInteger(n)&&n>=min&&n<=max?n:def;
   const validId=s=>typeof s==='string' && s.length>0 && s.length<=120&&!/[\x00-\x1f]/.test(s);
   const validNPC=id=>typeof id==='string' && /^[a-zA-Z0-9._:-]{1,80}$/.test(id);
@@ -78,7 +79,7 @@
     return out;
   }
   function buildEntry(i,day,period){
-    if (!i || !own(labels,i.subject) || !validId(i.lessonId))return null;
+    if (!i || !knownSubject(i.subject) || !validId(i.lessonId))return null;
     const t=integer(i.total,1,10000,0), c=integer(i.correct,0,t,-1);
     if(!t||c<0)return null;
     return {day,period,subject:i.subject,lessonId:i.lessonId,correct:c,total:t,grade:grade(c,t),xpEarned:5+Math.round(20*c/t)};
@@ -102,16 +103,33 @@
       }
     }
   }
-  function cleanEvidence(h,key,n){
-    if(!h||typeof h!=='object'||Array.isArray(h)||!own(labels,h.subject)||!validId(h.lessonId)||key!==reviewKey(h.subject,h.lessonId)||
+  // Validate imported evidence in O(records + topics). A full scan per topic
+  // used to make even legitimate long-running journals expensive to open.
+  function evidenceIndex(n){
+    const lessons=new Set(),homework=new Set(),firstDay=new Map();
+    for(const g of n.grades){
+      lessons.add(JSON.stringify([g.subject,g.lessonId,g.day,g.correct,g.total]));
+      const topic=reviewKey(g.subject,g.lessonId);
+      firstDay.set(topic,Math.min(firstDay.get(topic)??Infinity,g.day));
+    }
+    for(const h of Object.values(n.homework))if(h.done){
+      homework.add(JSON.stringify([h.subject,h.lessonId,h.completedDay,h.correct,h.total]));
+    }
+    return {lessons,homework,firstDay};
+  }
+  function cleanEvidence(h,key,n,index){
+    if(!h||typeof h!=='object'||Array.isArray(h)||!knownSubject(h.subject)||!validId(h.lessonId)||key!==reviewKey(h.subject,h.lessonId)||
       !integer(h.day,1,n.day,0)||!['lesson','homework','practice'].includes(h.source))return null;
     const total=integer(h.total,1,10000,0),correct=integer(h.correct,0,total,-1);
     if(!total||correct<0)return null;
     const candidate=n.reviewEvidence[key];
     if(!candidate||candidate.day>h.day)return null;
-    if(h.source==='lesson'&&!n.grades.some(g=>g.subject===h.subject&&g.lessonId===h.lessonId&&g.day===h.day&&g.correct===correct&&g.total===total))return null;
-    if(h.source==='homework'&&!Object.values(n.homework).some(x=>x.done&&x.subject===h.subject&&x.lessonId===h.lessonId&&x.completedDay===h.day&&x.correct===correct&&x.total===total))return null;
-    if(h.source==='practice'&&!n.grades.some(g=>g.subject===h.subject&&g.lessonId===h.lessonId&&g.day<=h.day))return null;
+    if(h.source==='practice'){
+      if(!(index.firstDay.get(key)<=h.day))return null;
+    }else{
+      const history=h.source==='lesson'?index.lessons:index.homework;
+      if(!history.has(JSON.stringify([h.subject,h.lessonId,h.day,correct,total])))return null;
+    }
     return evidence(h.subject,h.lessonId,h.source,h.day,correct,total);
   }
   function clean(raw){
@@ -127,7 +145,9 @@
     const gradedSubject=new Set();
     for(const g of (Array.isArray(r.grades)?r.grades:[])){
       if(!g||!integer(g.day,1,n.day,0))continue;
-      const e=buildEntry(g,g.day,integer(g.period,0,4,0));if(!e)continue;
+      const period=g.period===undefined?0:integer(g.period,0,4,-1);
+      if(period<0)continue;
+      const e=buildEntry(g,g.day,period);if(!e)continue;
       const k=slot(e.day,e.subject,e.lessonId);if(own(n.completed,k))continue;
       n.grades.push(e);n.completed[k]=true;n.xp+=e.xpEarned;gradedSubject.add(e.day+'|'+e.subject);
     }
@@ -164,9 +184,28 @@
       if(h){n.homework[k]=h;if(h.done)n.xp+=HOMEWORK_XP;}
     }
     latestEvidence(n);
-    for(const k of Object.keys(r.reviewEvidence||{})){
-      const e=cleanEvidence(r.reviewEvidence[k],k,n);
+    const evidenceKeys=Object.keys(r.reviewEvidence||{}), index=evidenceKeys.length?evidenceIndex(n):null;
+    for(const k of evidenceKeys){
+      const e=cleanEvidence(r.reviewEvidence[k],k,n,index);
       if(e)n.reviewEvidence[k]=e;
+    }
+    return n;
+  }
+  // Legacy saves may lack optional maps. If a map *is* present and a real
+  // record cannot be reconstructed, keep the original local bytes for recovery.
+  function readLocal(text){
+    const raw=JSON.parse(text),n=clean(raw);
+    if(!n)return null;
+    const r=own(raw,'state')?raw.state:raw;
+    if(!r||Array.isArray(r)||typeof r!=='object'||
+       (raw.version!==undefined&&r.version!==undefined&&raw.version!==r.version))return null;
+    if(own(r,'grades')&&(!Array.isArray(r.grades)||r.grades.length!==n.grades.length))return null;
+    for(const field of ['activities','attendance','breakActivities','breakVisits','npcVisits','homework','reviewEvidence']){
+      if(!own(r,field))continue;
+      if(!r[field]||typeof r[field]!=='object'||Array.isArray(r[field]))return null;
+      for(const k of Object.keys(r[field])){
+        if(!own(n[field],k)||(field==='reviewEvidence'&&!sameEvidence(r[field][k],n[field][k])))return null;
+      }
     }
     return n;
   }
@@ -220,29 +259,65 @@
       if(c&&ids.includes(c.subject))return {phase:'teaching',activeSubject:c.subject,label:'Aktywna lekcja w grze: '+c.title+'.'};
       return {phase:'available',activeSubject:null,label:c?'W planie gry jest teraz inna lekcja: '+c.title+'.':'Brak aktywnej lekcji w grze.'};
     }
-    function save(){
-      try{if(!storage||typeof storage.setItem!=='function')throw 0;
-        storage.setItem(KEY,JSON.stringify(s));persistence='saved';return true;
+    // The local slot is shared by tabs. Never replace a newer-format save, or
+    // a snapshot changed since this instance read it. This is optimistic (the
+    // synchronous Storage API has no compare-and-swap), not a transaction.
+    let observed=null, protectedSave=false,pendingText=null;
+    const readSlot=key=>storage.getItem(key)??null;
+    function remember(){return {current:readSlot(KEY),legacy:readSlot(PREV)};}
+    function unchanged(){
+      if(!observed||!storage)return false;
+      const snapshot=remember();
+      // A store may commit before reporting an exception, or a read-back
+      // may temporarily fail. Adopt ONLY the exact candidate we last wrote.
+      if(pendingText!==null&&snapshot.current===pendingText){
+        observed.current=pendingText;protectedSave=false;
+      }
+      pendingText=null;
+      return observed.current===snapshot.current&&(observed.current!==null||observed.legacy===snapshot.legacy);
+    }
+    function mayWrite(replaceProtected=false){
+      if(!observed){persistence='unavailable';return false;}
+      if(!unchanged()){persistence='conflict';return false;}
+      if(protectedSave&&!replaceProtected){persistence='protected';return false;}
+      return true;
+    }
+    function persist(replaceProtected=false){
+      try{
+        if(!mayWrite(replaceProtected))return false;
+        const text=JSON.stringify(s);
+        if(observed.current!==text){
+          pendingText=text;
+          storage.setItem(KEY,text);
+          if(readSlot(KEY)!==text){pendingText=null;persistence='conflict';return false;}
+          observed.current=text;pendingText=null;
+        }
+        protectedSave=false;persistence='saved';return true;
       }catch(_){persistence='unavailable';return false;}
     }
+    function save(){return persist(false);}
     function load(){
       try{
-        if(!storage||typeof storage.getItem!=='function')throw 0;
-        let found=false;
-        for(const key of [KEY,PREV]){
-          const txt=storage.getItem(key);if(!txt)continue;found=true;
-          let n=null;try{n=clean(JSON.parse(txt));}catch(_){}
-          if(n){s=n;persistence='saved';if(key===PREV && save())try{storage.removeItem(PREV);}catch(_){}return true;}
-        }
-        persistence=found?'invalid':'empty';return false;
-      }catch(_){persistence='unavailable';return false;}
+        observed=remember();protectedSave=false;pendingText=null;
+        const legacy=observed.current===null,text=legacy?observed.legacy:observed.current;
+        if(text===null){s=fresh();persistence='empty';return false;}
+        // Preserve the original bytes instead of silently falling through to
+        // an older key and replacing unreadable progress on the next pagehide.
+        let n=null;try{n=readLocal(text);}catch(_){}
+        if(!n){protectedSave=true;persistence='protected';return false;}
+        s=n;persistence='saved';
+        // Keep the existing v1 backup during migration. Only an explicit reset
+        // removes it; failure to save the migrated v2 never destroys the v1.
+        if(legacy)save();
+        return true;
+      }catch(_){observed=null;persistence='unavailable';return false;}
     }
     // A portable backup carries game progress only, never settings, host paths,
     // device data or caller data. The caller must ask before replacing progress.
     function exportSave(){
       const n=clean(s);return n?JSON.stringify(n,null,2):'';
     }
-    function importSave(json){
+    function importSave(json,options={}){
       const fail=reason=>({ok:false,reason});
       if(typeof json!=='string'||!json.length||json.length>10000000)return fail('invalid-file');
       let raw;try{raw=JSON.parse(json);}catch(_){return fail('invalid-json');}
@@ -265,8 +340,13 @@
       if(r.reviewEvidence)for(const k of Object.keys(r.reviewEvidence)){
         if(!sameEvidence(r.reviewEvidence[k],n.reviewEvidence[k]))return fail('invalid-progress');
       }
+      // Confirmed replacement is scoped to the exact snapshot read at load.
+      // It never wins over an intervening write by another tab.
+      try{
+        if(observed&&!mayWrite(options?.replaceProtected===true))return fail(persistence);
+      }catch(_){persistence='unavailable';}
       s=n;
-      const persisted=save();
+      const persisted=persist(options?.replaceProtected===true);
       return {ok:true,persisted,day:s.day,period:s.period,phase:s.phase};
     }
     function getDailyGoals(day=s.day){
@@ -366,13 +446,13 @@
       const catalog=Array.isArray(root.SchoolLessons?.subjects)?root.SchoolLessons.subjects:null;
       const subjects=new Map();
       const add=(id,label,lessons)=>{
-        if(!own(labels,id)||subjects.has(id))return;
+        if(!knownSubject(id)||subjects.has(id))return;
         subjects.set(id,{subject:id,label,lessons,attempted:new Set(),gradeCount:0,gradeSum:0,best:null,
           needsReview:0,homeworkAssigned:0,homeworkCompleted:0});
       };
       if(catalog){
         for(const c of catalog){
-          if(!c||!own(labels,c.id))continue;
+          if(!c||!knownSubject(c.id))continue;
           const ids=new Set((Array.isArray(c.lessons)?c.lessons:[]).filter(l=>l&&validId(l.id)).map(l=>l.id));
           add(c.id,typeof c.label==='string'&&c.label?c.label:labels[c.id],ids);
         }
@@ -438,7 +518,7 @@
     function startDay(){if(s.phase==='done'&&s.day<1000000){s.day++;s.period=0;s.phase='lesson';}save();return current();}
     function setMode(mode){if(mode==='school'||mode==='free'){s.mode=mode;save();}return s.mode;}
     function markActivity(kind,npcId){
-      if(!own(activities,kind))return {xpEarned:0,newlyCompleted:false,message:'Rozejrzyj się po szkole.'};
+      if(typeof kind!=='string'||!own(activities,kind))return {xpEarned:0,newlyCompleted:false,message:'Rozejrzyj się po szkole.'};
       const k=s.day+'|'+kind,newlyCompleted=!own(s.activities,k),duringBreak=s.mode==='school'&&s.phase==='break'&&breakKinds.includes(kind),
         newBreak=duringBreak&&!own(s.breakActivities,k),breakSlot=s.day+'|'+s.period,newBreakVisit=duringBreak&&!own(s.breakVisits,breakSlot);
       let newlyVisited=false;
@@ -462,7 +542,24 @@
       return res;
     }
     function reset(){
-      s=fresh();try{if(!storage)throw 0;storage.removeItem(KEY);storage.removeItem(PREV);persistence='empty';}catch(_){persistence='unavailable';}
+      try{
+        if(!mayWrite())return current();
+        // Remove the known legacy copy first, so a failed deletion can never
+        // resurrect older progress on the next launch.
+        if(readSlot(PREV)!==observed.legacy){persistence='conflict';return current();}
+        if(observed.legacy!==null){
+          storage.removeItem(PREV);
+          if(readSlot(PREV)!==null){persistence='conflict';return current();}
+          observed.legacy=null;
+        }
+        if(!unchanged()){persistence='conflict';return current();}
+        if(observed.current!==null){
+          storage.removeItem(KEY);
+          if(readSlot(KEY)!==null){persistence='conflict';return current();}
+          observed.current=null;
+        }
+        s=fresh();persistence='empty';
+      }catch(_){persistence='unavailable';}
       return current();
     }
     load();

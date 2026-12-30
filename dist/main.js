@@ -6,7 +6,7 @@ if(!world||!lessons||!window.SchoolRenderer||!window.SchoolPlayer||!window.Schoo
  const e=$("start-screen")||document.body; const p=document.createElement("p");p.textContent="Nie udało się załadować wszystkich modułów gry. Odśwież stronę.";e.appendChild(p);return;
 }
 const canvas=$("game"), sim=window.SchoolSim.create();
-const subj=id=>lessons.subjects.find(x=>x.id===id);
+const subj=id=>lessons.getSubject?lessons.getSubject(id):lessons.subjects.find(x=>x.id===id);
 const label=id=>subj(id)?.label||id||"Przerwa";
 const safe=(x)=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const facultyText=id=>(faculty?.forSubject(id)||[]).map(t=>t.name).join(" · ");
@@ -21,10 +21,19 @@ function facultyDirectory(){
  return '<section class="faculty-section" aria-label="Kadra szkoły"><h3 id="journal-faculty" tabindex="-1">Kadra i przedmioty</h3><div id="teacher-shortcuts" class="action-row"></div><p class="source-note">Fikcyjna kadra i przedmioty w grze. Wszystkie osoby, harmonogramy, wygląd i zachowania są wymyślone.</p><div class="faculty-grid">'+roles+'</div><details><summary>Fikcyjne grono pedagogiczne ('+faculty.staff.length+')</summary><div class="faculty-grid">'+people+'</div></details></section>';
 }
 const button=(txt,fn,classes="secondary",parent)=>{const b=document.createElement("button");b.type="button";b.className=classes;b.textContent=txt;b.addEventListener("click",fn);if(parent)parent.appendChild(b);return b;};
-let running=false,modal=null,activeLesson=null,quest=null,toastTimer,focusReturn=null,rendered=false,last=performance.now(),lastHUD=0,selectedTarget=null,gymWorkshop=null;
+let running=false,modal=null,activeLesson=null,quest=null,toastTimer,rendered=false,last=performance.now(),lastHUD=0,selectedTarget=null,gymWorkshop=null;
+let animationFrame=null,modalOpener=null;
 let floorTimer, classroomSession=null, classroomTimer=null;
-let muted=false,soundVolume=.75,ambientSound=true,voiceAnnouncements=false,classroomRate=9,autoAdvance=false,controlPrefs={},qualityPrefs="balanced",motionPrefs=null,poseCache=null,lastPoseSave=0;
-try {const s=JSON.parse(localStorage.getItem("jutrzenkaOptions")||"{}");muted=!!s.muted;ambientSound=s.ambientSound!==false;voiceAnnouncements=s.voiceAnnouncements===true;classroomRate=[1,3,9].includes(s.classroomRate)?s.classroomRate:9;soundVolume=Number.isFinite(s.soundVolume)?Math.max(0,Math.min(1,s.soundVolume)):.75;autoAdvance=!!s.autoAdvance;controlPrefs=typeof s.controls==="object"&&s.controls?s.controls:{};qualityPrefs=["eco","balanced","high"].includes(s.quality)?s.quality:"balanced";motionPrefs=typeof s.reducedMotion==="boolean"?s.reducedMotion:null;poseCache=JSON.parse(localStorage.getItem("jutrzenkaPose")||"null");}catch{}
+let muted=false,soundVolume=.75,ambientSound=true,voiceAnnouncements=false,classroomRate=9,autoAdvance=false,controlPrefs={},qualityPrefs="balanced",motionPrefs=null,poseCache=null,poseSnapshot=null,poseProtected=false,lastPoseSave=0;
+try {const s=JSON.parse(localStorage.getItem("jutrzenkaOptions")||"{}");muted=!!s.muted;ambientSound=s.ambientSound!==false;voiceAnnouncements=s.voiceAnnouncements===true;classroomRate=[1,3,9].includes(s.classroomRate)?s.classroomRate:9;soundVolume=Number.isFinite(s.soundVolume)?Math.max(0,Math.min(1,s.soundVolume)):.75;autoAdvance=!!s.autoAdvance;controlPrefs=typeof s.controls==="object"&&s.controls?s.controls:{};qualityPrefs=["eco","balanced","high"].includes(s.quality)?s.quality:"balanced";motionPrefs=typeof s.reducedMotion==="boolean"?s.reducedMotion:null;}catch{}
+try{
+ poseSnapshot=localStorage.getItem("jutrzenkaPose");
+ if(poseSnapshot!==null){
+  const stored=JSON.parse(poseSnapshot);
+  if(stored&&Number.isFinite(stored.x)&&Number.isFinite(stored.z))poseCache=stored;
+  else poseProtected=true;
+ }
+}catch{poseProtected=true;}
 function prefs(){try{localStorage.setItem("jutrzenkaOptions",JSON.stringify({muted,soundVolume,ambientSound,voiceAnnouncements,classroomRate,autoAdvance,controls:controlPrefs,quality:qualityPrefs,reducedMotion:motionPrefs}));}catch{}}
 const sound=window.SchoolAudio?.create?.();
 sound?.setMuted(muted);sound?.setVolume(soundVolume);
@@ -62,14 +71,40 @@ function toast(text){const el=$("toast");el.textContent=text;el.hidden=false;cle
 let renderer;
 try {renderer=SchoolRenderer.create(canvas,world);}catch(error){console.error(error);toast("Nie udało się uruchomić grafiki 3D.");return;}
 const canInput=()=>running&&!modal;
-const player=SchoolPlayer.create(canvas,world,{onInteract:interact,onPause:()=>{if(!running)return;if(modal)closeModal();else showMenu();},onToast:toast,canInput});
+const player=SchoolPlayer.create(canvas,world,{onInteract:interact,onMap:()=>showMenu("atlas"),onPause:()=>{if(!running)return;if(modal)closeModal();else showMenu();},onToast:toast,canInput});
 player.setSettings?.(controlPrefs);
 renderer.setQuality?.(qualityPrefs);
 renderer.setReducedMotion?.(motionPrefs);
 player.setReducedMotion?.(motionPrefs);
 if(sim.persistence==="saved"&&poseCache)player.restorePose?.(poseCache);
-function savePose(){if(!running||!player.getPose)return;try{localStorage.setItem("jutrzenkaPose",JSON.stringify(player.getPose()));}catch{}}
-function saveProgress(){sim.save();savePose();}
+const SAVE_WARNINGS = Object.freeze({
+ protected: "Istniejący zapis jest nieczytelny lub pochodzi z nowszej wersji. Nie nadpiszemy go. Możesz grać bez zapisu.",
+ conflict: "W innej karcie zmienił się zapis. Pobierz kopię tej sesji w ustawieniach dziennika, a następnie odśwież stronę.",
+ unavailable: "Pamięć przeglądarki jest niedostępna. Możesz grać w tej sesji i pobrać jej kopię w ustawieniach dziennika."
+});
+function updateSaveStatus(){
+ const warning=SAVE_WARNINGS[sim.persistence]||"";
+ for(const id of ["start-save-status","journal-save-status","lesson-save-status","hud-save-status"]){
+  const node=$(id);if(!node)continue;
+  const text=id==="hud-save-status"&&warning?"Bez zapisu · sprawdź dziennik":warning;
+  if(node.textContent!==text)node.textContent=text;
+  if(node.hidden!==!warning)node.hidden=!warning;
+ }
+}
+function savePose(){
+ if(!running||poseProtected||sim.persistence!=="saved"||!player.getPose)return;
+ try{
+  // Don't roll the camera back after a different tab has moved it.
+  if(localStorage.getItem("jutrzenkaPose")!==poseSnapshot)return;
+  const next=JSON.stringify(player.getPose());
+  if(next!==poseSnapshot){
+   localStorage.setItem("jutrzenkaPose",next);
+   if(localStorage.getItem("jutrzenkaPose")===next)poseSnapshot=next;
+   else poseProtected=true;
+  }
+ }catch{/* Session progress still works without a durable camera pose. */}
+}
+function saveProgress(){if(!running)return;if(sim.save())savePose();updateSaveStatus();}
 
 function phase(){return sim.state.phase;}
 function current(){return sim.current();}
@@ -79,14 +114,20 @@ function floorID(){const p=player.camera;return (world.floorZones||[]).find(f=>p
 function floorName(id=floorID()){return (world.floorZones||[]).find(f=>f.id===id)?.label||(id===1?"Piętro 1":"Parter");}
 function locationText(){const p=player.camera,play=world.interactables.find(i=>i.kind==="playground");if(play&&floorID()===0&&Math.hypot(p.x-play.x,p.z-play.z)<=play.radius+1.5)return "Plac zabaw";const r=currentRoom();if(r)return r.label;return floorID()===0&&p.z<0?"Dziedziniec":"Korytarz";}
 function showScreen(){
- $("start-screen").hidden=!(!running);
+ $("start-screen").hidden=running;
+ canvas.inert=!running||!!modal; $("hud").inert=!!modal;
+ updateSaveStatus();
  $("hud").hidden=!running;
  const isTouch=matchMedia("(pointer:coarse)").matches||navigator.maxTouchPoints>0;
  $("touch-pad").hidden=!(running&&!modal&&isTouch);
- if(!running){$("interact-hint").hidden=true;const st=sim.getStats();$("continue-btn").hidden=!(st.completedCount||st.xp||sim.state.day>1||sim.state.period>0||sim.persistence==="saved");$("start-btn").hidden=!$("continue-btn").hidden;}
+ if(!running){$("interact-hint").hidden=true;const st=sim.getStats();$("continue-btn").hidden=!(st.completedCount||st.xp||sim.state.day>1||sim.state.period>0||sim.persistence==="saved");$("start-btn").hidden=!$("continue-btn").hidden;
+ const c=current(),s=sim.state,isSaved=!$("continue-btn").hidden;
+ $("brief-eyebrow").textContent=(isSaved?"KONTYNUACJA":"TWÓJ PLAN DNIA")+" / DZIEŃ "+s.day;
+ $("brief-title").textContent=s.mode==="free"?"Swobodne zwiedzanie":phase()==="done"?"Dzień zakończony":phase()==="break"?"Przerwa":(c?.time?c.time+" · ":"")+label(c?.subject);}
 }
 function updateHUD(){
  if(!running)return;
+ updateSaveStatus();
  const s=sim.state,c=current();
  renderer.setDaylight?.(s.mode==="free"?"10:30":c?.time||"12:35");
  player.setTeachingSubject?.(s.mode==="school"&&phase()==="lesson"?c?.subject||null:null);
@@ -117,11 +158,25 @@ function updateHUD(){
 }
 function releasePointer(){try{if(document.pointerLockElement)document.exitPointerLock();}catch{}}
 function disposeWorkshop(){gymWorkshop?.destroy();gymWorkshop=null;}
-function showModal(which){if(!running)return;disposeClassroom();disposeWorkshop();clearTimeout(toastTimer);$("toast").hidden=true;player.clearInput?.();releasePointer();focusReturn=document.activeElement;modal=which;$("lesson-modal").hidden=which!=="lesson";$("menu-modal").hidden=which!=="menu";$("interact-hint").hidden=true;showScreen();requestAnimationFrame(()=>$(which==="lesson"?"close-lesson":"close-menu")?.focus({preventScroll:true}));}
-function closeModal(){if(!modal)return;disposeClassroom();disposeWorkshop();player.clearInput?.();modal=null;$("lesson-modal").hidden=true;$("menu-modal").hidden=true;activeLesson=null;quest=null;showScreen();updateHUD();canvas.focus({preventScroll:true});}
-function go(mode){activateSound();running=true;sim.setMode(mode);showScreen();canvas.focus({preventScroll:true});updateHUD();toast(mode==="free"?"Swobodna eksploracja. Wybierz zajęcia w dowolnej sali.":phase()==="break"?"Witaj ponownie, Gracz! Trwa przerwa.":phase()==="done"?"Dzień zakończony. Możesz rozpocząć kolejny w dzienniku.":"Witaj, Gracz! Kieruj się na kolejną lekcję.");chime("bell");}
+function showModal(which){
+ if(!running)return;
+ disposeClassroom();disposeWorkshop();clearTimeout(toastTimer);
+ $("toast").hidden=true;player.clearInput?.();releasePointer();
+ if(!modal)modalOpener=document.activeElement;
+ modal=which;player.update(0,false);
+ $("lesson-modal").hidden=which!=="lesson";$("menu-modal").hidden=which!=="menu";
+ $("interact-hint").hidden=true;showScreen();
+ const dialog=$(which==="menu"?"menu-modal":"lesson-modal");
+ dialog.querySelector(".paper-body").scrollTop=0;
+ requestAnimationFrame(()=>{
+  if(modal===which&&!dialog.contains(document.activeElement))
+   $(which==="lesson"?"close-lesson":"close-menu")?.focus({preventScroll:true});
+ });
+}
+function closeModal(restoreOpener=false){if(!modal)return;disposeClassroom();disposeWorkshop();player.clearInput?.();modal=null;$("lesson-modal").hidden=true;$("menu-modal").hidden=true;activeLesson=null;quest=null;showScreen();requestFrame();updateHUD();const dest=restoreOpener===true&&modalOpener?.isConnected&&modalOpener.getClientRects().length?modalOpener:canvas;modalOpener=null;dest.focus({preventScroll:true});}
+function go(mode){activateSound();running=true;sim.setMode(mode);showScreen();requestFrame();canvas.focus({preventScroll:true});updateHUD();toast(mode==="free"?"Swobodna eksploracja. Wybierz zajęcia w dowolnej sali.":phase()==="break"?"Witaj ponownie, Gracz! Trwa przerwa.":phase()==="done"?"Dzień zakończony. Możesz rozpocząć kolejny w dzienniku.":"Witaj, Gracz! Kieruj się na kolejną lekcję.");chime("bell");}
 function enterSchool(){go("school");}
-function showFacade(){if(modal)closeModal();if(!running)go(sim.state.mode||"school");const restored=player.restorePose?.({x:0,z:-10.65,yaw:0,pitch:.25});if(!restored?.restored)player.setRoom(0,-10.65,0);selectedTarget=null;rendered=false;updateHUD();saveProgress();toast("Autorska fikcyjna elewacja.");}
+function showFacade(){if(modal)closeModal();if(!running)go(sim.state.mode||"school");const restored=player.restorePose?.({x:0,z:-10.65,yaw:0,pitch:.25});if(!restored?.restored)player.setRoom(0,-10.65,0);selectedTarget=null;invalidateScene();updateHUD();saveProgress();toast("Autorska fikcyjna elewacja.");}
 function schedule(){
  const list=sim.getSchedule()||[], s=sim.state;
  return list.map((l,i)=>`<li class="${i===s.period&&s.phase==="lesson"?"current":""}"><span>${safe(l.time)}</span><strong>${safe(label(l.subject))}</strong><small>${safe(facultyText(l.subject)||"Brak potwierdzonego przypisania")}</small></li>`).join("");
@@ -141,16 +196,54 @@ function subjectProgressHTML(){
   return '<article class="subject-progress-card"><strong>'+safe(q.label||label(q.subject))+'</strong><div class="subject-progress-meter">'+(total?'<progress max="'+total+'" value="'+Math.min(count,total)+'" aria-label="Przerobione tematy: '+safe(q.label||label(q.subject))+'"></progress>':'')+'<span>'+count+' / '+(total||"—")+'</span></div><small>Oceny w grze: '+average+' · najlepsza lekcja: '+best+'</small><small>'+safe(q.needsReview||0)+' do powtórki · '+safe(q.homeworkPending||0)+' prac domowych</small></article>';
  }).join("")+'</div>';
 }
-function showMenu(){if(!running)return;activeLesson=null;quest=null;showModal("menu");const stats=sim.getStats(), s=sim.state, m=$("menu-content"),c=current();
+const JOURNAL_SECTIONS=[
+ ["today","Dziś"],["study","Nauka"],["atlas","Atlas"],["faculty","Kadra"],["settings","Opcje"]
+];
+function setupJournalTabs(initial){
+ const page=$("menu-modal").querySelector(".paper-body"),tabs=new Map();
+ const nav=document.createElement("nav");nav.id="journal-tabs";nav.className="lesson-tabs";nav.setAttribute("role","tablist");nav.setAttribute("aria-label","Sekcje dziennika");
+ $("journal-navigation").replaceChildren(nav);
+ function activate(key,focus=false){
+  if(!tabs.has(key))key="today";
+  for(const [id,tab] of tabs){
+   const active=id===key;
+   tab.setAttribute("aria-selected",String(active));tab.tabIndex=active?0:-1;
+   $("sheet-"+id).hidden=!active;
+  }
+  page.scrollTop=0;
+  if(focus)tabs.get(key).focus({preventScroll:true});
+ }
+ for(const [key,text] of JOURNAL_SECTIONS){
+  const tab=button(text,()=>activate(key),"secondary",nav);tab.id="tab-"+key;
+  tab.setAttribute("role","tab");tab.setAttribute("aria-controls","sheet-"+key);tabs.set(key,tab);
+ }
+ nav.addEventListener("keydown",ev=>{
+  const keys=[...tabs.keys()],index=keys.findIndex(k=>tabs.get(k)===ev.target);if(index<0)return;
+  const next=ev.key==="ArrowRight"?(index+1)%keys.length:ev.key==="ArrowLeft"?(index+keys.length-1)%keys.length:ev.key==="Home"?0:ev.key==="End"?keys.length-1:-1;
+  if(next>=0){ev.preventDefault();activate(keys[next],true);}
+ });
+ activate(initial);return activate;
+}
+function showMenu(initial="today"){if(!running)return;activeLesson=null;quest=null;showModal("menu");const stats=sim.getStats(), s=sim.state, m=$("menu-content"),c=current();
  const grades=(stats.grades||s.grades||[]);let rows=grades.length?grades.slice(-16).reverse().map(g=>`<li><strong>${safe(label(g.subject))}</strong><span>Ocena ${safe(formatGrade(g.grade??g.value))}</span><small>${safe(g.correct??"")} / ${safe(g.total??"")}</small></li>`).join(""):"<li>Nie ma jeszcze ocen. Ukończ pierwszą lekcję.</li>";
  const week=sim.getWeekReport?.();
  const weekHTML=week?`<h3>Tydzień szkolny</h3><div class="panel"><div class="action-row"><span class="pill">Powtórki: ${safe(week.homeworkCompleted??0)}</span><span class="pill">Lekcje z planu: ${safe(week.lessonsAttended)} / ${safe(week.plannedLessons)}</span><span class="pill">Cele: ${safe(week.completedGoals)} / ${safe(week.totalGoals)}</span></div><ul class="schedule-list">${(week.days||[]).map(d=>`<li><strong>${safe(d.dayName)}</strong><span>${d.started?safe(d.lessonsAttended)+" lekcji":"Jeszcze przed Tobą"}</span><small>${d.started?safe(d.goalsDone)+(d.goalsDone===1?" cel":d.goalsDone===0?" celów":" cele"):""}</small></li>`).join("")}</ul></div>`:"";
  const avg=stats.average!==null&&stats.average!==undefined?Number(stats.average).toFixed(2).replace(".",","):"—";
- m.innerHTML=`<div class="eyebrow">MÓJ DZIENNIK</div><nav id="journal-tabs" class="lesson-tabs" aria-label="Sekcje dziennika"></nav><h2>Dzień ${safe(s.day)} · ${safe(stats.dayName||"")} • ${s.mode==="free"?"Swobodna eksploracja":"Plan szkolny"}</h2><p class="inline-note">To fikcyjna symulacja szkolna. Oceny są wyłącznie w grze, bez konsekwencji dla prawdziwego dziennika.</p><div class="panel"><div class="action-row"><span class="pill">${safe(stats.xp??s.xp??0)} XP</span><span class="pill">Średnia ${safe(avg)}</span><span class="pill">Lekcje ${safe(stats.completedCount??0)}</span></div></div><h3>Dzisiejsze cele</h3><div class="daily-goals">${(sim.getDailyGoals?.()||[]).map(g=>`<div class="goal-row ${g.done?"good":""}"><span>${g.done?"✓":"○"}</span><div><strong>${safe(g.label)}</strong><small>${safe(g.description)}</small></div></div>`).join("")}</div><h3 id="journal-plan" tabindex="-1">Plan lekcji</h3><ol class="schedule-list">${schedule()}</ol><div class="action-row" id="day-actions"></div>${dayTimelineHTML()}<h3 id="journal-homework" tabindex="-1">Praca domowa</h3><div id="homework-list" class="homework-list"></div><h3 id="journal-review" tabindex="-1">Co warto powtórzyć?</h3><div id="review-list" class="study-review"></div>${subjectProgressHTML()}<h3>Ostatnie oceny</h3><ul class="schedule-list">${rows}</ul>${weekHTML}<h3>Osiągnięcia</h3><div class="action-row">${(stats.achievements||[]).map(a=>`<span class="pill" title="${safe(a.description)}">${a.earned?"★":"○"} ${safe(a.title)}</span>`).join("")}</div><h3 id="journal-options" tabindex="-1">Ustawienia i sterowanie</h3><p>WASD lub strzałki: ruch • mysz: rozglądanie • Shift: szybszy krok • Spacja: skok • E: interakcja • przytrzymaj G: prowadzenie do wybranej sali • Esc: menu. Pad: lewy drążek — ruch, prawy — kamera, A / X — interakcja, B / ○ — skok, LB / L1 — bieg, Y / △ — prowadzenie, Start — menu. Dotyk: przytrzymaj Prowadź, aby dojść do celu. Dwuklik w grę włącza sterowanie myszą, jeśli przeglądarka na to pozwala.</p><div class="action-row" id="prefs-actions"></div><div id="control-settings"></div><div id="graphics-settings"></div><div id="sound-settings"></div><p class="inline-note">Tryb grafiki: ${safe(renderer.mode||"3D")}. Zapis jest lokalny; kopia ułatwia przeniesienie go do innej przeglądarki. Układ sal jest fikcyjną wizją, nie mapą prawdziwego budynku.</p>${facultyDirectory()}`;
- const tabs=$("journal-tabs");
- for(const [text,id] of [["Plan lekcji","journal-plan"],["Praca domowa","journal-homework"],["Powtórki","journal-review"],["Postępy","journal-subject-progress"],["Kadra","journal-faculty"],["Ustawienia","journal-options"],["Sale i warsztaty","room-list"]])button(text,()=>{const el=$(id);if(el){el.scrollIntoView({block:"start",behavior:"auto"});if(el.hasAttribute("tabindex"))el.focus({preventScroll:true});}},"secondary",tabs);
- const teacherShortcuts=$("teacher-shortcuts");if(teacherShortcuts)button("Znajdź chodzącego nauczyciela",()=>{const el=$("room-filter");if(el){el.value="awatar kadry";el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"start"});el.focus({preventScroll:true});}},"primary",teacherShortcuts);
+ m.innerHTML=`<p class="save-status" id="journal-save-status" role="status" hidden></p>
+ <section role="tabpanel" class="journal-sheet" id="sheet-today" aria-labelledby="tab-today" tabindex="0"><h2>Dzień ${safe(s.day)} · ${safe(stats.dayName||"")} • ${s.mode==="free"?"Swobodna eksploracja":"Plan szkolny"}</h2><section class="next-stop"><p class="eyebrow">TWÓJ NASTĘPNY KROK</p><h3 id="next-stop-title"></h3><div class="action-row" id="day-actions"></div></section><p class="inline-note">Oceny i plan dotyczą tylko tego fikcyjnego dnia w grze.</p><div class="panel"><div class="action-row"><span class="pill">${safe(stats.xp??s.xp??0)} XP</span><span class="pill">Średnia ${safe(avg)}</span><span class="pill">Lekcje ${safe(stats.completedCount??0)}</span></div></div>
+  <h3>Dzisiejsze cele</h3><div class="daily-goals">${(sim.getDailyGoals?.()||[]).map(g=>`<div class="goal-row ${g.done?"good":""}"><span>${g.done?"✓":"○"}</span><div><strong>${safe(g.label)}</strong><small>${safe(g.description)}</small></div></div>`).join("")}</div>
+  <h3 id="journal-plan" tabindex="-1">Plan lekcji</h3><ol class="schedule-list">${schedule()}</ol>${dayTimelineHTML()}</section>
+ <section role="tabpanel" class="journal-sheet" id="sheet-study" aria-labelledby="tab-study" tabindex="0">
+  <h3 id="journal-homework" tabindex="-1">Praca domowa</h3><div id="homework-list" class="homework-list"></div>
+  <h3 id="journal-review" tabindex="-1">Co warto powtórzyć?</h3><div id="review-list" class="study-review"></div>${subjectProgressHTML()}<h3>Ostatnie oceny</h3><ul class="schedule-list">${rows}</ul>${weekHTML}<h3>Osiągnięcia</h3><div class="action-row">${(stats.achievements||[]).map(a=>`<span class="pill" title="${safe(a.description)}">${a.earned?"★":"○"} ${safe(a.title)}</span>`).join("")}</div></section>
+ <section role="tabpanel" class="journal-sheet" id="sheet-settings" aria-labelledby="tab-settings" tabindex="0">
+  <h3 id="journal-options" tabindex="-1">Ustawienia i sterowanie</h3><p>WASD lub strzałki: ruch • mysz: rozglądanie • Shift: szybszy krok • Spacja: skok • E: interakcja • przytrzymaj G: prowadzenie do wybranej sali • Esc: menu. Pad: lewy drążek — ruch, prawy — kamera, A / X — interakcja, B / ○ — skok, LB / L1 — bieg, Y / △ — prowadzenie, Start — menu. Dotyk: przytrzymaj Prowadź, aby dojść do celu. Dwuklik w grę włącza sterowanie myszą, jeśli przeglądarka na to pozwala.</p><div class="action-row" id="prefs-actions"></div><div id="control-settings"></div><div id="graphics-settings"></div><div id="sound-settings"></div><p class="inline-note">Tryb grafiki: ${safe(renderer.mode||"3D")}. Zapis jest lokalny; kopia ułatwia przeniesienie go do innej przeglądarki. Układ sal jest fikcyjną wizją, nie mapą prawdziwego budynku.</p></section>
+ <section role="tabpanel" class="journal-sheet" id="sheet-faculty" aria-labelledby="tab-faculty" tabindex="0">${facultyDirectory()}</section>
+ <section role="tabpanel" class="journal-sheet" id="sheet-atlas" aria-labelledby="tab-atlas" tabindex="0"><div id="room-list"></div></section>`;
+ const activateTab=setupJournalTabs(initial);updateSaveStatus();
+ const teacherShortcuts=$("teacher-shortcuts");if(teacherShortcuts)button("Znajdź chodzącego nauczyciela",()=>{const el=$("room-filter");if(el){activateTab("atlas");el.value="awatar kadry";el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"start"});el.focus({preventScroll:true});}},"primary",teacherShortcuts);
  const actions=$("day-actions");
+ $("next-stop-title").textContent=s.mode==="free"?"Wybierz miejsce do odkrycia":phase()==="break"?"Przerwa między lekcjami":phase()==="done"?"Do zobaczenia jutro":((c?.time?c.time+" · ":"")+label(c?.subject));
  const hList=$("homework-list");
  const tasks=sim.getHomework?.()||[];
  const pending=tasks.filter(h=>!h.done),finished=tasks.filter(h=>h.done);
@@ -165,25 +258,33 @@ function showMenu(){if(!running)return;activeLesson=null;quest=null;showModal("m
  if(s.mode==="school"){
  if(phase()==="break")button("Zakończ przerwę",()=>{sim.nextPeriod();selectedTarget=null;closeModal();chime("bell");toast("Dzwonek! Czas na następną lekcję.");if(voiceAnnouncements)readLessonText("Dzwonek. Czas na następną lekcję: "+label(current()?.subject)+".");},"primary",actions);
  else if(phase()==="done")button("Rozpocznij następny dzień",()=>{sim.startDay();player.reset();selectedTarget=null;saveProgress();closeModal();chime("bell");toast("Nowy dzień szkolny.");if(voiceAnnouncements)readLessonText("Dzień dobry. Rozpoczynamy nowy dzień szkolny.");},"primary",actions);
- else button("Wróć do lekcji",closeModal,"primary",actions);
+ else {
+   const destination=world.interactables.find(item=>item.kind==="lesson"&&item.subject===c?.subject);
+   if(destination)button("Wyznacz trasę do sali",()=>{
+    selectedTarget=destination;closeModal();toast("Cel: "+destination.label+". Przytrzymaj G lub Prowadź, by iść do sali.");
+   },"primary",actions);
+  }
  button("Swobodna eksploracja",()=>{sim.setMode("free");closeModal();toast("Tryb swobodny.");},"secondary",actions);
- }else button("Wróć do planu szkolnego",()=>{sim.setMode("school");closeModal();},"primary",actions);
+ }else {
+  button("Otwórz atlas miejsc",()=>activateTab("atlas",true),"primary",actions);
+  button("Wróć do planu szkolnego",()=>{sim.setMode("school");closeModal();},"secondary",actions);
+ }
  const prefsActions=$("prefs-actions");
  const gBox=$("graphics-settings");
  if(renderer.getQuality&&renderer.setQuality){
    const f=document.createElement("label");f.className="panel control-field";f.textContent="Jakość grafiki";
    const select=document.createElement("select");select.setAttribute("aria-label","Jakość grafiki");for(const [v,t] of [["eco","Eco — mniejsze obciążenie"],["balanced","Zrównoważona"],["high","Wysoka — więcej detali"]]){const opt=document.createElement("option");opt.value=v;opt.textContent=t;select.appendChild(opt)}
-   select.value=qualityPrefs;select.addEventListener("change",()=>{qualityPrefs=renderer.setQuality(select.value)||select.value;rendered=false;prefs();toast("Wybrano jakość: "+select.options[select.selectedIndex].textContent);});f.append(select);gBox.append(f);
+   select.value=qualityPrefs;select.addEventListener("change",()=>{qualityPrefs=renderer.setQuality(select.value)||select.value;invalidateScene();prefs();toast("Wybrano jakość: "+select.options[select.selectedIndex].textContent);});f.append(select);gBox.append(f);
  }
  if(renderer.setReducedMotion){const f=document.createElement("label");f.className="control-field";f.textContent="Ruch i animacja kamery";
  const select=document.createElement("select");select.setAttribute("aria-label","Ruch i animacja kamery");for(const [v,t] of [["system","Zgodnie z systemem"],["reduce","Ograniczony ruch"],["full","Pełna animacja"]]){const opt=document.createElement("option");opt.value=v;opt.textContent=t;select.appendChild(opt)}
- select.value=motionPrefs===null?"system":motionPrefs?"reduce":"full";select.addEventListener("change",()=>{motionPrefs=select.value==="system"?null:select.value==="reduce";renderer.setReducedMotion(motionPrefs);player.setReducedMotion?.(motionPrefs);rendered=false;prefs();});f.append(select);gBox.append(f);
+ select.value=motionPrefs===null?"system":motionPrefs?"reduce":"full";select.addEventListener("change",()=>{motionPrefs=select.value==="system"?null:select.value==="reduce";renderer.setReducedMotion(motionPrefs);player.setReducedMotion?.(motionPrefs);invalidateScene();prefs();});f.append(select);gBox.append(f);
  }
  const inputStatus=player.getInputStatus?.();if(inputStatus){const p=document.createElement("p");p.className="inline-note";p.textContent=inputStatus.gamepadConnected?"Pad podłączony. Do dziennika i zadań możesz używać myszy lub klawiatury.":"Pad: nie wykryto. Obsługa ruchu i interakcji działa po podłączeniu zgodnego kontrolera.";$("control-settings").append(p);}
 
 
  soundPanel($("sound-settings"));
- button(autoAdvance?"Wyłącz pomoc w dojściu":"Włącz pomoc w dojściu",()=>{autoAdvance=!autoAdvance;prefs();showMenu();},"secondary",prefsActions);
+ button(autoAdvance?"Wyłącz pomoc w dojściu":"Włącz pomoc w dojściu",()=>{autoAdvance=!autoAdvance;prefs();showMenu("settings");},"secondary",prefsActions);
  button("Zobacz budynek",showFacade,"secondary",prefsActions);
  button("Ekran pełny",()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>toast("Tryb pełnego ekranu niedostępny."));else document.exitFullscreen?.();},"secondary",prefsActions);
  const controlBox=$("control-settings");
@@ -194,22 +295,34 @@ function showMenu(){if(!running)return;activeLesson=null;quest=null;showModal("m
  for(const [key,title] of [["invertY","Odwróć pionową oś myszy"],["sprintToggle","Shift przełącza bieg (zamiast przytrzymywania)"]]){const l=document.createElement("label");l.className="control-field";const box=document.createElement("input");box.type="checkbox";box.checked=!!cfg[key];box.addEventListener("change",()=>{player.setSettings({[key]:box.checked});controlPrefs={...player.getSettings()};prefs()});l.append(box,document.createTextNode(title));controlBox.append(l)}
  }
  if(sim.exportSave&&sim.importSave){button("Pobierz kopię zapisu",()=>{
- try{const blob=new Blob([sim.exportSave()],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="Trojka-zapis-dzien-"+sim.state.day+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);toast("Kopia Twojego zapisu przygotowana.");}catch{toast("Nie udało się przygotować kopii.");}
+ try{const blob=new Blob([sim.exportSave()],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="Jutrzenka-zapis-dzien-"+sim.state.day+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);toast("Kopia Twojego zapisu przygotowana.");}catch{toast("Nie udało się przygotować kopii.");}
  },"secondary",prefsActions);
  const file=document.createElement("input");file.type="file";file.accept=".json,application/json";file.hidden=true;prefsActions.appendChild(file);
  button("Wczytaj kopię zapisu",()=>file.click(),"secondary",prefsActions);
  file.addEventListener("change",async()=>{const f=file.files?.[0];file.value="";if(!f)return;if(f.size>1000000){toast("Plik jest zbyt duży.");return;}
- try{const data=await f.text();if(!window.confirm("Wczytać kopię i zastąpić obecny postęp w grze?"))return;const r=sim.importSave(data);if(r?.ok){selectedTarget=null;player.reset();savePose();showMenu();updateHUD();toast(r.persisted===false?"Zapis wczytany tylko do tej sesji (pamięć przeglądarki niedostępna).":"Zaimportowano zapis gry.");}else toast("Ten plik nie jest poprawną kopią zapisu.");}catch{toast("Nie udało się wczytać kopii.");}
+ try{const data=await f.text();if(!window.confirm(sim.persistence==="protected"?"Zastąpić nieczytelny lub nowszy zapis wybraną kopią? Dotychczasowego zapisu nie będzie można odzyskać w grze.":"Wczytać kopię i zastąpić obecny postęp w grze?"))return;const r=sim.importSave(data,{replaceProtected:true});if(r?.ok){selectedTarget=null;player.reset();savePose();showMenu("settings");updateHUD();toast(r.persisted===false?"Zapis wczytany tylko do tej sesji (pamięć przeglądarki niedostępna).":"Zaimportowano zapis gry.");}else {updateSaveStatus();toast(r?.reason==="conflict"?SAVE_WARNINGS.conflict:"Ten plik nie jest poprawną kopią zapisu.");}}catch{toast("Nie udało się wczytać kopii.");}
  });
  }
- button("Powrót do ekranu startowego",()=>{saveProgress();closeModal();running=false;showScreen();$("continue-btn").hidden=false;},"secondary",prefsActions);
- const rlist=$("room-list");rlist.innerHTML="<h3>Miejsca i sale</h3><p class='inline-note'>Wybierz cel albo użyj dostępnego szybkiego przejścia.</p><label class='control-field'>Szukaj sali, rozmowy lub warsztatu<input id='room-filter' type='search' placeholder='np. matematyka, czytelnia' autocomplete='off'></label><div id='room-rows'></div>";
- const search=$("room-filter"),rowsEl=$("room-rows");const norm=t=>String(t||"").toLocaleLowerCase("pl").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l");
- search.addEventListener("input",()=>{const key=norm(search.value.trim());for(const row of rowsEl.children)row.hidden=!norm(row.dataset.search).includes(key);});
+ button("Powrót do ekranu startowego",()=>{saveProgress();closeModal();running=false;showScreen();$("continue-btn").hidden=false;$("start-btn").hidden=true;$("continue-btn").focus({preventScroll:true});},"secondary",prefsActions);
+ const rlist=$("room-list");rlist.innerHTML='<p class="eyebrow">NAWIGACJA / FIKCYJNY KAMPUS</p><h3>Atlas miejsc</h3><p class="inline-note">Wybierz miejsce, aby wyznaczyć trasę. W grze przytrzymaj G lub przycisk „Prowadź”, by iść za wskazówkami.</p><div class="atlas-query"><label>Szukaj miejsca<input id="room-filter" type="search" placeholder="np. matematyka" autocomplete="off"></label><label>Piętro<select id="room-floor"><option value="">Wszystkie</option></select></label></div><div class="atlas-summary"><span id="room-count" role="status"></span><button type="button" id="room-clear" class="secondary" hidden>Wyczyść filtry</button></div><div id="room-rows"></div>';
+ const search=$("room-filter"),rowsEl=$("room-rows"),floorFilter=$("room-floor");
+ for(const zone of world.floorZones||[]){
+  const option=document.createElement("option");option.value=String(zone.id);option.textContent=floorName(zone.id);floorFilter.append(option);
+ }
+ const norm=t=>String(t||"").toLocaleLowerCase("pl").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l");
+ function filterRooms(){
+  const key=norm(search.value.trim()),floor=floorFilter.value;let count=0;
+  for(const row of rowsEl.children){const match=row.dataset.search.includes(key)&&(!floor||row.dataset.floor===floor);row.hidden=!match;if(match)count++;}
+  $("room-count").textContent=count?"Widoczne miejsca: "+count+" / "+rowsEl.childElementCount:"Brak pasujących miejsc. Zmień piętro lub wpisz inną nazwę.";
+  $("room-clear").hidden=!key&&!floor;
+ }
+ search.addEventListener("input",filterRooms);floorFilter.addEventListener("change",filterRooms);
+ $("room-clear").addEventListener("click",()=>{search.value="";floorFilter.value="";filterRooms();search.focus();});
  const rooms=(world.interactables||[]).filter(i=>["lesson","gym","library","npc","snack","rest","activity","director","stairs","teacher","washroom","toilet","assembly","playground"].includes(i.kind));
- for(const item of rooms){const row=document.createElement("div");row.className="action-row"+(item.kind==="teacher"?" teacher-row":"");const badge=document.createElement("span");badge.className="floor-badge";badge.textContent=floorName(item.floor||0);row.append(badge);row.dataset.search=[item.label,item.subject,label(item.subject),floorName(item.floor||0),facultyText(item.subject),item.staffName,item.kind==="teacher"?"awatar kadry nauczyciel":null,item.subjects?.map(label).join(" "),item.kind==="director"?"Dyrektor Alfa dyrektor dyrekcja":null,item.activitySlug,item.description].filter(Boolean).join(" ");button(item.label,()=>{selectedTarget=item;closeModal();toast("Cel: "+item.label);},"secondary",row);
+ for(const item of rooms){const row=document.createElement("div");row.className="action-row"+(item.kind==="teacher"?" teacher-row":"");const badge=document.createElement("span");badge.className="floor-badge";badge.textContent=floorName(item.floor||0);row.append(badge);row.dataset.floor=String(item.floor||0);row.dataset.search=norm([item.label,item.subject,label(item.subject),floorName(item.floor||0),facultyText(item.subject),item.staffName,item.kind==="teacher"?"awatar kadry nauczyciel":null,item.subjects?.map(label).join(" "),item.kind==="director"?"Dyrektor Alfa dyrektor dyrekcja":null,item.activitySlug,item.description].filter(Boolean).join(" "));button(item.label,()=>{selectedTarget=item;closeModal();toast("Cel: "+item.label);},"secondary",row);
  if(item.kind==="teacher"){const note=document.createElement("small");const pos=player.getInteractionPosition?.(item)||item;const room=(world.rooms||[]).find(r=>Math.abs(pos.x-r.x)<=r.w/2&&Math.abs(pos.z-r.z)<=r.d/2);note.textContent="Awatar • "+(room?.label||"Korytarz")+" • "+(item.subjects||[]).map(label).join(", ");row.append(note);}
  if(autoAdvance)button(item.kind==="teacher"?"Podejdź do awatara":"Przejdź do sali",()=>{selectedTarget=item;const dest=player.getInteractionPosition?.(item)||item;let result=item.kind==="teacher"&&player.goToInteraction?player.goToInteraction(item):item.kind==="washroom"&&player.restorePose?player.restorePose({x:dest.x,z:dest.z-.54,yaw:0,pitch:-.13}).restored:item.kind==="toilet"&&player.restorePose?player.restorePose({x:dest.x,z:dest.z,yaw:-.76,pitch:-.32}).restored:item.kind==="playground"&&player.restorePose?player.restorePose({x:dest.x,z:dest.z-1.10,yaw:-Math.PI/2,pitch:-.10}).restored:player.setRoom(dest.x,dest.z,player.camera.yaw);closeModal();toast(result===false?"Nie można przejść w to miejsce. Podejdź do sali.":item.label);},"secondary",row).setAttribute("aria-label","Przejdź do: "+item.label);rowsEl.appendChild(row)}
+ filterRooms();
 }
 function openLesson(item,selectIndex){
  chime("page");
@@ -236,7 +349,7 @@ function readLessonText(str){
  if(muted){toast("Dźwięk jest wyciszony. Włącz go w ustawieniach.");return;}
  try{const synth=window.speechSynthesis,voice=synth?.getVoices().find(v=>v.localService&&String(v.lang).toLowerCase().startsWith("pl"));if(!synth||!voice){toast("Brak lokalnego polskiego głosu. Możesz przeczytać tekst na ekranie.");return;}synth.cancel();const msg=new SpeechSynthesisUtterance(String(str).slice(0,3500));msg.voice=voice;msg.lang="pl-PL";msg.volume=soundVolume;msg.rate=.95;synth.speak(msg);}catch{toast("Nie udało się uruchomić czytania.");}
 }
-function disposeClassroom(){if(classroomTimer){clearInterval(classroomTimer);classroomTimer=null;}classroomSession?.clock.pause();if(classroomSession){player.leaveLessonSeat?.();rendered=false;}classroomSession=null;stopReading();}
+function disposeClassroom(){if(classroomTimer){clearInterval(classroomTimer);classroomTimer=null;}classroomSession?.clock.pause();if(classroomSession){player.leaveLessonSeat?.();invalidateScene();}classroomSession=null;stopReading();}
 function beginFullClassroom(){
  if(!activeLesson?.lesson||!window.SchoolClassroomClock?.create||!window.SchoolClassroom?.get){toast("Pełna lekcja nie jest dostępna.");return;}
  const {subject,lesson,item}=activeLesson,data=SchoolClassroom.get(subject.id,lesson.id);
@@ -244,7 +357,7 @@ function beginFullClassroom(){
  disposeClassroom();const clock=SchoolClassroomClock.create({rate:classroomRate});
  classroomSession={clock,subject,lesson,item,data,notes:"",answers:{},lastPhase:null};
  // Advance virtual time at the chosen speed without misreporting actual study time.
- if(player.seatAtLesson?.(item))rendered=false;clock.start();chime("bell");renderClassroom();if(voiceAnnouncements)readLessonText("Rozpoczynamy lekcję. Temat: "+lesson.title+".");
+ if(player.seatAtLesson?.(item))invalidateScene();clock.start();chime("bell");renderClassroom();if(voiceAnnouncements)readLessonText("Rozpoczynamy lekcję. Temat: "+lesson.title+".");
  classroomTimer=setInterval(updateClassroomClock,250);
 }
 const fmtClassTime=ms=>{const sec=Math.max(0,Math.ceil(Number(ms||0)/1000));return String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");};
@@ -322,13 +435,13 @@ function openReview(r){
 }
 function finishReview(){
  const {subject,lesson}=activeLesson,correct=quest.correct,total=lesson.questions.length;
- const r=sim.recordReview({subject:subject.id,lessonId:lesson.id,correct,total});
- $("lesson-content").innerHTML=`<div class="eyebrow">POWTÓRKA • ZAKOŃCZONA</div><h2>${safe(lesson.title)}</h2><div class="panel"><strong>${correct} / ${total}</strong><p>Bez zmiany oceny ani XP.</p></div><p>${r?.ok?"Wynik powtórki został zapisany.":"Nie udało się zapisać wyniku."}</p><div class="action-row" id="review-done"></div>`;
+ const r=sim.recordReview({subject:subject.id,lessonId:lesson.id,correct,total});updateSaveStatus();
+ $("lesson-content").innerHTML=`<div class="eyebrow">POWTÓRKA • ZAKOŃCZONA</div><h2>${safe(lesson.title)}</h2><div class="panel"><strong>${correct} / ${total}</strong><p>Bez zmiany oceny ani XP.</p></div><p>${r?.ok?(sim.persistence==="saved"?"Wynik powtórki został zapisany.":"Wynik powtórki jest dostępny tylko w tej sesji."):"Nie udało się zaliczyć powtórki."}</p><div class="action-row" id="review-done"></div>`;
  button("Dziennik",showMenu,"primary",$("review-done"));button("Wróć do szkoły",closeModal,"secondary",$("review-done"));
 }
 function finishHomework(){const h=activeLesson.homework,correct=quest.correct,total=activeLesson.lesson.questions.length;
  const r=sim.completeHomework({id:h.id,correct,total})||{};updateHUD();
- const el=$("lesson-content");el.innerHTML=`<div class="eyebrow">PRACA DOMOWA • ZAKOŃCZONA</div><h2>${safe(activeLesson.lesson.title)}</h2><div class="panel"><strong>${correct} / ${total}</strong><p>+${safe(r.xpEarned||0)} XP • Bez dopisywania oceny.</p></div><p>${r.ok?"Dobra robota. Powtórka jest zapisana w dzienniku.":"Nie udało się zapisać powtórki."}</p><div class="action-row" id="homework-done"></div>`;
+ const el=$("lesson-content");el.innerHTML=`<div class="eyebrow">PRACA DOMOWA • ZAKOŃCZONA</div><h2>${safe(activeLesson.lesson.title)}</h2><div class="panel"><strong>${correct} / ${total}</strong><p>+${safe(r.xpEarned||0)} XP • Bez dopisywania oceny.</p></div><p>${r.ok?(sim.persistence==="saved"?"Powtórka jest zapisana w dzienniku.":"Praca domowa jest zaliczona tylko w tej sesji."):"Nie udało się zaliczyć pracy domowej."}</p><div class="action-row" id="homework-done"></div>`;
  button("Dziennik",showMenu,"primary",$("homework-done"));button("Wróć do szkoły",closeModal,"secondary",$("homework-done"));
 }
 function finishLesson(){
@@ -339,8 +452,8 @@ function finishLesson(){
  const result=sim.recordLesson({subject:subject.id,lessonId:lesson.id,correct,total})||{};
  const scheduled=sim.state.mode==="school"&&phase()==="lesson"&&currentBefore?.subject===subject.id;
  if(scheduled)sim.nextPeriod();
- const dayDone=scheduled&&phase()==="done";
- const e=$("lesson-content");e.innerHTML=`<div class="eyebrow">LEKCJA UKOŃCZONA</div><h2>${safe(lesson.title)}</h2><div class="panel"><p style="font-size:clamp(2rem,7vw,4rem);font-weight:800;margin:.2rem 0">${correct} / ${total}</p><p>${result.reason==="practice"?"Ocena treningowa":"Ocena"}: <strong>${safe(formatGrade(result.grade))}</strong> · +${safe(result.xpEarned??0)} XP</p>${result.reason==="practice"?"<p class='inline-note'>Powtórka bez dopisywania drugiej oceny ani XP.</p>":""}</div><p>${scheduled?(dayDone?"Koniec dzisiejszych lekcji. Następny dzień rozpoczniesz w dzienniku.":"Dzwonek na przerwę. Możesz odpocząć i rozpocząć kolejną lekcję z menu."):"Temat zapisany w dzienniku gry. Możesz spróbować innego tematu."}</p><div class="action-row" id="finish-actions"></div>`;
+ const dayDone=scheduled&&phase()==="done";updateSaveStatus();
+ const e=$("lesson-content");e.innerHTML=`<div class="eyebrow">LEKCJA UKOŃCZONA</div><h2>${safe(lesson.title)}</h2><div class="panel"><p style="font-size:clamp(2rem,7vw,4rem);font-weight:800;margin:.2rem 0">${correct} / ${total}</p><p>${result.reason==="practice"?"Ocena treningowa":"Ocena"}: <strong>${safe(formatGrade(result.grade))}</strong> · +${safe(result.xpEarned??0)} XP</p>${result.reason==="practice"?"<p class='inline-note'>Powtórka bez dopisywania drugiej oceny ani XP.</p>":""}</div><p>${scheduled?(dayDone?"Koniec dzisiejszych lekcji. Następny dzień rozpoczniesz w dzienniku.":"Dzwonek na przerwę. Możesz odpocząć i rozpocząć kolejną lekcję z menu."):"Możesz teraz spróbować innego tematu."}</p><p class="inline-note">${sim.persistence==="saved"?"Postęp zapisany w tej przeglądarce.":"Ten wynik jest dostępny tylko w tej sesji."}</p><div class="action-row" id="finish-actions"></div>`;
  button("Wróć na korytarz",()=>{closeModal();updateHUD();chime("bell");if(scheduled)toast(dayDone?"Koniec dnia! Otwórz dziennik.":"Przerwa! Otwórz dziennik, żeby ruszyć dalej.");},"primary",$("finish-actions"));button("Dziennik",showMenu,"secondary",$("finish-actions"));
 }
 function openGym(item){
@@ -430,7 +543,7 @@ function openDirector(){
  activeLesson=null;quest=null;showModal("lesson");
  const head=faculty?.staff.find(t=>t.role.startsWith("Dyrektor"));
  $("lesson-content").innerHTML=`<div class="eyebrow">SZKOŁA • DYREKCJA</div><h2>Gabinet dyrekcji w grze</h2><div class="teacher-attribution"><span class="faculty-role">Dyrektor w grze</span><strong>${safe(head?.name||"Nie ustalono")}</strong><small>${safe(head?.role||"")}</small></div><p class="source-note">Fikcyjne stanowisko informacyjne, nie odwzorowanie prawdziwego gabinetu ani rozmowy z dyrektorem. Fikcyjny punkt informacyjny.</p><div class="panel"><h3>Sprawy szkolne w symulatorze</h3><p>Tu możesz sprawdzić swój plan, postępy i nauczycieli. Wszystkie oceny dotyczą gry.</p><p>Witaj w fikcyjnej społeczności szkolnej.</p></div><div class="action-row" id="director-actions"></div>`;
- const actions=$("director-actions");button("Otwórz dziennik",showMenu,"primary",actions);button("Zobacz kadrę",()=>{showMenu();$("journal-faculty")?.scrollIntoView({block:"start"});$("journal-faculty")?.focus({preventScroll:true});},"secondary",actions);button("Wróć na korytarz",closeModal,"secondary",actions);
+ const actions=$("director-actions");button("Otwórz dziennik",showMenu,"primary",actions);button("Zobacz kadrę",()=>{showMenu("faculty");$("journal-faculty")?.scrollIntoView({block:"start"});$("journal-faculty")?.focus({preventScroll:true});},"secondary",actions);button("Wróć na korytarz",closeModal,"secondary",actions);
 }
 function openPlayground(){
  showModal("lesson");chime("interaction");let next=1,errors=0;
@@ -447,7 +560,7 @@ function transitionFloor(item){
  if(!success){toast("Przejście na piętro jest teraz niedostępne.");return;}
  clearTimeout(floorTimer);const fx=$("floor-transition");fx.textContent=floorName(item.targetFloor);fx.hidden=false;
  floorTimer=setTimeout(()=>fx.hidden=true,650);
- rendered=false;updateHUD();saveProgress();toast(floorName()+" • Jesteś na miejscu.");
+ invalidateScene();updateHUD();saveProgress();toast(floorName()+" • Jesteś na miejscu.");
 }
 function interact(item){
  if(!canInput()||!item)return;
@@ -477,19 +590,53 @@ $("start-btn").addEventListener("click",enterSchool);
 $("free-btn").addEventListener("click",()=>go("free"));
 $("facade-btn").addEventListener("click",showFacade);
 $("continue-btn").addEventListener("click",()=>go(sim.state.mode||"school"));
-$("menu-btn").addEventListener("click",showMenu);
-$("close-menu").addEventListener("click",closeModal);
-$("close-lesson").addEventListener("click",closeModal);
+$("menu-btn").addEventListener("click",()=>showMenu("today"));
+$("atlas-btn").addEventListener("click",()=>showMenu("atlas"));
+$("close-menu").addEventListener("click",()=>closeModal(true));
+$("close-lesson").addEventListener("click",()=>closeModal(true));
 $("interact-btn").addEventListener("click",()=>player.interact());
 document.addEventListener("keydown",ev=>{
  if(modal==="lesson"&&quest&&$("answers")&&!quest.answered&&!quest.done&&!ev.repeat&&/^Key[A-D]$/.test(ev.code)&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey){const i=ev.code.charCodeAt(3)-65;const q=activeLesson?.lesson?.questions[quest.q];if(q&&i>=0&&i<q.choices.length){ev.preventDefault();chooseAnswer(i);return;}}
- if(ev.code==="Escape"&&modal&&!ev.defaultPrevented){ev.preventDefault();closeModal();}
- if(ev.code==="Tab"&&modal){const root=$(modal==="menu"?"menu-modal":"lesson-modal");const focusables=[...root.querySelectorAll("button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),summary,[tabindex='0']")].filter(x=>!x.hidden&&x.getClientRects().length);if(focusables.length){const first=focusables[0],last=focusables[focusables.length-1];if(ev.shiftKey&&document.activeElement===first){ev.preventDefault();last.focus()}else if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();first.focus()}}}
+ if(ev.code==="Escape"&&modal&&!ev.defaultPrevented){ev.preventDefault();closeModal(true);}
+ if(ev.code==="Tab"&&modal){const root=$(modal==="menu"?"menu-modal":"lesson-modal");const focusables=[...root.querySelectorAll("button:not(:disabled),[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,[tabindex='0']")].filter(x=>!x.hidden&&x.tabIndex>=0&&x.getClientRects().length);if(focusables.length){const first=focusables[0],last=focusables[focusables.length-1];if(ev.shiftKey&&document.activeElement===first){ev.preventDefault();last.focus()}else if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();first.focus()}}}
 });
-window.addEventListener("resize",()=>renderer.resize());
-window.addEventListener("pagehide",saveProgress);
-document.addEventListener("visibilitychange",()=>{if(document.hidden){saveProgress();classroomSession?.clock.pause();stopReading();updateClassroomClock();}});
-function loop(now){try{let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;player.update(dt,canInput());updateSteps();ambientTick(now);if(running&&!document.hidden&&(!modal||!rendered)){renderer.render(player.camera,player.npcs,now/1000);rendered=true;}if(running&&now-lastHUD>=180){lastHUD=now;updateHUD();}if(running&&!modal&&now-lastPoseSave>=6000){lastPoseSave=now;savePose();}}catch(e){if(!rendered){console.error(e);toast("Błąd uruchamiania sceny. Odśwież stronę.");}else console.error(e);return}requestAnimationFrame(loop)}
-showScreen();renderer.resize();requestAnimationFrame(loop);
+// A static welcome, paused journal or background tab should not burn frames.
+function requestFrame(){
+ if(animationFrame===null&&running&&!document.hidden)animationFrame=requestAnimationFrame(loop);
+}
+function stopFrame(){
+ if(animationFrame!==null)cancelAnimationFrame(animationFrame);
+ animationFrame=null;last=performance.now();
+}
+function invalidateScene(){rendered=false;requestFrame();}
+window.addEventListener("resize",()=>{renderer.resize();invalidateScene();});
+window.addEventListener("pagehide",e=>{
+ stopFrame();saveProgress();sound?.silence?.();if(!e.persisted)sound?.dispose?.();
+});
+window.addEventListener("pageshow",()=>{last=performance.now();requestFrame();});
+document.addEventListener("visibilitychange",()=>{
+ if(!document.hidden){last=performance.now();requestFrame();return;}
+ stopFrame();saveProgress();sound?.silence?.();player.clearInput?.();
+ classroomSession?.clock.pause();stopReading();updateClassroomClock();
+});
+window.addEventListener("storage",e=>{
+ // The simulation decides if anything has changed; do not touch camera data here.
+ if(running&&(e.key===null||e.key==="szkola-jutrzenka.sim.v2"||e.key==="szkola-jutrzenka.sim.v1")){
+  sim.save();updateSaveStatus();
+ }
+});
+function loop(now){
+ animationFrame=null;
+ if(!running||document.hidden)return;
+ try{
+  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+  if(!modal){player.update(dt,true);updateSteps();ambientTick(now);}
+  if(!modal||!rendered){renderer.render(player.camera,player.npcs,now/1000);rendered=true;}
+  if(!modal&&now-lastHUD>=180){lastHUD=now;updateHUD();}
+  if(!modal&&now-lastPoseSave>=6000){lastPoseSave=now;saveProgress();}
+ }catch(error){console.error(error);toast("Nie udało się odświeżyć sceny. Otwórz dziennik lub odśwież stronę.");return;}
+ if(!modal)requestFrame();
+}
+showScreen();renderer.resize();
 window.SchoolGame={world,lessons,sim,player,renderer,debug:{openLesson,beginQuiz,chooseAnswer,finishLesson,showMenu,closeModal,openHomework,openPractical},get running(){return running},get modal(){return modal}};
 })();
