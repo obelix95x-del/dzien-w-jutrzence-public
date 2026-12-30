@@ -105,6 +105,15 @@
    for(let s of [-1,1]){const lap=shade(jacket,outfit==='blazer'?.87:.91);frontTri([s*.055,1.424],[s*.131,1.37],[s*.088,1.28],lap,.012);frontTri([s*.055,1.424],[s*.088,1.28],[s*.036,1.15],lap,.012);
     if(fine){line([[s*.04,.875],[s*.04,1.11],[s*.036,1.15]],shade(jacket,.76),C.cloth,0,.005);line([[s*.084,.95],[s*.142,.95]],shade(jacket,.78),C.cloth,0,.009);}
    }
+   if(profile.formalTie&&outfit==='blazer'){
+    // Generic formal necktie over a light collared shirt, independent of the fictional head mesh.
+    const tie=color(profile.formalTie,'#71303e');
+    for(const side of [-1,1])frontTri([side*.057,1.426],[side*.071,1.366],[side*.020,1.377],shade(shirt,1.08),.018);
+    frontQuad([-.023,1.391],[.023,1.391],[.015,1.346],[-.015,1.346],shade(tie,.83),.034);
+    frontQuad([-.014,1.348],[.014,1.348],[.031,1.085],[-.031,1.085],tie,.030);
+    frontTri([-.031,1.085],[.031,1.085],[0,1.042],shade(tie,.96),.030);
+    if(fine){frontQuad([.008,1.344],[.014,1.344],[.030,1.085],[.021,1.085],shade(tie,.79),.035);}
+   }
    if(fine)for(const y of [.91,1.005,1.102]){let [x,yy,z]=front(w(.018),y,.020);oval(x,yy,z,.007,.007,.003,shade(accent,.70),C.metal,0,7);}
   }else if(knit||sport){
    if(hood){tube(0,-.063,[[1.31,w(.104),.075],[1.35,w(.118),.086],[1.415,w(.093),.075]],shade(jacket,.87),C.cloth,0,14);if(fine){line([[-.055,1.414],[-.029,1.35],[-.022,1.255]],accent,C.cloth,0,.004);line([[.055,1.414],[.031,1.35],[.026,1.244]],accent,C.cloth,0,.004);}}
