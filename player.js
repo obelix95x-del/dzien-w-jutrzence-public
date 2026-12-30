@@ -53,10 +53,10 @@
     function baseY(x,z){return num(zoneAt(x,z)?.y,0);}
     function sameZone(x,z,tx,tz){if(!floorZones.length)return true;const a=zoneAt(x,z);return !!a&&a===zoneAt(tx,tz);}
     function syncHeight(){camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:EYE+(reducedMotion()?0:viewOffset)+jumpLift);}
-    // A small virtual camera hop. Horizontal capsule/obstacles stay unchanged; no jumping over walls.
+    // A higher virtual camera hop. Horizontal capsule/obstacles stay unchanged; no jumping over walls.
     function startJump(){if(!allow()||jumpTime>=0)return false;jumpTime=0;jumpLift=0;return true;}
     function clearJump(){jumpTime=-1;jumpLift=0;}
-    function stepJump(dt){if(jumpTime<0)return;jumpTime+=dt;const fraction=jumpTime/.62;if(fraction>=1){clearJump();return;}jumpLift=(reducedMotion()?.12:.36)*4*fraction*(1-fraction);}
+    function stepJump(dt){if(jumpTime<0)return;jumpTime+=dt;const fraction=jumpTime/.86;if(fraction>=1){clearJump();return;}jumpLift=(reducedMotion()?.12:.80)*4*fraction*(1-fraction);}
     function stairLink(item){
       if(!floorZones.length||!item?.id)return null;
       const p=(world.interactables||[]).find(q=>q.id===item.id&&q.kind==='stairs');if(!p||!p.targetId||![p.targetX,p.targetZ,p.targetYaw].every(Number.isFinite))return null;
