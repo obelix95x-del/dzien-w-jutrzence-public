@@ -18,3 +18,6 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 
 ## v17 - Fictional student
 - Original student model, broader build, walking and friendly school dialogue. No real likeness.
+
+## v18 - Crouch
+- Hold C/Ctrl or X on a controller; touch toggle. Lower camera, slower speed and unchanged collisions. Tested keyboard, simulated controller, pause and reduced-motion behavior.
