@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),path=require('node:path');
+global.window=global;const dist=path.resolve(__dirname,'../dist');
+for(const f of ['faculty.js','world.js','player.js'])require(path.join(dist,f));
+const listeners=new Map(),eventTarget={addEventListener(k,f){(listeners.get(k)||listeners.set(k,[]).get(k)).push(f);},removeEventListener(){}};
+let pads=[];const doc={...eventTarget,hidden:false,getElementById:()=>null,defaultView:{...eventTarget,navigator:{getGamepads:()=>pads},performance:{now:()=>1000},matchMedia:()=>({matches:false})}};
+const p=SchoolPlayer.create({...eventTarget,ownerDocument:doc},SchoolWorld,{canInput:()=>true});
+const emit=(type,code,extra={})=>{for(const cb of listeners.get(type)||[])cb({code,repeat:false,preventDefault(){},target:{tagName:'CANVAS'},...extra});};
+const frames=(number=60)=>{for(let i=0;i<number;i++)p.update(1/60,true);};
+p.update(0,true);assert(p.setRoom(-16.8,20,0));const initial={...p.camera};
+emit('keydown','KeyC');frames(20);assert(Math.abs(initial.y-p.camera.y-.58)<1e-8);assert(!p.startJump());
+emit('keydown','KeyW');frames();const slow=p.camera.z-initial.z;assert(slow>1&&slow<1.7);
+emit('keyup','KeyW');emit('keyup','KeyC');frames(20);assert(Math.abs(p.camera.y-initial.y)<.035);
+p.setRoom(initial.x,initial.z,0);emit('keydown','KeyW');frames();const normal=p.camera.z-initial.z;assert(normal>3&&slow<normal*.6);
+p.clearInput();emit('keydown','ControlLeft',{ctrlKey:true});frames(20);assert(initial.y-p.camera.y>.57);p.update(.05,false);assert.equal(p.camera.y,initial.y);
+p.update(0,true);p.setReducedMotion(true);emit('keydown','KeyC');p.update(.016,true);assert(Math.abs(initial.y-p.camera.y-.58)<1e-8);emit('keyup','KeyC');p.update(.016,true);assert.equal(p.camera.y,initial.y);
+const pad={axes:[0,0,0,0],buttons:Array(16).fill(0),connected:true,index:0,id:'simulated',mapping:'standard'};pads=[pad];frames(3);pad.buttons[2]=1;frames(2);assert(Math.abs(initial.y-p.camera.y-.58)<1e-8);pad.buttons[2]=0;frames(2);assert.equal(initial.y,p.camera.y);
+p.dispose();console.log({crouchHeight:.58,slow,normal,keyboard:true,pad:true,pauseReset:true,reducedMotion:true});

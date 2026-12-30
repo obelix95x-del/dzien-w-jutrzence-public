@@ -131,11 +131,12 @@ function updateHUD(){
  $("xp-label").textContent=(s.xp??0)+" XP";
  $("location-label").textContent=locationText();
  if(screen.modal){$("interact-hint").hidden=true;return;}
- const target=selectedTarget||(s.mode==="school"&&phase()==="lesson"&&c?world.interactables.find(i=>i.kind==="lesson"&&i.subject===c.subject):null);
+ const seated=!!player.getFreeSeat?.();
+ const target=seated?null:selectedTarget||(s.mode==="school"&&phase()==="lesson"&&c?world.interactables.find(i=>i.kind==="lesson"&&i.subject===c.subject):null);
  player.setNavigationTarget?.(target);
  const near=canInput()?player.getNear():null;
  const route=target&&near?.id!==target.id?player.getRoute?.(target):null;
- const model=SchoolUI.routeView({
+ const model=seated?{kicker:"ODPOCZYNEK",title:"Siedzisz",detail:"E / F · wstań",angle:null,kind:"idle"}:SchoolUI.routeView({
   mode:s.mode,phase:phase(),explicit:!!selectedTarget,target,nearId:near?.id??null,
   route,camera:player.camera,breakTitle:c?.breakTitle,breakMinutes:c?.durationMinutes
  });
@@ -151,7 +152,9 @@ function updateHUD(){
  $("interact-hint").hidden=!near;
  if(near){
  const btn=$("interact-btn"),caption=btn.querySelector("span");if(caption.textContent!==near.label)caption.textContent=near.label;
- btn.setAttribute("aria-label",near.label+" — interakcja. Klawisz E.");
+ const seatAction=near.kind==="seat"||near.kind==="stand";
+ const key=btn.querySelector("kbd");if(key)key.textContent=seatAction?"E / F":"E";
+ btn.setAttribute("aria-label",near.label+" — "+(seatAction?"klawisz E lub F.":"interakcja. Klawisz E."));
  }
 }
 function releasePointer(){try{if(document.pointerLockElement)document.exitPointerLock();}catch{}}

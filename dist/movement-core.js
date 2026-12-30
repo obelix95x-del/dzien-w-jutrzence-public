@@ -2,8 +2,8 @@
 (function(root){
   'use strict';
   const profile=Object.freeze({
-    capsuleRadius:.27, eyeHeight:1.65, seatHeight:1.24, navigationSkin:.045,
-    walkSpeed:3.45, runSpeed:5.55, jumpSeconds:.86, jumpPeak:.80, reducedJumpPeak:.12,
+    capsuleRadius:.27, eyeHeight:1.65, seatHeight:1.24, freeSeatHeight:1.19, navigationSkin:.045,
+    walkSpeed:3.45, runSpeed:5.55, crouchSpeed:1.65, crouchDrop:.58, crouchRate:6.5, jumpSeconds:.86, jumpPeak:.80, reducedJumpPeak:.12,
     timeHz:120, npcHz:60, maxFrameSeconds:.1
   });
   const clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
@@ -43,10 +43,10 @@
     };
   }
 
-  function walkStep(vx,vz,yaw,lateral,forward,sprint,dt){
+  function walkStep(vx,vz,yaw,lateral,forward,sprint,dt,crouching=false){
     const mag=Math.max(1,Math.hypot(lateral,forward));
     lateral/=mag;forward/=mag;
-    const speed=sprint?profile.runSpeed:profile.walkSpeed,s=Math.sin(yaw),c=Math.cos(yaw);
+    const speed=crouching?profile.crouchSpeed:sprint?profile.runSpeed:profile.walkSpeed,s=Math.sin(yaw),c=Math.cos(yaw);
     const wantX=(lateral*c+forward*s)*speed,wantZ=(forward*c-lateral*s)*speed;
     const moving=Math.abs(lateral)+Math.abs(forward)>1e-6;
     // Analytical integration of acceleration/braking; a reversal accelerates
@@ -59,13 +59,17 @@
     return {vx,vz,dx,dz};
   }
 
+  function crouchStep(amount,target,reduced,dt){
+    if(reduced)return target;
+    return clamp(amount+Math.sign(target-amount)*Math.min(Math.abs(target-amount),dt*profile.crouchRate),0,1);
+  }
   function jumpHeight(seconds,reduced){
     if(seconds<0||seconds>=profile.jumpSeconds)return 0;
     const t=seconds/profile.jumpSeconds;
     return (reduced?profile.reducedJumpPeak:profile.jumpPeak)*4*t*(1-t);
   }
 
-  const api=Object.freeze({profile,clamp,num,wrap,createStepClock,lookStep,walkStep,jumpHeight});
+  const api=Object.freeze({profile,clamp,num,wrap,createStepClock,lookStep,walkStep,crouchStep,jumpHeight});
   if(typeof module==='object'&&module.exports)module.exports=api;
   root.SchoolMovementCore=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -19,30 +19,36 @@
     let focusActive=true,padIdentity=null,padConnected=false,padReady=false,padMask=0,padSprintLatched=false,inputSource='keyboard',localLookAt=-Infinity;
     let navTarget=null,assistSource=null,assistSpeed=0,assistStall=0,assistMissing=0,assistPadBlocked=false;
     let guideWrap=null,guideButton=null,touchGuidePointer=null,touchGuideKey=null,guideVisualState='';
-    function syncGuideControl(){if(!guideButton||!guideWrap)return;const moving=assistSource==='touch',state=(!navTarget?'hidden':moving?'active':'ready');if(guideVisualState===state)return;guideVisualState=state;guideWrap.hidden=!navTarget;guideButton.disabled=!navTarget;guideButton.textContent=moving?'Prowadzę…':'Prowadź';guideButton.setAttribute('aria-pressed',moving?'true':'false');guideButton.setAttribute('aria-label',moving?'Prowadzę… — puść, aby się zatrzymać.':'Prowadź — przytrzymaj, aby iść do wybranego celu. Puść, aby się zatrzymać.');guideButton.style.background=moving?'#376b54':'#234b40e8';}
+    function syncGuideControl(){if(!guideButton||!guideWrap)return;const moving=assistSource==='touch',state=(!navTarget?'hidden':stanceBlocksGuide()?'standing-required':moving?'active':'ready');if(guideVisualState===state)return;guideVisualState=state;guideWrap.hidden=!navTarget;guideButton.disabled=!navTarget||stanceBlocksGuide();guideButton.textContent=moving?'Prowadzę…':'Prowadź';guideButton.setAttribute('aria-pressed',moving?'true':'false');guideButton.setAttribute('aria-label',state==='standing-required'?'Prowadź — najpierw wstań.':moving?'Prowadzę… — puść, aby się zatrzymać.':'Prowadź — przytrzymaj, aby iść do wybranego celu. Puść, aby się zatrzymać.');guideButton.style.background=moving?'#376b54':'#234b40e8';}
 
+    function syncSeatControls(){
+      const seated=!!freeSeat;
+      if(crouchButton&&crouchButton.disabled!==seated)crouchButton.disabled=seated;
+      if(jumpButton&&jumpButton.disabled!==seated)jumpButton.disabled=seated;
+      syncGuideControl();
+    }
     function stopAssist(){if(assistSource){vx=vz=0;targetYaw=camera.yaw;targetPitch=camera.pitch;resetViewMotion();syncHeight();}assistSource=null;assistSpeed=assistStall=assistMissing=0;touchGuidePointer=null;touchGuideKey=null;syncGuideControl();}
     function setNavigationTarget(target){const p=target&&(world.interactables||[]).find(q=>q===target||(typeof target==='string'?q.id===target:q.id===target.id));if(p!==navTarget){stopAssist();navTarget=p||null;}syncGuideControl();return !!navTarget;}
-    function getNavigationStatus(){return {active:!!assistSource,available:!!navTarget,targetId:navTarget?.id||null,source:assistSource};}
-    function startAssist(source){if(!allow())return false;if(!navTarget){options.onToast?.('Wybierz cel w dzienniku, aby skorzystać z prowadzenia.');return false;}if(getNear()===navTarget){options.onToast?.('Jesteś na miejscu. Naciśnij E lub użyj przycisku interakcji.');return false;}const via=getFloorTransition(navTarget);if(via&&getNear()===via){options.onToast?.('Schody. Naciśnij E lub użyj przycisku interakcji, aby zmienić piętro.');return false;}stopAssist();assistSource=source;assistSpeed=assistStall=assistMissing=0;vx=vz=0;targetPitch=0;syncGuideControl();return true;}
-    function disarmPad(){padReady=false;padMask=0;padSprintLatched=false;}
+    function getNavigationStatus(){return {active:!!assistSource,available:!!navTarget&&!stanceBlocksGuide(),targetId:navTarget?.id||null,source:assistSource};}
+    function startAssist(source){if(!allow())return false;if(stanceBlocksGuide()){options.onToast?.('Wstań, aby skorzystać z prowadzenia.');return false;}if(!navTarget){options.onToast?.('Wybierz cel w dzienniku, aby skorzystać z prowadzenia.');return false;}if(getNear()===navTarget){options.onToast?.('Jesteś na miejscu. Naciśnij E lub użyj przycisku interakcji.');return false;}const via=getFloorTransition(navTarget);if(via&&getNear()===via){options.onToast?.('Schody. Naciśnij E lub użyj przycisku interakcji, aby zmienić piętro.');return false;}stopAssist();assistSource=source;assistSpeed=assistStall=assistMissing=0;vx=vz=0;targetPitch=0;syncGuideControl();return true;}
+    function disarmPad(){padReady=false;padMask=0;padSprintLatched=false;padCrouch=false;}
     function getInputStatus(){return {source:inputSource,gamepadConnected:padConnected,gamepadReady:padReady};}
     function markLocal(source){stopAssist();if(inputSource==='gamepad'){vx=vz=0;}inputSource=source;disarmPad();}
     const settings={sensitivity:1,invertY:false,sprintToggle:false};
     function getSettings(){return {...settings};}
     function setSettings(p={}){if(!p||typeof p!=='object')return getSettings();if(Number.isFinite(p.sensitivity))settings.sensitivity=clamp(p.sensitivity,.25,3);if(typeof p.invertY==='boolean')settings.invertY=p.invertY;if(typeof p.sprintToggle==='boolean'&&p.sprintToggle!==settings.sprintToggle){settings.sprintToggle=p.sprintToggle;sprintLatched=padSprintLatched=false;}return getSettings();}
     setSettings(options.settings||{});
-    const camera = {x:0,y:EYE,z:0,pitch:0,yaw:0};let lessonSeat=null;
+    const camera = {x:0,y:EYE,z:0,pitch:0,yaw:0};let lessonSeat=null,freeSeat=null;
     // A very small render-only vertical gait cue. Horizontal capsule coordinates,
     // yaw/pitch, interaction distances and saved pose remain completely independent.
     let motionQuery=null;try{motionQuery=win.matchMedia?.('(prefers-reduced-motion: reduce)')||null;}catch(e){}
-    let motionPreference=typeof options.reducedMotion==='boolean'?options.reducedMotion:null,systemReduced=!!motionQuery?.matches,viewPhase=0,viewAmplitude=0,viewOffset=0,jumpTime=-1;
+    let motionPreference=typeof options.reducedMotion==='boolean'?options.reducedMotion:null,systemReduced=!!motionQuery?.matches,viewPhase=0,viewAmplitude=0,viewOffset=0,jumpTime=-1,crouchAmount=0,touchCrouch=false,padCrouch=false,crouchButton=null,jumpButton=null;
     function reducedMotion(){return motionPreference===null?systemReduced:motionPreference;}
     function resetViewMotion(){viewPhase=viewAmplitude=viewOffset=0;}
     function getReducedMotion(){return {preference:motionPreference,effective:reducedMotion()};}
-    function setReducedMotion(value=null){motionPreference=typeof value==='boolean'?value:null;if(reducedMotion())resetViewMotion();syncHeight();return getReducedMotion();}
+    function setReducedMotion(value=null){motionPreference=typeof value==='boolean'?value:null;if(reducedMotion()){resetViewMotion();stepCrouch(0);}syncHeight();return getReducedMotion();}
     function updateViewMotion(dt,distance){
-      if(reducedMotion()||lessonSeat||!allow()){resetViewMotion();syncHeight();return;}
+      if(reducedMotion()||lessonSeat||freeSeat||!allow()){resetViewMotion();syncHeight();return;}
       if(dt<=0)return;const d=Math.max(0,num(distance)),speed=d/dt,ratio=clamp(speed/walkingSpeed,0,1.55),wanted=Math.min(.028,.018*ratio);
       viewAmplitude+=(wanted-viewAmplitude)*(1-Math.exp(-(d>.0001?12:19)*dt));
       if(d>.0001)viewPhase=(viewPhase+d*TAU/(1.85+.22*ratio))%TAU;
@@ -56,12 +62,20 @@
     function getFloor(){return zoneAt(camera.x,camera.z)?.id??0;}
     function baseY(x,z){return num(zoneAt(x,z)?.y,0);}
     function sameZone(x,z,tx,tz){if(!floorZones.length)return true;const a=zoneAt(x,z);return !!a&&a===zoneAt(tx,tz);}
+    function crouchRequested(){return keys.has('KeyC')||keys.has('ControlLeft')||keys.has('ControlRight')||touchCrouch||padCrouch;}
+    function isCrouched(){return crouchAmount>.05||(!freeSeat&&crouchRequested()&&jumpTime<0);}
+    function stanceBlocksGuide(){return !!freeSeat||crouchRequested()||crouchAmount>.05;}
+    function clearCrouch(){crouchAmount=0;touchCrouch=padCrouch=false;crouchButton?.setAttribute('aria-pressed','false');}
+    function stepCrouch(dt){
+      const target=!freeSeat&&crouchRequested()&&jumpTime<0?1:0;
+      crouchAmount=core.crouchStep(crouchAmount,target,reducedMotion(),dt);syncSeatControls();
+    }
     function syncHeight(){
       const reduced=reducedMotion(),lift=core.jumpHeight(jumpTime,reduced);
-      camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:EYE+(reduced?0:viewOffset)+lift);
+      camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:freeSeat?profile.freeSeatHeight:EYE-profile.crouchDrop*crouchAmount+(reduced?0:viewOffset)+lift);
     }
-    // A virtual camera hop. Horizontal capsule/obstacles stay unchanged; no jumping over walls.
-    function startJump(){if(!allow()||jumpTime>=0)return false;jumpTime=0;return true;}
+    // Crouching and jumping alter viewpoint height, never the horizontal capsule.
+    function startJump(){if(!allow()||freeSeat||jumpTime>=0||crouchRequested()||crouchAmount>.05)return false;jumpTime=0;return true;}
     function clearJump(){jumpTime=-1;}
     function stepJump(dt){if(jumpTime<0)return;jumpTime+=dt;if(jumpTime>=profile.jumpSeconds)clearJump();}
     function stairLink(item){
@@ -86,9 +100,9 @@
     for (const b of colliders) for(let i=Math.floor((b.l-indexRadius)/cell);i<=Math.floor((b.r+indexRadius)/cell);i++) for(let j=Math.floor((b.n-indexRadius)/cell);j<=Math.floor((b.f+indexRadius)/cell);j++){
       const k=i+';'+j;let list=spatial.get(k);if(!list)spatial.set(k,list=[]);list.push(b);
     }
-    function blocked(x,z,r=R) {
+    function blocked(x,z,r=R,ignored=null) {
       const bs=spatial.get(Math.floor(x/cell)+';'+Math.floor(z/cell));if(!bs)return false;
-      for(const b of bs){const dx=x-clamp(x,b.l,b.r), dz=z-clamp(z,b.n,b.f);if(dx*dx+dz*dz<r*r-1e-10)return true;} return false;
+      for(const b of bs){if(b===ignored)continue;const dx=x-clamp(x,b.l,b.r), dz=z-clamp(z,b.n,b.f);if(dx*dx+dz*dz<r*r-1e-10)return true;} return false;
     }
     function place(x,z){
       if(!Number.isFinite(x)||!Number.isFinite(z))return false;const zone=zoneAt(x,z);if(floorZones.length&&!zone)return false;
@@ -99,23 +113,24 @@
       }}return false;
     }
     const listen=(el,t,cb,opts)=>{if(!el||!el.addEventListener)return;el.addEventListener(t,cb,opts);listeners.push(()=>el.removeEventListener(t,cb,opts));};
-    const motionChanged=e=>{systemReduced=!!e.matches;if(reducedMotion())resetViewMotion();syncHeight();};
+    const motionChanged=e=>{systemReduced=!!e.matches;if(reducedMotion()){resetViewMotion();stepCrouch(0);}syncHeight();};
     if(motionQuery?.addEventListener)listen(motionQuery,'change',motionChanged);else if(motionQuery?.addListener){motionQuery.addListener(motionChanged);listeners.push(()=>motionQuery.removeListener(motionChanged));}
     function stickCenter(){stickX=stickY=0;if(stickKnob)stickKnob.style.transform='translate(0px,0px)';}
-    function clear(){resetClock();stopAssist();clearJump();resetViewMotion();syncHeight();disarmPad();keys.clear();contacts.clear();stickCenter();stickId=null;sprintId=null;drag=null;sprintTouch=sprintLatched=false;vx=vz=0;targetYaw=camera.yaw;targetPitch=camera.pitch;}
+    function clear(){resetClock();stopAssist();clearJump();clearCrouch();resetViewMotion();syncHeight();disarmPad();keys.clear();contacts.clear();stickCenter();stickId=null;sprintId=null;drag=null;sprintTouch=sprintLatched=false;vx=vz=0;targetYaw=camera.yaw;targetPitch=camera.pitch;syncSeatControls();}
     const allow=()=>!dead&&live&&!lessonSeat&&!doc.hidden&&focusActive&&(!options.canInput||options.canInput());
     const now=()=>win.performance?win.performance.now():Date.now();
     function pause(){if(!allow())return;const t=now();if(t-pauseAt<250)return;pauseAt=t;clear();if(options.onPause)options.onPause();}
     function unlock(){if(doc.pointerLockElement===canvas&&doc.exitPointerLock){ignoreUnlock=true;try{doc.exitPointerLock();}catch(e){ignoreUnlock=false;}}}
-    function lineClear(x,z,tx,tz,r=R){
+    function lineClear(x,z,tx,tz,r=R,ignored=null){
       // Exact swept-circle test (segment distance to a rectangle). Sampling alone can
       // miss a grazed convex corner between samples, particularly while sprinting.
       const dx=tx-x,dz=tz-z,len2=dx*dx+dz*dz,rr=r*r-1e-10;
-      if(len2<1e-15)return !blocked(x,z,r);
+      if(len2<1e-15)return !blocked(x,z,r,ignored);
       const minx=Math.min(x,tx)-r,maxx=Math.max(x,tx)+r,minz=Math.min(z,tz)-r,maxz=Math.max(z,tz)+r;
       const pointDist=(px,pz,b)=>{const a=px-clamp(px,b.l,b.r),c=pz-clamp(pz,b.n,b.f);return a*a+c*c;};
       const cornerDist=(px,pz)=>{const t=clamp(((px-x)*dx+(pz-z)*dz)/len2,0,1),a=x+t*dx-px,c=z+t*dz-pz;return a*a+c*c;};
       const test=b=>{
+        if(b===ignored)return false;
         if(b.r<minx||b.l>maxx||b.f<minz||b.n>maxz)return false;
         if(pointDist(x,z,b)<rr||pointDist(tx,tz,b)<rr)return true;
         if(cornerDist(b.l,b.n)<rr||cornerDist(b.l,b.f)<rr||cornerDist(b.r,b.n)<rr||cornerDist(b.r,b.f)<rr)return true;
@@ -164,7 +179,57 @@
       }return item;
     }
 
-    function getNear(){const {x,z}=camera;if(navTarget){const preferred=getFloorTransition(navTarget)||navTarget;if(canInteractAt(preferred,x,z))return preferred;}return getNearAt(x,z);}
+    // Authored furniture seats are separate from walkable navigation. The collision
+    // envelope stays solid; seating is a local, reversible camera pose.
+    const seats=(world.seats||[]).filter(s=>s&&typeof s.id==='string'&&['chair','bench'].includes(s.kind)&&
+      Number.isFinite(s.x+s.z+s.yaw+s.w+s.d)&&s.w>0&&s.d>0);
+    function ownSeatCollider(s){
+      const center=s.kind==='bench'?num(s.benchX,s.x):s.x;
+      return colliders.find(b=>Math.abs((b.l+b.r)/2-center)<1e-6&&Math.abs((b.n+b.f)/2-s.z)<1e-6&&
+        Math.abs(b.r-b.l-s.w)<1e-6&&Math.abs(b.f-b.n-s.d)<1e-6)||null;
+    }
+    function seatApproaches(s,own){
+      const samples=[];
+      for(let j=0;j<16;j++){const a=j*Math.PI/8,dx=Math.sin(a),dz=Math.cos(a);
+        for(const d of [.57,.72,.90,1.08]){
+          const x=s.x+dx*d,z=s.z+dz*d;
+          if(!sameZone(s.x,s.z,x,z)||blocked(x,z))continue;
+          if(s.kind==='bench'&&z>s.z+.05)continue;
+          // The seated camera is allowed inside its own furniture, not through
+          // an unrelated wall or collider. The approach remains a full capsule.
+          if(!lineClear(x,z,s.x,s.z,.06,own))continue;
+          samples.push({x,z});break;
+        }
+      }
+      return samples;
+    }
+    const accessibleSeats=seats.flatMap(s=>{const own=ownSeatCollider(s);if(!own)return [];
+      const approaches=seatApproaches(s,own);return approaches.length?[{...s,own,approaches}]:[];});
+    function nearestSeat(x=camera.x,z=camera.z){
+      let result=null,best=.56;
+      for(const s of accessibleSeats){
+        if(!sameZone(x,z,s.x,s.z)||Math.hypot(x-s.x,z-s.z)>1.45||!lineClear(x,z,s.x,s.z,.06,s.own))continue;
+        for(const a of s.approaches){
+          const d=Math.hypot(x-a.x,z-a.z);if(d>=best||!lineClear(x,z,a.x,a.z,R))continue;
+          best=d;result={id:s.id,x:s.x,z:s.z,yaw:s.yaw,kind:'seat',seatKind:s.kind,label:s.kind==='bench'?'Usiądź na ławce':'Usiądź na krześle',distance:d};
+        }
+      }
+      return result;
+    }
+    function sitOnSeat(target){
+      if(!allow()||freeSeat||lessonSeat||jumpTime>=0)return false;const nearby=nearestSeat();
+      if(!nearby||nearby.id!==target?.id||blocked(camera.x,camera.z))return false;
+      const previous=getStandingPose();clear();routeMemo=null;freeSeat={id:nearby.id,previous};
+      camera.x=nearby.x;camera.z=nearby.z;camera.yaw=targetYaw=wrap(nearby.yaw);camera.pitch=targetPitch=0;syncHeight();syncSeatControls();
+      options.onToast?.('Siedzisz. Naciśnij E lub F, aby wstać.');return true;
+    }
+    function leaveFreeSeat(){
+      if(!freeSeat)return false;const previous=freeSeat.previous;freeSeat=null;clear();
+      if(!setRoom(previous.x,previous.z,previous.yaw)){restorePose(previous);return true;}
+      camera.pitch=targetPitch=previous.pitch;options.onToast?.('Wstajesz.');return true;
+    }
+    function getFreeSeat(){return freeSeat?{active:true,id:freeSeat.id,eyeHeight:profile.freeSeatHeight}:null;}
+    function getNear(){if(freeSeat)return {id:'stand-up',kind:'stand',label:'Wstań'};const {x,z}=camera;if(navTarget){const preferred=getFloorTransition(navTarget)||navTarget;if(canInteractAt(preferred,x,z))return preferred;}const item=getNearAt(x,z),seat=nearestSeat(x,z);const pos=item?getInteractionPosition(item):null;return seat&&(!pos||seat.distance+.18<Math.hypot(pos.x-x,pos.z-z))?seat:item;}
     function clearInput(){clear();unlock();}
 
     // Route planning operates only on the fictional world generated by the game.
@@ -278,7 +343,7 @@
       }return points;
     }
     function getRoute(target){
-      if(dead||!target)return null;if(typeof target==='string')target=(world.interactables||[]).find(p=>p.id===target);if(!target)return null;const pos=getInteractionPosition(target);if(!pos)return null;
+      if(dead||stanceBlocksGuide()||!target)return null;if(typeof target==='string')target=(world.interactables||[]).find(p=>p.id===target);if(!target)return null;const pos=getInteractionPosition(target);if(!pos)return null;
       const x=camera.x,z=camera.z,across=!sameZone(x,z,pos.x,pos.z),via=across?getFloorTransition(target):null;
       if(across&&!via)return null;const m=matcher(via||target),result=r=>via?{...r,needsStairs:true,via}:r;if(!m)return null;
       if(m.isGoal(x,z)){routeMemo=null;return result({distance:0,next:{x,z},length:0,approximate:true});}
@@ -313,15 +378,15 @@
       return result({distance:Math.hypot(points[0].x-x,points[0].z-z)+tail[0],next:{...points[0]},length:points.length,approximate:true});
     }
 
-    function interact(){if(!allow())return null;const item=getNear();if(item&&options.onInteract){clear();unlock();options.onInteract(item);}return item;}
+    function interact(){if(!allow())return null;const item=getNear();if(item?.kind==='stand')return leaveFreeSeat()?item:null;if(item?.kind==='seat')return sitOnSeat(item)?item:null;if(item&&options.onInteract){clear();unlock();options.onInteract(item);}return item;}
     function reset(){const p=world.spawn||{};if(!setRoom(num(p.x),num(p.z),num(p.yaw)))setRoom(0,0,0);}
-    function setRoom(x,z,yaw){if(!place(x,z))return false;lessonSeat=null;routeMemo=null;clear();syncHeight();camera.pitch=targetPitch=0;targetYaw=camera.yaw=wrap(num(yaw,camera.yaw));return true;}
+    function setRoom(x,z,yaw){if(!place(x,z))return false;lessonSeat=freeSeat=null;routeMemo=null;clear();syncHeight();camera.pitch=targetPitch=0;targetYaw=camera.yaw=wrap(num(yaw,camera.yaw));return true;}
     function getStandingPose(){return {x:camera.x,z:camera.z,yaw:camera.yaw,pitch:camera.pitch};}
     // Save the upright position, never a temporary seated lesson camera.
-    function getPose(){return lessonSeat?{...lessonSeat.previous}:getStandingPose();}
+    function getPose(){return lessonSeat?{...lessonSeat.previous}:freeSeat?{...freeSeat.previous}:getStandingPose();}
     function getLessonSeat(){return lessonSeat?{active:true,itemId:lessonSeat.itemId,roomId:lessonSeat.roomId,eyeHeight:SEAT_EYE}:null;}
     function seatAtLesson(item){
-      if(dead||!item)return false;const p=(world.interactables||[]).find(q=>q.kind==='lesson'&&(q===item||q.id===(typeof item==='string'?item:item.id)));if(!p)return false;
+      if(dead||!item||freeSeat)return false;const p=(world.interactables||[]).find(q=>q.kind==='lesson'&&(q===item||q.id===(typeof item==='string'?item:item.id)));if(!p)return false;
       if(lessonSeat){if(lessonSeat.itemId===p.id)return true;leaveLessonSeat();}
       // A seated view is a short camera staging inside the current fictional classroom,
       // not a remote shortcut. It must start from a genuine nearby, visible station.
@@ -341,7 +406,7 @@
       if(!setRoom(p.x,p.z,p.yaw)){restorePose(p);return true;}camera.pitch=targetPitch=clamp(num(p.pitch),-1.03,1.08);return true;
     }
     function restorePose(pose){
-      if(dead)return {restored:false,kind:'unavailable',pose:getPose()};lessonSeat=null;
+      if(dead)return {restored:false,kind:'unavailable',pose:getPose()};lessonSeat=freeSeat=null;
       const spawn=world.spawn||{};let sx=num(spawn.x),sz=num(spawn.z),sy=wrap(num(spawn.yaw));
       const fallback=()=>{clearInput();reset();return {restored:false,kind:'spawn',pose:getPose()};};
       if(!pose||!Number.isFinite(pose.x)||!Number.isFinite(pose.z))return fallback();
@@ -370,10 +435,18 @@
       return {restored:true,kind,pose:getPose()};
     }
     const writable=t=>t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-    listen(win,'keydown',e=>{if(e.defaultPrevented||!allow()||writable(e.target)||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
+    listen(win,'keydown',e=>{if(e.defaultPrevented||!allow()||writable(e.target)||e.metaKey||e.altKey||e.isComposing)return;
+      if((e.code==='KeyC'&&!e.ctrlKey)||e.code==='ControlLeft'||e.code==='ControlRight'){e.preventDefault();if(!e.repeat){markLocal('keyboard');keys.add(e.code);}return;}
+      if(e.ctrlKey&&!e.code.startsWith('Arrow'))return;
       if(movement.has(e.code)){e.preventDefault();if(!e.repeat||keys.has(e.code))markLocal('keyboard');if(settings.sprintToggle&&e.code.startsWith('Shift')&&!e.repeat&&!keys.has(e.code))sprintLatched=!sprintLatched;if(!e.repeat||keys.has(e.code))keys.add(e.code);return;}
+      if(e.code==='KeyF'&&!e.repeat){e.preventDefault();if(freeSeat)leaveFreeSeat();else{const s=nearestSeat();if(s)sitOnSeat(s);}return;}
       if(e.code==='Space'){if(e.target?.closest?.('button, a[href], summary, [role="button"]'))return;e.preventDefault();if(!e.repeat){markLocal('keyboard');startJump();}return;}
-      if(e.code==='KeyG'){e.preventDefault();if(!e.repeat&&!keys.size&&!contacts.size&&stickId===null&&!drag){markLocal('keyboard');startAssist('keyboard');}return;}
+      if(e.code==='KeyG'){
+        e.preventDefault();if(e.repeat)return;
+        if(stanceBlocksGuide()){options.onToast?.('Wstań, aby skorzystać z prowadzenia.');return;}
+        if(!keys.size&&!contacts.size&&stickId===null&&!drag){markLocal('keyboard');startAssist('keyboard');}
+        return;
+      }
       if(e.code==='KeyM'&&!e.repeat&&typeof options.onMap==='function'){e.preventDefault();markLocal('keyboard');clearInput();options.onMap();return;}
       if(e.code==='Escape'){e.preventDefault();if(!e.repeat){markLocal('keyboard');unlock();pause();}return;}
       if(e.code==='KeyE'&&!e.repeat){e.preventDefault();markLocal('keyboard');interact();}
@@ -422,8 +495,12 @@
       }
       // Nested wrapper is deliberately separate from the direct sprint-button styling.
       // It occupies its own row above the entire touch pad (including compact layouts).
-      const jumpButton=doc.createElement('button');jumpButton.type='button';jumpButton.textContent='Skok';jumpButton.setAttribute('aria-label','Skok');jumpButton.className='school-jump-btn';jumpButton.style.cssText='position:absolute;left:103px;bottom:52px;min-width:50px;min-height:44px;touch-action:none;border:1px solid white;border-radius:20px;background:#315c6b;color:white;font:650 14px system-ui;';pad.appendChild(jumpButton);added.push(jumpButton);
+      jumpButton=doc.createElement('button');jumpButton.type='button';jumpButton.textContent='Skok';jumpButton.setAttribute('aria-label','Skok');jumpButton.className='school-jump-btn';jumpButton.style.cssText='position:absolute;left:103px;bottom:52px;min-width:50px;min-height:44px;touch-action:none;border:1px solid white;border-radius:20px;background:#315c6b;color:white;font:650 14px system-ui;';pad.appendChild(jumpButton);added.push(jumpButton);
       listen(jumpButton,'click',e=>{e.preventDefault?.();e.stopPropagation?.();if(allow()){markLocal('touch');startJump();}});
+      const crouchWrap=doc.createElement('div');crouchWrap.className='school-crouch-wrap';crouchWrap.style.cssText='position:absolute;left:106px;bottom:102px;pointer-events:auto;';
+      crouchButton=doc.createElement('button');crouchButton.type='button';crouchButton.className='school-crouch-btn';crouchButton.textContent='Kucnij';crouchButton.setAttribute('aria-label','Kucnij — przełącz pozycję');crouchButton.setAttribute('aria-pressed','false');crouchButton.style.cssText='min-height:44px;padding:0 10px;touch-action:none;border:1px solid white;border-radius:20px;background:#315c6b;color:white;font:650 13px system-ui;';
+      crouchWrap.appendChild(crouchButton);pad.appendChild(crouchWrap);added.push(crouchWrap);
+      listen(crouchButton,'click',e=>{e.preventDefault?.();e.stopPropagation?.();if(allow()&&!freeSeat){markLocal('touch');touchCrouch=!touchCrouch;crouchButton.setAttribute('aria-pressed',String(touchCrouch));syncSeatControls();}});
       guideWrap=doc.createElement('div');guideWrap.className='school-guide-wrap';guideWrap.style.cssText='position:absolute;left:0;bottom:calc(100% + 8px);pointer-events:auto;touch-action:none;';
       guideButton=doc.createElement('button');guideButton.className='school-guide-btn';guideButton.type='button';guideButton.style.cssText='box-sizing:border-box;width:104px;min-height:44px;padding:8px 10px;border:1px solid #fffdf5d9;border-radius:20px;box-shadow:0 3px 12px #163c3540;background:#234b40e8;color:#fffdf0;font:650 14px system-ui;touch-action:none;user-select:none;-webkit-touch-callout:none;';
       guideButton.title='Przytrzymaj, aby iść do celu';guideWrap.appendChild(guideButton);pad.appendChild(guideWrap);added.push(guideWrap);
@@ -528,7 +605,7 @@
       const identity=pad.index+'|'+pad.id;if(identity!==padIdentity){if(inputSource==='gamepad')vx=vz=0;padIdentity=identity;disarmPad();}padConnected=true;
       const button=i=>{const b=pad.buttons[i];return typeof b==='number'?b>=.5:!!(b&&(b.pressed||b.value>=.5));};
       const [mx,my]=padAxes(pad.axes[0],pad.axes[1],PAD_MOVE_DEAD),[lx,ly]=padAxes(pad.axes[2],pad.axes[3],PAD_LOOK_DEAD);
-      const use=button(0),jump=button(1),pausePressed=button(9),sprint=button(4)||button(10),assist=button(3),up=button(12),down=button(13),left=button(14),right=button(15),mask=(use?1:0)|(pausePressed?2:0)|(sprint?4:0)|(assist?8:0)|(jump?16:0);
+      const use=button(0),jump=button(1),crouch=button(2),pausePressed=button(9),sprint=button(4)||button(10),assist=button(3),up=button(12),down=button(13),left=button(14),right=button(15),mask=(use?1:0)|(pausePressed?2:0)|(sprint?4:0)|(assist?8:0)|(jump?16:0)|(crouch?32:0);
       const neutral=!mx&&!my&&!lx&&!ly&&!mask&&!up&&!down&&!left&&!right;
       if(localActive){disarmPad();return null;}
       if(!padReady){if(neutral){padReady=true;padMask=0;}return null;}
@@ -536,7 +613,7 @@
       if(settings.sprintToggle&&(edges&4))padSprintLatched=!padSprintLatched;
       let lateral=mx+Number(right)-Number(left),forward=-my+Number(up)-Number(down);const mag=Math.max(1,Math.hypot(lateral,forward));lateral/=mag;forward/=mag;
       if(!neutral){inputSource='gamepad';}
-      return {lateral,forward,lx,ly,interact:!!(edges&1),jump:!!(edges&16),pause:!!(edges&2),assist,assistPressed:!!(edges&8),sprint:settings.sprintToggle?padSprintLatched:sprint};
+      return {lateral,forward,lx,ly,interact:!!(edges&1),jump:!!(edges&16),crouch,pause:!!(edges&2),assist,assistPressed:!!(edges&8),sprint:settings.sprintToggle?padSprintLatched:sprint};
     }
     function forgetPad(){if(assistSource==='gamepad')stopAssist();if(inputSource==='gamepad'){vx=vz=0;inputSource='keyboard';}padConnected=false;padIdentity=null;disarmPad();}
     listen(win,'gamepadconnected',forgetPad);listen(win,'gamepaddisconnected',forgetPad);
@@ -573,20 +650,23 @@
       syncHeight();
       if(!allow()){
         if(prev){clear();unlock();}
-        else{resetClock();disarmPad();clearJump();resetViewMotion();syncHeight();}
+        else{resetClock();disarmPad();clearJump();clearCrouch();resetViewMotion();syncSeatControls();syncHeight();}
         return;
       }
 
       // Poll the controller and consume one-shot button edges exactly once per
       // outer frame. Substeps reuse this action state, not the browser API.
       const g=pollGamepad((assistSource!==null&&assistSource!=='gamepad')||
-        keys.size>0||contacts.size>0||stickId!==null||sprintTouch||!!drag||now()-localLookAt<130);
+        keys.size>0||contacts.size>0||stickId!==null||sprintTouch||touchCrouch||!!drag||now()-localLookAt<130);
+      padCrouch=!!g?.crouch;
       if(g?.pause){unlock();pause();return;}
       if(g?.jump){stopAssist();startJump();}
       if(g?.interact){stopAssist();const selected=interact();if(selected||!allow())return;}
-      const padManual=!!(g&&(g.lateral||g.forward||g.lx||g.ly||g.sprint));
+      const padManual=!!(g&&(g.lateral||g.forward||g.lx||g.ly||g.sprint||g.crouch));
       if(!g?.assist){assistPadBlocked=false;if(assistSource==='gamepad')stopAssist();}
-      if(padManual){if(g?.assist)assistPadBlocked=true;stopAssist();}
+      if(g?.assistPressed&&stanceBlocksGuide()){
+        assistPadBlocked=true;stopAssist();options.onToast?.('Wstań, aby skorzystać z prowadzenia.');
+      }else if(padManual){if(g?.assist)assistPadBlocked=true;stopAssist();}
       else if(g?.assistPressed&&!assistPadBlocked){startAssist('gamepad');}
       if(!allow())return;
 
@@ -601,13 +681,14 @@
       const sprint=!!(g?.sprint||(settings.sprintToggle?sprintLatched:down('ShiftLeft')||down('ShiftRight')||sprintTouch||has('sprint')));
       clock.advance(dt,t=>{
         if(!allow())return false;
-        stepJump(t);
+        stepJump(t);stepCrouch(t);
         if(++npcDivider>=npcTicks){npcDivider=0;stepNPCs(npcTicks*t);}
-        if(assistSource&&walkAssisted(t)){syncHeight();return true;}
+        if(!freeSeat&&assistSource&&walkAssisted(t)){syncHeight();return true;}
         if(!allow())return false;
         const aim=core.lookStep(camera.yaw,camera.pitch,targetYaw,targetPitch,turnRate,pitchRate,t);
         camera.yaw=aim.yaw;camera.pitch=aim.pitch;targetYaw=aim.targetYaw;targetPitch=aim.targetPitch;
-        const move=core.walkStep(vx,vz,camera.yaw,lateral,forward,sprint,t);
+        if(freeSeat){syncHeight();return true;}
+        const move=core.walkStep(vx,vz,camera.yaw,lateral,forward,sprint,t,crouchRequested()&&jumpTime<0);
         vx=move.vx;vz=move.vz;
         const x=camera.x,z=camera.z;
         if(move.dx||move.dz)slide(move.dx,move.dz);
@@ -620,8 +701,8 @@
     // already held pad or advances the simulation.
     function setActive(active=true){if(!active){update(0,false);return false;}if(dead)return false;live=true;return allow();}
     function dispose(){if(dead)return;dead=true;clear();unlock();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
-    reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
-    return {camera,npcs,controls,startJump,update,setActive,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getReducedMotion,setReducedMotion};
+    reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C (WASD) / Ctrl (strzałki) lub X / □',seat:'E / F: usiądź lub wstań',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
+    return {camera,npcs,controls,startJump,update,setActive,isCrouched,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
   }
   global.SchoolPlayer={create};
 })(window);

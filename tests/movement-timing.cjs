@@ -144,3 +144,16 @@ test('new fictional pupil has a moving live target and an exactly restorable saf
   assert.equal(fresh.p.getNavigationStatus().targetId,null);
   fresh.p.dispose();r.p.dispose();
 });
+test('crouch transitions and slow walking remain exact across fixed-step render partitions',()=>{
+  function run(parts){
+    const r=rig(empty);r.p.setReducedMotion(false);
+    r.key('keydown','KeyC');r.key('keydown','KeyW');r.key('keydown','ShiftLeft');
+    for(const dt of partition(1,parts))r.tick(dt);
+    assert(r.p.camera.z<1.7);assert(r.p.isCrouched());
+    r.key('keyup','KeyW');r.key('keyup','ShiftLeft');r.key('keyup','KeyC');
+    for(const dt of partition(1,parts))r.tick(dt);
+    const pose={...r.p.camera};r.p.dispose();return pose;
+  }
+  const baseline=run([1]);
+  for(const parts of partitions)assert.deepEqual(run(parts),baseline,'partition '+parts);
+});

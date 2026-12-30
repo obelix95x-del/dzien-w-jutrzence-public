@@ -174,7 +174,7 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
 // Two tabs read an empty slot. Free play in A wins; stale school mode in B must
 // not overwrite either progress or pose, even when B is closed. Use a second
 // browser without WebGL to cover real Canvas fallback on the same user path.
-async function testConflictAndFallback(url) {
+async function testConflictAndFallback(url,{postureOnly=false}={}) {
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined,
     headless:true, args:['--disable-webgl','--mute-audio']});
   try {
@@ -196,6 +196,7 @@ async function testConflictAndFallback(url) {
       });
       return context;
     }
+    if(!postureOnly){
     const ctx=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
     const b=await ctx.newPage(), a=await ctx.newPage();
     for (const p of [b,a]) {await p.goto(url); await p.waitForFunction(()=>window.SchoolGame?.sim);}
@@ -258,6 +259,18 @@ async function testConflictAndFallback(url) {
     await supportFlow.deniedMeal({page:denied,beforeMeal});
     assert.deepEqual(errors,[]);
     await deniedContext.close();
+    }
+    // Incoming-v17.1 posture controls: separate fresh profiles keep prior
+    // learning and synthetic denial clocks/storage from leaking into tests.
+    for(const touch of [false,true]){
+      const posture=await observedContext({viewport:touch?{width:390,height:844}:{width:960,height:640},
+        isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL'});
+      const page=await posture.newPage();await page.goto(url);
+      await page.waitForFunction(()=>window.SchoolGame?.sim);
+      assert.match(await page.evaluate(()=>SchoolGame.renderer.mode),/^Canvas/);
+      await require('./ui-posture-flow.cjs')({page,touch});
+      await posture.close();
+    }
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
     console.log(`All Canvas paths: ${requests} local requests, ${external.length} external, ${errors.length} errors`);
   } finally {await browser.close();}
@@ -269,8 +282,8 @@ async function testConflictAndFallback(url) {
     if (!process.env.QA_BUNDLE) execFileSync(process.env.PYTHON || (process.platform==='win32'?'python':'python3'), [path.join(root,'build_offline.py'),'--output',file], {stdio:'inherit'});
     await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
     const selected = process.env.QA_CASE;
-    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict'].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
-    if(selected!=='conflict') {
+    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture'].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
+    if(selected!=='conflict'&&selected!=='posture') {
       browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
         args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});
       console.log(`Chromium ${browser.version()}`);
@@ -280,6 +293,6 @@ async function testConflictAndFallback(url) {
       if(!selected||selected==='webgl1-file') await testEntry(browser,'webgl1-file',pathToFileURL(path.join(dist,'index.html')).href,false,false,'webgl1');
       await browser.close(); browser=null;
     }
-    if(!selected||selected==='conflict') await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`);
+    if(!selected||selected==='conflict'||selected==='posture') await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{postureOnly:selected==='posture'});
   } finally {if(browser)await browser.close(); if(server.listening)await new Promise(ok=>server.close(ok)); fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(err=>{console.error(err);process.exitCode=1;});

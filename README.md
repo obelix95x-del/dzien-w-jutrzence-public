@@ -15,15 +15,15 @@ Otwórz [http://localhost:8000](http://localhost:8000).
 Gra działa również bez sieci w samodzielnym pliku HTML:
 
 ```bash
-python build_offline.py --version v17
+python build_offline.py --version v17.1
 ```
 
-Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v17.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
+Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v17.1.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
 
 ## Sterowanie
 
 - WASD / strzałki i mysz: ruch i rozglądanie; Shift: szybszy krok; Spacja: skok.
-- E: interakcja; G: prowadzenie do wybranego celu; M: atlas; Esc: dziennik/powrót.
+- E: interakcja; G: prowadzenie do wybranego celu; M: atlas; Esc: dziennik/powrót. C / Ctrl: kucanie; F: siadanie lub wstawanie (E również działa przy siedzeniu).
 - Ekran dotykowy: joystick ruchu, obszar rozglądania oraz przyciski interakcji. Gra obsługuje też standardowy kontroler.
 
 W ustawieniach można zmieniać jakość renderowania, wrażliwość sterowania, dźwięk i tempo lekcji.
@@ -43,8 +43,10 @@ npm run test:a11y
 
 Opcjonalnie `CHROME_PATH` wskaże lokalną przeglądarkę Chromium. Szczegóły: [procedura QA](tests/QA.md), [architektura i kompatybilność](docs/ARCHITECTURE.md).
 
-## Wersja 17 (kolejny checkpoint reworku)
+## Wersja 17.1 (integracja mechanik)
 
 Kolejna iteracja reworku: spójniejsze oświetlenie i oryginalna geometria wnętrz, ograniczanie zaległych klatek WebGL, udoskonalone wskaźniki i dostępność, z zachowaniem modułowych fundamentów v16 i równoległych zmian z main. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md).
 
 Integracja równoległych zmian z gałęzi głównej zachowuje większy skok, cztery dodatkowe fikcyjne osoby i możliwość wybrania wirtualnego posiłku w stołówce.
+
+Scalono także funkcje kucania i siadania z gałęzi głównej; szczegóły i bezpieczny zapis pozycji w [dokumencie integracji mechanik](docs/UPSTREAM_STANCES.md).

@@ -1675,3 +1675,17 @@ form.teacher-help-card input[type=search]:focus-visible{outline:2px solid #09789
  .welcome .plate-actions{margin-top:6px;padding-top:5px}
  .welcome .plate-actions button{min-height:44px}
 }
+
+/* Third touch action: keep sprint, jump, crouch and route separate. */
+#touch-pad>.school-crouch-wrap{left:108px!important;bottom:102px!important}
+#touch-pad .school-crouch-btn{min-width:60px!important;min-height:44px!important;white-space:nowrap;box-sizing:border-box}
+#touch-pad .school-crouch-btn[aria-pressed="true"]{background:#426b58!important;border-color:#ecd8ae!important}
+@media(pointer:coarse) and (max-width:500px){
+ #touch-pad>.school-crouch-wrap{top:0!important;bottom:auto!important}
+ #interact-hint{max-width:calc(100vw - max(19px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right)) - 180px)}
+}
+/* Positioning must change atomically on orientation/viewport changes.
+   The global reduced-motion duration rule must not interpolate layout
+   properties on these discrete touch targets (even a tiny transition can
+   leave the old horizontal position with the new vertical position). */
+#touch-pad,#touch-pad>*,#touch-pad button,#touch-pad .school-thumbstick>span,#interact-hint,#interact-hint>button{transition:none!important}
