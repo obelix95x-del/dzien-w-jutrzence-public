@@ -1,4 +1,4 @@
-# Architektura gry — v19
+# Architektura gry — v20
 
 ## Założenia
 
@@ -15,18 +15,18 @@
 | Symulacja | `sim-domain.js`, `sim-codec.js`, `sim-storage.js`, `sim-selectors.js`, `sim.js`, `classroom-clock.js`, `activities.js`, `pe-physics.js` | Postęp, nagrody, lokalny zapis, warsztaty i czas. Logika możliwa do uruchomienia w testach bez renderera. |
 | Świat i modele | `world.js`, `character-profiles.js`, `character-head.js`, `character-body.js` | Geometria fikcyjnego świata, kolizje i stabilne profile postaci. |
 | Sterowanie i grafika | `movement-core.js`, `navigation-geometry.js`, `navigation-planner.js`, `player.js`, `art-assets.js`, `render-lighting.js`, `render-pacer.js`, `render-visibility.js`, `renderer.js`, `character-gallery.js`, `audio.js` | Przetwarzanie wejścia, kamera, animacja i renderowanie; zasoby GPU i audio zarządzane w swoim cyklu życia. |
-| Interfejs | `index.html`, `style.css`, `ui-core.js`, `ui-shell.js`, `ui-journal.js/css`, `quiz-session.js`, `ui-learning.js/css`, `main.js` | Polski interfejs, orkiestracja ekranów, dziennik, interakcje i przekazywanie zdarzeń do symulacji. |
+| Interfejs | `index.html`, `style.css`, `ui-core.js`, `ui-shell.js`, `ui-journal.js/css`, `quiz-session.js`, `ui-learning.js/css`, `ui-save-recovery.js`, `ui-activities.js`, `main.js` | Polski interfejs, orkiestracja ekranów, dziennik, interakcje i przekazywanie zdarzeń do symulacji. |
 | Narzędzia | `build_offline.py`, `scripts/`, `tests/`, `.github/workflows/` | Powtarzalny pakiet offline, automatyczne testy jednostkowe i przeglądarkowe. |
 
 Moduły pozostają klasycznymi skryptami ładowanymi w jawnej kolejności w HTML ze względu na wymaganie uruchomienia bez serwera: moduły ES ładowane z `file://` są blokowane w części przeglądarek. Nawet przy dalszej migracji do ESM należy generować klasyczny samodzielny pakiet lub utrzymać działającą ścieżkę offline. Samo przeniesienie kodu do frameworka nie jest poprawą jakości. WebGL 2 z kompatybilnością WebGL 1 i awaryjnym renderowaniem CPU oraz izolowane testy mają większą wartość niż zmiana silnika bez pomiarów.
 
-## Kontrakty v18
+## Kontrakty v20
 
 - `main.js` inicjalizuje zależności i przekazuje je do widoków; `ui-shell` steruje widokiem, fokusem i pompą klatek, a `ui-journal` / `ui-learning` obsługują własne ekrany. Test `architecture-contract.cjs` sprawdza kompletność klasycznych modułów i stylów na wejściu.
 - Symulacja korzysta z niezmiennego stanu, jednego przejścia domenowego `finishLesson` i portu zapisu. Stara metoda `recordLesson` pozostaje zgodna. Tożsamość stanu jest rewizją pamięci podręcznej serializacji, niezależną od wykrywania innych kart.
 - `movement-core` oferuje czyste funkcje matematyczne i ograniczony zegar kroków; sterownik próbuje wejścia raz na klatkę i aktualizuje symulację w stałych krokach.
 - `art-assets` emituje ograniczone, oryginalne profile geometrii przez wspólny kontrakt obu rendererów, bez nadawania kolizji; GPU używa indeksów 16-bit. CPU fallback zachowuje zgodność.
-- Ścisłe typy publicznych interfejsów katalogu w `types/catalog.d.ts`; `npm run check:types` sprawdza siedem modułów i trzy kontrakty deklaracji bez generowania kodu. TypeScript jest wyłącznie zależnością deweloperską.
+- Ścisłe typy publicznych interfejsów katalogu w `types/catalog.d.ts`; `npm run check:types` sprawdza dziesięć modułów JS, sześć deklaracji oraz jeden kompilacyjny test typów bez generowania kodu. TypeScript jest wyłącznie zależnością deweloperską.
 
 ### Domena i nawigacja
 
@@ -41,6 +41,13 @@ Moduły pozostają klasycznymi skryptami ładowanymi w jawnej kolejności w HTML
 - Test ściany stosujemy tylko do aktualnie zgłoszonej, nieprzezroczystej pojedynczej bryły, z marginesami wewnętrznymi. Nie sumujemy częściowej zasłony kilku ścian. Nie usuwamy NPC z symulacji, cieni kontaktowych ani znaczników. Liczniki ostatniej przyjętej klatki opisują wejściową listę po istniejącym filtrowaniu kondygnacji, nie liczbę wyświetlonych klatek.
 - Pamięć GPU i bramka renderowania v17 pozostają bez spekulacyjnej zmiany. Koszt pierwszego wygenerowania odroczonych modeli mierzymy osobno; optymalizacja nie jest uniwersalnym przyspieszeniem każdej klatki.
 
+### Cykl życia interakcji i odczyt danych
+
+- `ui-activities` posiada wstrzykiwane porty prezentacji, otwarcia/zamknięcia, prowadzenia ćwiczenia i aktualizacji. Wygaszenie sesji i callbacków zapobiega przyznawaniu punktów przez stare kontrolki; pauza obejmuje aktywność PE wraz ze wspólnym pagehide. `ui-save-recovery` osobno obsługuje podgląd/wybór/eksport, nie jest drugim źródłem reguł zapisu.
+- `getHomeworkOverview` klasyfikuje zachowane i dostępne tematy przed ograniczeniem listy; widok otrzymuje najwyżej 12 aktywnych i 3 historyczne wiersze wraz z licznikami, nie cały rosnący dziennik. `getHomeworkTask` umożliwia sprawdzenie bieżącej pozycji przed otwarciem. Przy zmianie dnia lub przerwy sprawdzamy aktualny widok i deskryptor, reset kamery tylko po rzeczywistym przejściu nowego dnia.
+- Bank pomocy rozpoznaje wyłącznie własne autorskie odpowiedzi. Dodatkowe podpowiedzi to etykiety ogólnych pytań, nigdy odpowiedź na zmienione polecenie szczegółowe, bez nagrody za wyszukiwanie i bez generowania tekstu faktograficznego.
+- Proceduralne efekty dźwiękowe bez muzyki i zewnętrznych nagrań: strefy akustyczne według semantycznych identyfikatorów pomieszczeń, jeden oczekiwany najnowszy efekt przy odblokowaniu AudioContext, wcześniejsza generacja unieważniana przy pauzie/wyciszeniu. Dotychczasowy limit głosów zachowany. Test programowy nie oznacza oceny brzmienia na sprzęcie.
+
 ## Zapis i prywatność
 
 Symulacja rozpoznaje brak zapisu, zapis zgodny, błąd dostępu, nieznany/uszkodzony format i zmianę zapisu z innego okna. Porównanie surowej wartości przed zapisem ogranicza przestarzałe nadpisania; synchroniczny Web Storage nie zapewnia jednak transakcyjnego compare-and-swap między jednoczesnymi procesami. Nie obiecujemy synchronizacji wielu kart. Zalecana jest jedna aktywna gra na pochodzenie oraz eksport stanu przed migracją.
@@ -52,3 +59,7 @@ Symulacja rozpoznaje brak zapisu, zapis zgodny, błąd dostępu, nieznany/uszkod
 3. Zmiana zapisu: scenariusze wcześniejszych wersji, danych uszkodzonych, braku miejsca i konfliktu dwóch kart.
 4. Zmiana interfejsu: test układu desktop/dotyk, klawiatury, galerii, ładowania i stanu po przejściu między ekranami.
 5. Wydanie: uruchom pełną macierz testów oraz sprawdź zarówno wejście katalogowe, jak i zbudowany plik HTML. Nie traktuj programowego GPU ani emulacji dotyku za pomiar wydajności na telefonie fizycznym.
+
+### Chronione dane i podgląd kopii
+
+Surowy eksport zawiera dokładne dostępne teksty obu lokalnych kluczy (jednostki UTF-16, nie obietnicę bajtów pliku na dysku). Nie odblokowuje zapisu, nie usuwa wierszy. Różne typy plików są rozpoznawane przez jedno parsowanie z limitami; nieznany/zbyt duży wpis może być archiwizowany, ale nie musi być odczytywalny. Podgląd nie zmienia sesji. Po wyraźnym potwierdzeniu zgodnego formatu magazyn sprawdza aktualny stan, generację importu i w przypadku chronionej operacji oba obserwowane klucze, tuż przed próbą zapisu. Brak atomowej synchronizacji Web Storage; jeśli dostawca mógł zapisać przed sygnalizacją błędu, komunikat o niepewnym zapisie nie obiecuje automatycznej cofki. Nigdy nie usuwamy surowej kopii z powodu nieczytelnej struktury. W razie braku trwałego zapisu normalna kopia może być wczytana tylko do bieżącej sesji.

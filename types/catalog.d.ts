@@ -54,11 +54,13 @@ interface SchoolClassroomCatalog {
  lessonIds(): string[];
 }
 interface TeacherHelpEntry { prompt: string; answer: string }
+interface TeacherHelpSuggestion { readonly prompt: string }
 interface SchoolTeacherHelpCatalog {
  readonly subjects: readonly string[];
  readonly mode: "offline-bank";
  get(subjectId: string): TeacherHelpEntry[];
  match(subjectId: string, query: string): TeacherHelpEntry | null;
+ suggest(subjectId: string, query: unknown, limit?: number): TeacherHelpSuggestion[];
 }
 interface Window {
  SchoolLessons: SchoolLessonCatalog;

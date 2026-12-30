@@ -7,6 +7,9 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { execFileSync } = require('node:child_process');
 const { chromium } = require('playwright-core');
+const {runExtraFlows}=require('./qa-extra-flows.cjs');
+// Root enables this only after actual trusted audio probe and clean integration.
+const includeAudio=true;
 const root = path.resolve(process.env.QA_PROJECT || path.join(__dirname, '..'));
 const dist = path.join(root, 'dist');
 const types = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8' };
@@ -280,7 +283,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       });
       return context;
     }
-    if(!['posture','direct','compact'].includes(selected)){
+    if(!['posture','direct','compact','activity','recovery','homework','timeline','audio'].includes(selected)){
     const ctx=await observedContext({viewport:{width:720,height:540},reducedMotion:'reduce'});
     const b=await ctx.newPage(), a=await ctx.newPage();
     for (const p of [b,a]) {await p.goto(url); await p.waitForFunction(()=>window.SchoolGame?.sim);}
@@ -346,7 +349,7 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     }
     // Incoming-v17.1 posture controls: separate fresh profiles keep prior
     // learning and synthetic denial clocks/storage from leaking into tests.
-    if(!['direct','compact'].includes(selected))for(const touch of [false,true]){
+    if(!['direct','compact','activity','recovery','homework','timeline','audio'].includes(selected))for(const touch of [false,true]){
       const posture=await observedContext({viewport:touch?{width:390,height:844}:{width:960,height:640},
         isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL'});
       const page=await posture.newPage();await page.goto(url);
@@ -407,6 +410,27 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
         finally{await context.close();}
       }
     }
+    if(!selected||['activity','recovery','homework','timeline','audio'].includes(selected)){
+      // All additional core scenarios share one isolation and observation
+      // contract instead of duplicating browser lifecycle boilerplate.
+      async function runCase({name,entry,touch=false,viewport,acceptDownloads=false,setupContext,setupPage,flow,after}){
+        assert(entry&&typeof flow==='function',`${name}: incomplete scenario definition`);
+        const start=requests,context=await observedContext({viewport:viewport||(touch?{width:390,height:844}:{width:960,height:640}),
+          isMobile:touch,hasTouch:touch,deviceScaleFactor:1,reducedMotion:'reduce',locale:'pl-PL',acceptDownloads},entry);
+        let page;
+        try{
+          if(setupContext)await setupContext(context);
+          page=await context.newPage();if(setupPage)await setupPage(page);
+          await page.goto(entry);await page.waitForFunction(()=>window.SchoolGame?.sim);assert.match(await page.evaluate(()=>SchoolGame.renderer.mode),/^Canvas/);
+          await flow({page,touch,onEvidence:(stage,p)=>snapshot(p,`${name}-${stage}`)});
+          if(after){await snapshot(page,name+'-before-reload');await after({page,touch});}
+          assert.deepEqual(errors,[],`${name}: browser errors`);assert.deepEqual(external,[],`${name}: external requests`);
+          await snapshot(page,name);console.log(`${name}: ${requests-start} observed local requests, no external requests or errors`);
+        }catch(e){if(page)await snapshot(page,name+'-failure').catch(()=>{});console.error(name,errors,external);throw e;}
+        finally{await context.close();}
+      }
+      await runExtraFlows({selected,root,tmp,url,standaloneUrl,runCase,includeAudio});
+    }
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
     console.log(`All Canvas paths: ${requests} local requests, ${external.length} external, ${errors.length} errors`);
   } catch(e){
@@ -421,8 +445,8 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
     if (!process.env.QA_BUNDLE) execFileSync(process.env.PYTHON || (process.platform==='win32'?'python':'python3'), [path.join(root,'build_offline.py'),'--output',file], {stdio:'inherit'});
     await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
     const selected = process.env.QA_CASE;
-    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture','direct','compact'].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
-    if(!['conflict','posture','direct','compact'].includes(selected)) {
+    if (selected && !['http-desktop','standalone-touch','dist-file','webgl1-file','conflict','posture','direct','compact','activity','recovery','homework','timeline',...(includeAudio?['audio']:[])].includes(selected)) throw new Error('Unknown QA_CASE: '+selected);
+    if(!['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio'].includes(selected)) {
       browser = await chromium.launch({executablePath:process.env.CHROME_PATH || undefined, headless:true,
         args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});
       console.log(`Chromium ${browser.version()}`);
@@ -432,6 +456,6 @@ async function testConflictAndFallback(url,{selected,standaloneUrl}={}) {
       if(!selected||selected==='webgl1-file') await testEntry(browser,'webgl1-file',pathToFileURL(path.join(dist,'index.html')).href,false,false,'webgl1');
       await browser.close(); browser=null;
     }
-    if(!selected||['conflict','posture','direct','compact'].includes(selected)) await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{selected,standaloneUrl:pathToFileURL(file).href});
+    if(!selected||['conflict','posture','direct','compact','activity','recovery','homework','timeline','audio'].includes(selected)) await testConflictAndFallback(`http://127.0.0.1:${server.address().port}/index.html`,{selected,standaloneUrl:pathToFileURL(file).href});
   } finally {if(browser)await browser.close(); if(server.listening)await new Promise(ok=>server.close(ok)); fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(err=>{console.error(err);process.exitCode=1;});

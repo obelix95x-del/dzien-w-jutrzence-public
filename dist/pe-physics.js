@@ -98,7 +98,7 @@ function mount(host,callbacks={}){
   action(controls,"Wróć do szkoły",()=>{destroy();callbacks.onClose?.()});
   stage.append(stats,legend);h.append(stage,result,prompt,options,controls);host.replaceChildren(h);render(0);
   function destroy(){if(disposed)return;disposed=true;cancelFrame();doc.removeEventListener("visibilitychange",visibility);}
-  return {destroy};
+  return {destroy,pause};
 }
 root.SchoolPEPhysics=Object.freeze({sample,mount,questionTime:QUESTION_TIME,stopTime:DURATION});
 })(typeof window!=="undefined"?window:globalThis);

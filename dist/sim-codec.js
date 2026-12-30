@@ -183,8 +183,12 @@
   }
   function decodeImport(json){
     const fail=reason=>({ok:false,reason});
-    if(typeof json!=='string'||!json.length||json.length>10000000)return fail('invalid-file');
+    if(typeof json!=='string'||!json.length||json.length>MAX_PORTABLE_CHARS)return fail('invalid-file');
     let raw;try{raw=JSON.parse(json);}catch(_){return fail('invalid-json');}
+    return decodeParsedImport(raw);
+  }
+  function decodeParsedImport(raw){
+    const fail=reason=>({ok:false,reason});
     const decoded=envelope(raw,true);if(!decoded.ok)return decoded;
     const {r,version}=decoded;
     if(!validTimeline(r,true,version)||integer(r.xp,0,Number.MAX_SAFE_INTEGER,-1)<0||!validProgressShape(r,true))return fail('invalid-state');
@@ -192,6 +196,109 @@
     if(!n||!preservesEvidence(r,n,true))return fail('invalid-progress');
     return {ok:true,state:immutableState(n)};
   }
-  const api=Object.freeze({readLocal,decodeImport,compact:state=>JSON.stringify(state),pretty:state=>JSON.stringify(state,null,2)});
+  const MAX_PORTABLE_CHARS=10000000,RAW_BACKUP_FORMAT='jutrzenka-raw-backup-v1',MAX_RAW_BACKUP=32*1024*1024;
+  const limits=Object.freeze({portableCodeUnits:MAX_PORTABLE_CHARS,portableBytes:3*MAX_PORTABLE_CHARS+3,rawBackupCodeUnits:MAX_RAW_BACKUP,rawBackupBytes:MAX_RAW_BACKUP,rawSlotCodeUnits:MAX_PORTABLE_CHARS});
+  // Registered Web Storage localStorage endpoint has a 5 MiB quota in the
+  // Storage Standard; accounting and actual access can vary. Budget up to
+  // six ASCII escape characters per stored UTF-16 code unit, not one byte
+  // per char. A 32 MiB/32 Mi-code-unit inspection cap covers a conservative
+  // 5 Mi-code-unit aggregate snapshot plus metadata, without guaranteeing
+  // that browsers/custom quotas can never exceed it.
+  function exceedsRawLimit(text){
+    if(text.length>limits.rawBackupCodeUnits||text.length>limits.rawBackupBytes)return true;
+    if(text.length<=Math.floor(limits.rawBackupBytes/3))return false;
+    // UTF-8 upper bound is 3 bytes per JS code unit; count only large files
+    // near the byte cap. No second encoded buffer allocation.
+    let bytes=0;
+    for(const ch of text){
+      const cp=ch.codePointAt(0);bytes+=cp<0x80?1:cp<0x800?2:cp<0x10000?3:4;
+      if(bytes>limits.rawBackupBytes)return true;
+    }
+    return false;
+  }
+  // Raw Web Storage is a JS string, not a byte file. Wrapping it as a JSON
+  // string preserves the exact code units (even malformed Unicode). This is
+  // not a normal portable journal or a migration format.
+  function encodeRawBackup(snapshot){
+    const slots=[];
+    for(const [key,raw] of [['v2',snapshot.current],['v1',snapshot.legacy]]){
+      if(raw===null)continue;
+      if(typeof raw!=='string')return {ok:false,reason:'invalid-raw'};
+      slots.push({key,raw});
+    }
+    if(!slots.length)return {ok:false,reason:'empty'};
+    const text=JSON.stringify({format:RAW_BACKUP_FORMAT,slots},null,2);
+    // Saving a local raw copy is always available when the snapshot could
+    // be read; oversized copies may need archival rather than game import.
+    return {ok:true,text,slots:slots.map(slot=>slot.key),tooLargeToInspect:exceedsRawLimit(text)};
+  }
+  function parseRawBackup(text){
+    const fail=reason=>({ok:false,reason});
+    if(typeof text!=='string'||!text.length||exceedsRawLimit(text))return fail('invalid-file');
+    let wrapper;try{wrapper=JSON.parse(text);}catch(_){return fail('invalid-json');}
+    return parsedRawBackup(wrapper);
+  }
+  function parsedRawBackup(wrapper){
+    const fail=reason=>({ok:false,reason});
+    if(!isRecord(wrapper)||wrapper.format!==RAW_BACKUP_FORMAT||Object.keys(wrapper).length!==2||
+      !Array.isArray(wrapper.slots)||wrapper.slots.length<1||wrapper.slots.length>2)return fail('invalid-raw-backup');
+    const seen=new Set();
+    for(const slot of wrapper.slots){
+      if(!isRecord(slot)||Object.keys(slot).length!==2||!['v2','v1'].includes(slot.key)||seen.has(slot.key)||typeof slot.raw!=='string')return fail('invalid-raw-backup');
+      seen.add(slot.key);
+    }
+    return {ok:true,slots:wrapper.slots};
+  }
+  function summarize(n){return {day:n.day,period:n.period,phase:n.phase,gradeCount:n.grades.length,xp:n.xp};}
+  function recoverSlot(slot){
+    // A wrapper may include two large escaped strings. Never run an inner
+    // JSON parser over an unbounded archived string: keep oversized slots
+    // intact, show an archive-only status, and allow the other slot to be
+    // inspected independently. This is not a new local-startup limit.
+    if(slot.raw.length>limits.rawSlotCodeUnits)return {ok:false,reason:'slot-too-large'};
+    let n;try{n=readLocal(slot.raw);}catch(_){return {ok:false,reason:'protected'};}
+    if(!n)return {ok:false,reason:'protected'};
+    const text=JSON.stringify(n,null,2);
+    if(text.length>MAX_PORTABLE_CHARS)return {ok:false,reason:'portable-too-large',summary:summarize(n)};
+    // Use the ordinary portable codec as the last gate. A recovery preview
+    // cannot widen the set of journals that an explicit import may restore.
+    if(!decodeImport(text).ok)return {ok:false,reason:'protected'};
+    return {ok:true,text,summary:summarize(n)};
+  }
+  function inspectRawBackup(text){
+    return inspectRawParsed(parseRawBackup(text));
+  }
+  function inspectRawParsed(parsed){
+    if(!parsed.ok)return parsed;
+    return {ok:true,slots:parsed.slots.map(slot=>{
+      const result=recoverSlot(slot);
+      return result.ok?{key:slot.key,status:'readable',summary:result.summary}:{key:slot.key,status:result.reason,...(result.summary?{summary:result.summary}:{})};
+    })};
+  }
+  function inspectPortableSave(text){
+    const decoded=decodeImport(text);
+    return decoded.ok?{ok:true,summary:summarize(decoded.state)}:decoded;
+  }
+  // The file picker need not parse every ordinary journal once as a raw
+  // wrapper and then once as a portable save. Classify the parsed object
+  // once, keeping the exact format's validation and character limits.
+  // An explicit raw marker is never a playable journal, even if malformed.
+  function inspectSaveFile(text){
+    if(typeof text!=='string'||!text.length||exceedsRawLimit(text))return {ok:false,reason:'invalid-file'};
+    let raw;try{raw=JSON.parse(text);}catch(_){return {ok:false,reason:'invalid-json'};}
+    if(isRecord(raw)&&raw.format===RAW_BACKUP_FORMAT){
+      const result=inspectRawParsed(parsedRawBackup(raw));
+      return result.ok?{...result,kind:'raw'}:result;
+    }
+    if(text.length>MAX_PORTABLE_CHARS)return {ok:false,reason:'invalid-file'};
+    const decoded=decodeParsedImport(raw);
+    return decoded.ok?{ok:true,kind:'portable',summary:summarize(decoded.state)}:decoded;
+  }
+  function prepareRawBackup(text,key){
+    const parsed=parseRawBackup(text);if(!parsed.ok)return parsed;
+    const slot=parsed.slots.find(s=>s.key===key);if(!slot)return {ok:false,reason:'unknown-slot'};
+    return recoverSlot(slot);
+  }
+  const api=Object.freeze({limits,readLocal,decodeImport,encodeRawBackup,inspectRawBackup,prepareRawBackup,inspectPortableSave,inspectSaveFile,compact:state=>JSON.stringify(state),pretty:state=>JSON.stringify(state,null,2)});
   if(common)module.exports=api;else root.SchoolSimCodec=api;
 })(typeof window!=='undefined'?window:globalThis);

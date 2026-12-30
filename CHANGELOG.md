@@ -1,5 +1,14 @@
 # Zmiany w projekcie
 
+## v20 — bezpieczne odzyskiwanie i interakcje, 30 grudnia 2026
+
+- Odrębny eksport chronionych surowych tekstów (obie historyczne pozycje) oraz bieżącej sesji. Jawny podgląd odczytywalnej kopii, rozpoznanie ograniczeń i potwierdzona próba zastąpienia. Nieczytelne/nowsze dane nie są automatycznie usuwane ani rozpoznawane na siłę; nieaktualny wybór pliku nie może zastąpić nowszego stanu. Brak obietnicy atomowej transakcji Web Storage lub zachowania bajtów dyskowych.
+- Typowane moduły niezależnego kontrolera aktywności i odzyskiwania zapisów; jawny cykl otwarcia/zamknięcia, stare callbacki nie zmieniają postępu, nauka i aktywności pausing przy zmianie dokumentu, czytelniejszy fokus.
+- Lokalny bank nauczycielski podpowiada wyłącznie nazwy istniejących pytań ogólnych, gdy dotychczasowe dopasowanie nie daje wyniku. Nie podpowiada gotowych wyników z 32 konkretnych zadań i nie nalicza XP od samego wyszukania; użytkownik jawnie wybiera przygotowane pytanie. Nie zmieniono dotychczasowych 112 treści i odpowiedzi.
+- Dziennik pobiera ograniczoną listę 12 dostępnych zadań i 3 ostatnich zakończonych; wszystkie historyczne dane zachowane. Wycofany temat nie zasłania dostępnych zadań ani nie pozwala na fałszywe zaliczenie. Widoki stanu są tylko do odczytu, wybór ponownie sprawdza aktualny stan, dzień/przerwę i tryb; kamera resetowana jedynie po rzeczywistym przejściu nowego dnia.
+- Poprawione strefy akustyczne: proceduralne odgłosy dziedzińca, ogrodu i korytarzy korzystają z identyfikatorów stref, zachowane kroki wewnętrzne/zewnętrzne. Odroczony efekt nie wraca po pauzie lub wyciszeniu.
+- Dodatkowe ścisłe kontrakty typów mechanizmu widoczności oraz analityczne sprawdzenie wybranych kolorów i przezroczystości. Niezmienione zachowanie dowodu cull v19.
+
 ## v19 — modele, fasada i konserwatywne renderowanie, 30 grudnia 2026
 
 - Autorska geometria 33 fikcyjnych awatarów: dłonie i kontakt rekwizytów, głowy, oczy, włosy, matowe materiały i subtelny ruch głowy. Trzy wybrane profile z ciągłą konstrukcją paneli ubioru i poprawionym kształtem. Wszystkie trzy LOD oraz modele kontrolne zweryfikowane rzeczywistą galerią.

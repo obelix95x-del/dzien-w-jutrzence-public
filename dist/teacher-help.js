@@ -543,5 +543,43 @@ function match(subjectId,query){
  const found=data.general.filter(row=>row.aliases.some(parts=>matchAlias(tokens,parts)));
  return found.length===1?pair(found[0].entry):null;
 }
-root.SchoolTeacherHelp=Object.freeze({get,match,subjects:Object.freeze(Object.keys(rows)),mode:"offline-bank"});
+// Only general concept labels are suggested. Concrete task rows, including
+// nonnumeric tasks with meaningful capitalization or syntax, stay exact-only.
+const ignoredSuggestionWords=new Set(["jak","czy","wynosi","jest","dla","sie","co","w","z","na","i","a","to","ten","tego","mozna","przy","ile","podaj","oblicz","jaki","jaka","jakie"]);
+/** @param {string} value */
+function suggestionTerms(value){
+ return [...new Set(normalize(value).split(" ").filter(t=>t.length>=3&&!ignoredSuggestionWords.has(t)&&!/^\d+$/.test(t)))];
+}
+/** @param {string} a @param {string} b */
+function oneEdit(a,b){
+ if(a.length<5||b.length<5||Math.abs(a.length-b.length)>1)return false;
+ let i=0,j=0,d=0;
+ while(i<a.length&&j<b.length){
+  if(a[i]===b[j]){i++;j++;continue;}
+  if(++d>1)return false;
+  if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++;}
+ }
+ return d+(a.length-i)+(b.length-j)<=1;
+}
+/** @param {string} query @param {string} term */
+function termScore(query,term){
+ return query===term?4:term.length>=4&&query.length>=4&&(term.startsWith(query)||query.startsWith(term))?2:oneEdit(query,term)?1:0;
+}
+/** @type {Map<string,{prompt:string,terms:string[]}[]>} */
+const suggestionIndex=new Map([...index].map(([subject,data])=>[subject,data.general.map(row=>({
+ prompt:row.entry[0],terms:suggestionTerms(row.entry[0]+" "+row.entry[2].join(" "))
+}))]));
+/** @param {string} subjectId @param {unknown} query @param {number} [limit] @returns {TeacherHelpSuggestion[]} */
+function suggest(subjectId,query,limit=3){
+ if(typeof query!=="string"||query.length>512||!Number.isInteger(limit)||limit<1||limit>3)return [];
+ const source=suggestionIndex.get(subjectId),terms=suggestionTerms(query);
+ if(!source||!terms.length||match(subjectId,query))return [];
+ const ranked=source.map((row,id)=>{
+  const scores=terms.map(q=>Math.max(0,...row.terms.map(t=>termScore(q,t))));
+  return {prompt:row.prompt,id,matched:scores.filter(Boolean).length,strength:scores.reduce((a,b)=>a+b,0)};
+ }).filter(row=>row.matched>0&&(row.strength>=2||terms.length===1));
+ ranked.sort((a,b)=>b.matched-a.matched||b.strength-a.strength||a.id-b.id);
+ return ranked.slice(0,limit).map(({prompt})=>Object.freeze({prompt}));
+}
+root.SchoolTeacherHelp=Object.freeze({get,match,suggest,subjects:Object.freeze(Object.keys(rows)),mode:"offline-bank"});
 })(window);

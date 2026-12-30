@@ -29,7 +29,7 @@ const before=(a,b)=>{assert.ok(scripts.includes(a)&&scripts.includes(b),`missing
 for(const [a,b] of [
  ["faculty.js","world.js"],["character-profiles.js","character-head.js"],["character-profiles.js","character-body.js"],
  ["character-head.js","character-body.js"],["character-body.js","renderer.js"],["renderer.js","character-gallery.js"],
- ["world.js","player.js"],["movement-core.js","navigation-geometry.js"],["navigation-geometry.js","navigation-planner.js"],["navigation-planner.js","player.js"],["quiz-session.js","ui-learning.js"],["lessons.js","classroom.js"],["lessons.js","sim.js"],["classroom-clock.js","sim.js"],
+ ["world.js","player.js"],["movement-core.js","navigation-geometry.js"],["navigation-geometry.js","navigation-planner.js"],["navigation-planner.js","player.js"],["quiz-session.js","ui-learning.js"],["ui-core.js","ui-save-recovery.js"],["ui-save-recovery.js","ui-journal.js"],["activities.js","ui-activities.js"],["pe-physics.js","ui-activities.js"],["ui-activities.js","main.js"],["lessons.js","classroom.js"],["lessons.js","sim.js"],["classroom-clock.js","sim.js"],
  ["sim-domain.js","sim-codec.js"],["sim-domain.js","sim-selectors.js"],["sim-domain.js","sim.js"],
  ["sim-codec.js","sim.js"],["sim-storage.js","sim.js"],["sim-selectors.js","sim.js"],["sim.js","main.js"],["audio.js","main.js"],["pe-physics.js","main.js"],["activities.js","main.js"]
 ]) before(a,b);

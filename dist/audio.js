@@ -132,5 +132,39 @@
     }
     return {unlock,setMuted,setVolume,getStatus,play,silence,dispose};
   }
-  root.SchoolAudio=Object.freeze({create});
+  // Acoustic classification follows stable fictional room IDs rather than
+  // translated labels or a single coordinate: gardens exist behind the school.
+  const outdoorRooms=new Set(['aleja-zachod','aleja-wschod','ogrod-zaciszny','dziedziniec']);
+  const hallRooms=new Set(['hol','pietro-hol']);
+  function acousticZone(room,floor,z){
+    if(floor===0&&(outdoorRooms.has(room?.id)||(!room&&Number.isFinite(z)&&z<0)))return 'outdoor';
+    return !room||hallRooms.has(room.id)?'hall':'room';
+  }
+  // Only the latest effect can await a suspended AudioContext. Clearing the
+  // generation on pause/mute prevents a late resume from resurrecting audio.
+  // A rate-limited/voice-limited effect on a running context is simply dropped.
+  function createEffectGate(sound,allowed){
+    let generation=0,pending=null;
+    function invalidate(){generation++;pending=null;}
+    function play(kind){
+      if(!sound||!allowed())return Promise.resolve(false);
+      if(pending){
+        if(sound.getStatus().state!=='running'){pending.kind=kind;return pending.promise;}
+        invalidate();
+      }
+      if(sound.play(kind))return Promise.resolve(true);
+      if(sound.getStatus().state==='running')return Promise.resolve(false);
+      const token={generation,kind,promise:null};pending=token;
+      try{
+        token.promise=Promise.resolve(sound.unlock()).then(ready=>{
+          if(pending!==token||generation!==token.generation)return false;
+          pending=null;
+          return !!(ready&&allowed()&&sound.play(token.kind));
+        },()=>{if(pending===token)pending=null;return false;});
+      }catch(_){pending=null;return Promise.resolve(false);}
+      return token.promise;
+    }
+    return Object.freeze({play,invalidate});
+  }
+  root.SchoolAudio=Object.freeze({create,acousticZone,createEffectGate});
 })(typeof window!=='undefined'?window:globalThis);

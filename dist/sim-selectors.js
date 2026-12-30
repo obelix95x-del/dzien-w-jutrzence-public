@@ -49,7 +49,8 @@
   }
   function bind(readState,readCatalog=()=>null,readPersistence=()=> 'empty'){
     const gradesFor=memoBranch(gradeIndex),activitiesFor=memoBranch(activityIndex),npcFor=memoBranch(npcIndex),homeworkFor=memoBranch(homeworkIndex);
-    let goalRefs=null,goalAchievement=false,lastEvidence=null,lastCatalog=null,reviewIndex=null;
+    let goalRefs=null,goalAchievement=false,lastEvidence=null,lastCatalog=null,reviewIndex=null,guideHomeworkMap=null,guideCatalog=null,guideHomework=null;
+    let homeworkOverviewMap=null,homeworkOverviewCatalog=null,homeworkOverview=null;
     function reviews(s,catalog){
       if(lastEvidence===s.reviewEvidence&&lastCatalog===catalog&&reviewIndex)return reviewIndex;
       lastEvidence=s.reviewEvidence;lastCatalog=catalog;
@@ -150,6 +151,45 @@
       const h=homeworkFor(readState().homework),rows=day===undefined?h.sorted:h.byDay.get(day)?.rows||[];
       return rows.map(row=>({...row}));
     }
+    // Revalidate one displayed assignment without cloning the history.
+    // The caller still checks done status and current catalogue availability.
+    function getHomeworkTask(id){
+      const h=readState().homework;
+      return typeof id==='string'&&own(h,id)?{...h[id]}:null;
+    }
+    // The full historical API remains above. Journal cards need only a
+    // small current projection, and a retired topic must not occupy one
+    // of the twelve actionable slots. Keep historical counts explicit.
+    function getHomeworkOverview(){
+      const s=readState(),catalog=readCatalog();
+      if(homeworkOverviewMap!==s.homework||homeworkOverviewCatalog!==catalog||!homeworkOverview){
+        const h=homeworkFor(s.homework),catalogAvailable=Array.isArray(catalog),available=new Set(),pending=[],recentCompleted=[];
+        const seenSubjects=new Set();
+        for(const sub of catalogAvailable?catalog:[]){
+          if(!sub||!knownSubject(sub.id)||seenSubjects.has(sub.id))continue;
+          seenSubjects.add(sub.id);
+          for(const l of Array.isArray(sub.lessons)?sub.lessons:[])if(l&&validId(l.id))available.add(reviewKey(sub.id,l.id));
+        }
+        let playablePendingCount=0;
+        for(const task of h.sorted){
+          if(task.done||!available.has(reviewKey(task.subject,task.lessonId)))continue;
+          playablePendingCount++;
+          if(pending.length<12)pending.push(task);
+        }
+        // Same ordering as the legacy card list: newest assignment first
+        // among completed rows, whether the historical topic is live or not.
+        for(let i=h.sorted.length-1;i>=0&&recentCompleted.length<3;i--){
+          if(h.sorted[i].done)recentCompleted.push(h.sorted[i]);
+        }
+        const pendingCount=h.sorted.length-h.completed;
+        homeworkOverview={catalogAvailable,pendingCount,playablePendingCount,retiredPendingCount:pendingCount-playablePendingCount,
+          completedCount:h.completed,pending,recentCompleted};
+        homeworkOverviewMap=s.homework;homeworkOverviewCatalog=catalog;
+        // The same first playable pending task drives the day guide.
+        guideHomework=pending[0]||null;guideHomeworkMap=s.homework;guideCatalog=catalog;
+      }
+      return {...homeworkOverview,pending:homeworkOverview.pending.map(row=>({...row})),recentCompleted:homeworkOverview.recentCompleted.map(row=>({...row}))};
+    }
     function reviewCandidates(){return reviews(readState(),readCatalog()).candidates;}
     function getReviewList(limit=6){
       const n=integer(limit,0,100,6);
@@ -227,7 +267,14 @@
       const s=readState(),catalog=readCatalog(),c=current(),summary=getDaySummary(),optional=[];
       const bySubject=id=>catalog?.find(sub=>sub.id===id);
       const lessonFor=(subject,id)=>bySubject(subject)?.lessons.find(l=>l.id===id);
-      const h=homeworkFor(s.homework).sorted.find(task=>!task.done&&lessonFor(task.subject,task.lessonId));
+      // The guide is read often during the same day. Stable immutable
+      // homework+catalogue identity also means the first playable pending
+      // task is stable, including the absence of one in settled archives.
+      if(guideHomeworkMap!==s.homework||guideCatalog!==catalog){
+        guideHomework=homeworkFor(s.homework).sorted.find(task=>!task.done&&lessonFor(task.subject,task.lessonId))||null;
+        guideHomeworkMap=s.homework;guideCatalog=catalog;
+      }
+      const h=guideHomework;
       if(h){
         const l=lessonFor(h.subject,h.lessonId);
         optional.push({kind:'homework',id:h.id,subject:h.subject,lessonId:h.lessonId,label:'Praca domowa: '+l.title,reason:'Dobrowolne utrwalenie materiału.'});
@@ -267,7 +314,7 @@
       return {day:s.day,period:s.period,mode:s.mode,phase:s.phase,primary,optional,lessonsAttended:summary.lessonsAttended,breaksWithActivity:summary.breaksWithActivity,completedGoals:summary.completedGoals};
     }
     return Object.freeze({getSchedule,current,getDayEvents,getDaySummary,getTeacherActivity,getDailyGoals,getWeekReport,
-      getAchievements,getHomework,getReviewList,getSubjectProgress,getStats,getOverview,getDayGuide});
+      getAchievements,getHomework,getHomeworkTask,getHomeworkOverview,getReviewList,getSubjectProgress,getStats,getOverview,getDayGuide});
   }
   const api=Object.freeze({bind});
   if(common)module.exports=api;else root.SchoolSimSelectors=api;

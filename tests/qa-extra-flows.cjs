@@ -1,0 +1,84 @@
+/* Browser-only v20 core flows, executed inside the same isolated request/error
+ * observer as the existing matrix. No real player profile or external data. */
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const initialRaw='\ud800broken\x00\udc00';
+const legacyRaw=JSON.stringify({version:1,day:1,grades:[{day:1,subject:'math',lessonId:'historical-fictional-topic',correct:1,total:2}]});
+async function seedSave(context,entry,{current=null,legacy=null}={}){
+ await context.addInitScript(({entry,current,legacy})=>{
+  // Avoid Storage calls in initial about:blank. This exact test document and
+  // fresh profile alone get the synthetic save. The marker survives reload,
+  // so a successful real import is not silently replaced by the fixture.
+  if(location.href!==entry)return;
+  if(!sessionStorage.getItem('__qaSeededSave')){
+   if(current!==null)localStorage.setItem('szkola-jutrzenka.sim.v2',current);
+   if(legacy!==null)localStorage.setItem('szkola-jutrzenka.sim.v1',legacy);
+   sessionStorage.setItem('__qaSeededSave','1');
+  }
+  window.__simWrites=[];window.__simDeletes=[];
+  const write=Storage.prototype.setItem,remove=Storage.prototype.removeItem;
+  Storage.prototype.setItem=function(k,v){if(k.startsWith('szkola-jutrzenka.sim.'))__simWrites.push([k,String(v)]);return write.call(this,k,v);};
+  Storage.prototype.removeItem=function(k){if(k.startsWith('szkola-jutrzenka.sim.'))__simDeletes.push(k);return remove.call(this,k);};
+ },{entry,current,legacy});
+}
+async function verifyDurable({page,touch}){
+ const snap=()=>page.evaluate(()=>({state:JSON.parse(JSON.stringify(SchoolGame.sim.state)),raw:localStorage.getItem(SchoolSim.storageKey),legacy:localStorage.getItem(SchoolSim.storageKey.replace(/2$/,'1'))}));
+ const before=await snap();assert(before.raw,'Expected real durable save before reload');
+ await page.reload();await page.locator('#continue-btn').waitFor({state:'visible'});
+ assert.equal(await page.evaluate(()=>SchoolGame.sim.persistence),'saved');
+ assert.deepEqual(await snap(),before,'Confirmed save and legacy key must survive actual reload without reseeding');
+ if(touch)await page.locator('#continue-btn').tap();else await page.locator('#continue-btn').click();
+ await page.locator('#hud').waitFor({state:'visible'});assert.deepEqual(await snap(),before);
+ console.log('Actual reload/Continue preserves exact imported or updated state and raw keys, no reseed.');
+}
+async function runExtraFlows({selected,root,tmp,url,standaloneUrl,runCase,includeAudio=false}){
+ if(!selected||selected==='activity'){
+  const flow=require('./ui-activity-flow.cjs');
+  await runCase({name:'activity-desktop-http',entry:url,flow});
+  await runCase({name:'activity-touch-offline',entry:standaloneUrl,touch:true,flow});
+  await runCase({name:'nested-lesson-help',entry:standaloneUrl,touch:true,viewport:{width:320,height:568},flow:flow.nestedTeacherFlow});
+ }
+ if(!selected||selected==='recovery'){
+  const flow=require('./ui-save-recovery-flow.cjs');
+  const text=fs.readFileSync(path.join(root,'tests','fixtures','simulation-v2-upstream.json'),'utf8');
+  // Sparse oversize test-only file; actual chooser rejects before text() read.
+  const oversizePath=path.join(tmp,'oversize-test.json');fs.closeSync(fs.openSync(oversizePath,'w'));fs.truncateSync(oversizePath,33554433);
+  // Separate big raw inner slot exceeds the codec preview bound, while the
+  // outer archive stays below its bound and has one independently readable v1.
+  const archivePath=path.join(tmp,'raw-archive-limit.json');fs.writeFileSync(archivePath,JSON.stringify({format:'jutrzenka-raw-backup-v1',slots:[{key:'v2',raw:'x'.repeat(10000001)},{key:'v1',raw:legacyRaw}]}));
+  const cases=[
+   {name:'recovery-protected-desktop',fn:flow,entry:url,seed:true,reload:true},
+   {name:'recovery-protected-touch-offline',fn:flow,entry:standaloneUrl,touch:true,seed:true,reload:true},
+   {name:'recovery-late-conflict-synthetic',fn:flow.lateConflict,entry:url,seed:true},
+   {name:'recovery-denied-write-synthetic',fn:flow.uncertain,entry:url,seed:true},
+   {name:'recovery-portable-offline',fn:flow.portable,entry:standaloneUrl,reload:true},
+   {name:'recovery-archive-only',fn:flow.archiveLimit,entry:url},
+  ];
+  for(const {name,fn,touch=false,entry,seed=false,reload=false} of cases){
+   await runCase({name,entry,touch,acceptDownloads:true,
+    setupContext:ctx=>seedSave(ctx,entry,seed?{current:initialRaw,legacy:legacyRaw}:{}),
+    flow:args=>fn({...args,initialRaw,legacyRaw,text,oversizePath,archivePath}),
+    after:reload?verifyDurable:undefined});
+  }
+ }
+ if(!selected||selected==='homework'){
+  const flow=require('./ui-homework-overview-flow.cjs');
+  const current=flow.makeFixture(root);assert(typeof current==='string'&&current.length>0);
+  await runCase({name:'bounded-homework-offline',entry:standaloneUrl,touch:true,viewport:{width:320,height:568},
+   setupContext:ctx=>seedSave(ctx,standaloneUrl,{current,legacy:legacyRaw}),flow,after:verifyDurable});
+ }
+ if(!selected||selected==='timeline'){
+  const flow=require('./ui-timeline-guard-flow.cjs');
+  await runCase({name:'timeline-guards-http',entry:url,flow});
+  const current=flow.makeMaxFixture(root);assert(typeof current==='string'&&current.length>0);
+  await runCase({name:'timeline-max-day-offline',entry:standaloneUrl,touch:true,
+   setupContext:ctx=>seedSave(ctx,standaloneUrl,{current}),flow:flow.maxDay});
+ }
+ if(includeAudio&&(!selected||selected==='audio')){
+  const {observeAudio,runAudioFlow}=require('./ui-audio-flow.cjs');
+  await runCase({name:'trusted-audio-offline',entry:standaloneUrl,setupPage:observeAudio,flow:runAudioFlow});
+ }
+}
+module.exports={runExtraFlows,seedSave,verifyDurable};

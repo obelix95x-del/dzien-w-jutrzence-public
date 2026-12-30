@@ -24,6 +24,13 @@
     "dist/ui-shell.js",
     "types/ui.d.ts",
     "dist/quiz-session.js",
-    "types/quiz.d.ts"
+    "types/quiz.d.ts",
+    "dist/render-visibility.js",
+    "types/render-visibility.d.ts",
+    "tests/render-visibility-type-contract.ts",
+    "dist/ui-activities.js",
+    "types/activity-ui.d.ts",
+    "dist/ui-save-recovery.js",
+    "types/save-ui.d.ts"
   ]
 }

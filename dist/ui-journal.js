@@ -4,11 +4,13 @@
 const UI=global.SchoolUI;
 function createJournal({
  document,sim,world,faculty,lessons,player,renderer,subj,label,facultyText,floorName,phase,current,
+ isJournalOpen,saveCodec,confirmSaveReplacement,downloadSave,
  settings,updateSettings,setTarget,saveProgress,savePose,updateSaveStatus,saveWarnings,
  toast,chime,readLessonText,soundPanel,showMenu,closeModal,showFacade,leaveGame,
  openHomework,openReview,openDirectLesson,updateHUD,invalidateScene
 }){
 const {$,button}=UI.dom(document),{safe,formatGrade}=UI;
+let recoveryUI=null,pendingSaveNotice="",journalGeneration=0;
 function facultyDirectory(){
  if(!faculty)return "";
  const roles=lessons.subjects.map(s=>'<article class="faculty-card"><strong>'+safe(s.label)+'</strong><span class="faculty-role">'+safe(facultyText(s.id)||"Brak potwierdzonego przypisania")+'</span></article>').join("");
@@ -41,12 +43,13 @@ function subjectProgressHTML(){
 const JOURNAL_SECTIONS=[
  ["today","Dziś"],["study","Nauka"],["atlas","Atlas"],["faculty","Kadra"],["settings","Opcje"]
 ];
-function setupJournalTabs(initial){
+function setupJournalTabs(initial,onActivate){
  const page=$("menu-modal").querySelector(".paper-body"),tabs=new Map();
  const nav=document.createElement("nav");nav.id="journal-tabs";nav.className="lesson-tabs";nav.setAttribute("role","tablist");nav.setAttribute("aria-label","Sekcje dziennika");
  $("journal-navigation").replaceChildren(nav);
  function activate(key,focus=false){
   if(!tabs.has(key))key="today";
+  onActivate?.(key);
   for(const [id,tab] of tabs){
    const active=id===key;
    tab.setAttribute("aria-selected",String(active));tab.tabIndex=active?0:-1;
@@ -67,6 +70,7 @@ function setupJournalTabs(initial){
  activate(initial);return activate;
 }
 function mount(initial="today"){
+ recoveryUI?.invalidate();recoveryUI=null;const generation=++journalGeneration;
  const stats=sim.getOverview?.(16)||sim.getStats(),s=sim.state,m=$("menu-content"),c=current(),guide=sim.getDayGuide?.();
  const grades=(stats.grades||s.grades||[]);let rows=grades.length?grades.slice(-16).reverse().map(g=>`<li><strong>${safe(label(g.subject))}</strong><span>Ocena ${safe(formatGrade(g.grade??g.value))}</span><small>${safe(g.correct??"")} / ${safe(g.total??"")}</small></li>`).join(""):"<li>Nie ma jeszcze ocen. Ukończ pierwszą lekcję.</li>";
  const week=sim.getWeekReport?.();
@@ -99,7 +103,7 @@ function mount(initial="today"){
  </section>
  <section role="tabpanel" class="journal-sheet" id="sheet-faculty" aria-labelledby="tab-faculty" tabindex="0">${facultyDirectory()}</section>
  <section role="tabpanel" class="journal-sheet" id="sheet-atlas" aria-labelledby="tab-atlas" tabindex="0"><div id="room-list"></div></section>`;
- const activateTab=setupJournalTabs(initial);updateSaveStatus();
+ const activateTab=setupJournalTabs(initial,key=>{if(key!=="settings")recoveryUI?.invalidate();});updateSaveStatus();
  const teacherShortcuts=$("teacher-shortcuts");if(teacherShortcuts)button("Znajdź chodzącego nauczyciela",()=>{const el=$("room-filter");if(el){activateTab("atlas");el.value="awatar kadry";el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"start"});el.focus({preventScroll:true});}},"primary",teacherShortcuts);
  const actions=$("day-actions");
  $("next-stop-title").textContent=s.mode==="free"?"Wybierz miejsce do odkrycia":phase()==="break"?"Przerwa między lekcjami":phase()==="done"?"Do zobaczenia jutro":((c?.time?c.time+" · ":"")+label(c?.subject));
@@ -111,20 +115,69 @@ function mount(initial="today"){
   title.textContent=guide.primary.topic||"Proponowany temat";reason.textContent=guide.primary.reason||"";
   nextTopic.append(title,reason);nextTopic.hidden=false;
  }
- const hList=$("homework-list");
- const tasks=sim.getHomework?.()||[];
- const pending=tasks.filter(h=>!h.done),finished=tasks.filter(h=>h.done);
- hList.innerHTML=`<p class="inline-note">Dobrowolne powtórki po lekcjach. Nie wpływają na oceny. Do zrobienia: ${pending.length} · zakończone: ${finished.length}.</p>`;
- if(pending.length>12){const more=document.createElement("p");more.className="inline-note";more.textContent="Wyświetlam najstarsze 12 powtórek. Kolejne pojawią się wraz z ukończeniem poprzednich.";hList.append(more);}
- if(!pending.length){let p=document.createElement("p");p.textContent="Nowa praca domowa pojawi się po lekcji z planu.";hList.append(p);}
- for(const task of pending.slice(0,12)){const sub=subj(task.subject),lesson=sub?.lessons.find(l=>l.id===task.lessonId);if(!lesson)continue;const card=document.createElement("section");card.className="homework-card panel";const title=document.createElement("strong");title.textContent=label(task.subject)+" · "+lesson.title;const detail=document.createElement("p");detail.textContent="Dzień "+task.day+" — krótka powtórka";card.append(title,detail);button("Odrób pracę domową",()=>openHomework(task),"secondary",card);hList.append(card);}for(const task of finished.slice(-3).reverse()){const card=document.createElement("div");card.className="homework-card done";const tag=document.createElement("strong");tag.textContent="✓ "+label(task.subject);const p=document.createElement("p");p.textContent="Ukończono: "+task.correct+"/"+task.total+" odpowiedzi";card.append(tag,p);hList.append(card);}
+ const hList=$("homework-list"),homework=sim.getHomeworkOverview();
+ const summary=document.createElement("section");summary.className="homework-overview-summary";summary.setAttribute("aria-label","Stan pracy domowej");
+ summary.innerHTML='<p class="homework-summary-copy" id="homework-overview-counts">Dobrowolne powtórki po lekcjach. Nie wpływają na oceny. Oczekujące (łącznie): '+safe(homework.pendingCount)+' · dostępne: '+safe(homework.playablePendingCount)+' · zakończone: '+safe(homework.completedCount)+'.</p>';hList.replaceChildren(summary);
+ function homeworkNote(text){const p=document.createElement("p");p.className="homework-summary-copy";p.textContent=text;summary.append(p);}
+ if(!homework.catalogAvailable){homeworkNote("Materiały do pracy domowej są teraz niedostępne."+(homework.pendingCount?" Oczekujące zadania pozostają w historii; nie można ich otworzyć.":""));}
+ else if(homework.retiredPendingCount){homeworkNote("Zadania archiwalne: "+homework.retiredPendingCount+". Brak ich tematów w tej wersji. Są w historii i nie blokują dostępnych powtórek.");}
+ if(homework.playablePendingCount>homework.pending.length)homeworkNote("Wyświetlam najstarsze "+homework.pending.length+" dostępnych powtórek. Kolejne po ukończeniu poprzednich.");
+ if(homework.catalogAvailable&&!homework.pendingCount)homeworkNote("Nowa praca domowa pojawi się po lekcji z planu.");
+ else if(homework.catalogAvailable&&!homework.playablePendingCount)homeworkNote("Nie ma teraz dostępnych powtórek.");
+ // A journal button is a request to open current material, not permission to
+ // replay an outdated assignment. Point lookup preserves the full task/day
+ // while the bounded live projection verifies catalogue availability.
+ function homeworkForRequest(request){
+  const task=sim.getHomeworkTask(request.id);
+  if(!task||task.done||task.subject!==request.subject||task.lessonId!==request.lessonId||
+   (request.day!==undefined&&task.day!==request.day)||(request.period!==undefined&&task.period!==request.period))return null;
+  if(!sim.getHomeworkOverview().pending.some(row=>row.id===task.id&&row.subject===task.subject&&row.lessonId===task.lessonId))return null;
+  const subject=subj(task.subject);return subject?.lessons.some(lesson=>lesson.id===task.lessonId)?task:null;
+ }
+ for(const task of homework.pending){
+  const sub=subj(task.subject),lesson=sub?.lessons.find(l=>l.id===task.lessonId);if(!lesson)continue;
+  const card=document.createElement("section");card.className="homework-card panel";card.dataset.homeworkId=task.id;card.dataset.homeworkState="pending";
+  const title=document.createElement("strong");title.textContent=label(task.subject)+" · "+lesson.title;
+  const detail=document.createElement("p");detail.textContent="Dzień "+task.day+" — krótka powtórka";card.append(title,detail);
+  const launch=button("Odrób pracę domową",()=>{
+   if(!launch.isConnected||!isJournalOpen()||$("sheet-study").hidden)return;
+   const fresh=homeworkForRequest(task);
+   if(!fresh){showMenu("study");toast("Zadanie się zmieniło. Sprawdź bieżący dziennik.");return;}
+   openHomework(fresh,{returnTab:"study"});
+  },"secondary",card);hList.append(card);
+ }
+ for(const task of homework.recentCompleted){
+  const card=document.createElement("div");card.className="homework-card done";card.dataset.homeworkId=task.id;card.dataset.homeworkState="done";
+  const tag=document.createElement("strong");tag.textContent="✓ "+label(task.subject);
+  const p=document.createElement("p");p.textContent="Ukończono: "+task.correct+"/"+task.total+" odpowiedzi";card.append(tag,p);hList.append(card);
+ }
  const reviewHost=$("review-list"),review=sim.getReviewList?.(6)||[];
  const info=document.createElement("p");info.className="inline-note";info.textContent="Tematy dobrane na podstawie Twoich wyników w grze. Powtórki nie zmieniają ocen ani nie przyznają XP.";reviewHost.append(info);
  if(!review.length){const p=document.createElement("p");p.textContent="Na razie nie ma tematów do poprawy. Wróć po kolejnej lekcji.";reviewHost.append(p);}
  for(const r of review){const sub=subj(r.subject),lesson=sub?.lessons.find(l=>l.id===r.lessonId);if(!lesson)continue;const card=document.createElement("article");card.className="homework-card panel";const title=document.createElement("strong");title.textContent=sub.label+" · "+lesson.title;const detail=document.createElement("p");detail.textContent="Ostatni wynik: "+r.correct+" / "+r.total;card.append(title,detail);button("Powtórz temat",()=>openReview(r),"secondary",card);reviewHost.append(card);}
+ // Timeline commands belong to the currently visible Today sheet and the
+ // exact displayed slot. A detached/outdated command must not skip a class,
+ // toggle a changed mode, or reset the camera when startDay is a no-op.
+ const timeline=Object.freeze({day:s.day,period:s.period,phase:s.phase,mode:s.mode});
+ function timelineButton(text,handler,classes="secondary"){
+  const launch=button(text,()=>{
+   if(generation!==journalGeneration||!launch.isConnected||!m.isConnected||!m.contains(launch)||!isJournalOpen()||$("sheet-today").hidden)return;
+   const now=sim.state;
+   if(now.day!==timeline.day||now.period!==timeline.period||now.phase!==timeline.phase||now.mode!==timeline.mode){showMenu("today");toast("Plan się zmienił. Sprawdź bieżący dziennik.");return;}
+   handler(now);
+  },classes,actions);return launch;
+ }
  if(s.mode==="school"){
- if(phase()==="break")button("Zakończ przerwę",()=>{sim.nextPeriod();setTarget(null);closeModal();chime("bell");toast("Dzwonek! Czas na następną lekcję.");if(settings().voiceAnnouncements)readLessonText("Dzwonek. Czas na następną lekcję: "+label(current()?.subject)+".");},"primary",actions);
- else if(phase()==="done")button("Rozpocznij następny dzień",()=>{sim.startDay();player.reset();setTarget(null);saveProgress();closeModal();chime("bell");toast("Nowy dzień szkolny.");if(settings().voiceAnnouncements)readLessonText("Dzień dobry. Rozpoczynamy nowy dzień szkolny.");},"primary",actions);
+ if(phase()==="break")timelineButton("Zakończ przerwę",before=>{
+  sim.nextPeriod();const after=sim.state;
+  if(after.day!==before.day||after.period!==before.period+1||after.phase!=="lesson"||after.mode!==before.mode){showMenu("today");toast("Nie można teraz zakończyć przerwy.");return;}
+  setTarget(null);closeModal();chime("bell");toast("Dzwonek! Czas na następną lekcję.");if(settings().voiceAnnouncements)readLessonText("Dzwonek. Czas na następną lekcję: "+label(current()?.subject)+".");
+ },"primary");
+ else if(phase()==="done")timelineButton("Rozpocznij następny dzień",before=>{
+  sim.startDay();const after=sim.state;
+  if(after.day!==before.day+1||after.period!==0||after.phase!=="lesson"||after.mode!==before.mode){showMenu("today");toast("Nie można teraz rozpocząć kolejnego dnia.");return;}
+  player.reset();setTarget(null);saveProgress();closeModal();chime("bell");toast("Nowy dzień szkolny.");if(settings().voiceAnnouncements)readLessonText("Dzień dobry. Rozpoczynamy nowy dzień szkolny.");
+ },"primary");
  else {
    const destination=world.interactables.find(item=>item.kind==="lesson"&&item.subject===c?.subject);
    if(destination&&planned)button("Otwórz lekcję bez chodzenia",()=>openDirectLesson(planned),"primary",actions);
@@ -132,10 +185,10 @@ function mount(initial="today"){
     setTarget(destination);closeModal();toast("Cel: "+destination.label+". Przytrzymaj G lub Prowadź, by iść do sali.");
    },planned?"secondary":"primary",actions);
   }
- button("Swobodna eksploracja",()=>{sim.setMode("free");closeModal();toast("Tryb swobodny.");},"secondary",actions);
+ timelineButton("Swobodna eksploracja",()=>{sim.setMode("free");if(sim.state.mode!=="free"){showMenu("today");return;}closeModal();toast("Tryb swobodny.");});
  }else {
   button("Otwórz atlas miejsc",()=>activateTab("atlas",true),"primary",actions);
-  button("Wróć do planu szkolnego",()=>{sim.setMode("school");closeModal();},"secondary",actions);
+  timelineButton("Wróć do planu szkolnego",()=>{sim.setMode("school");if(sim.state.mode!=="school"){showMenu("today");return;}closeModal();});
  }
  const optionalHost=$("guide-options");
  for(const action of guide?.optional||[]){
@@ -144,8 +197,13 @@ function mount(initial="today"){
   card.append(title,reason);
   const stale=()=>{showMenu("today");toast("Propozycja się zmieniła. Sprawdź bieżący dziennik.");};
   if(action.kind==="homework"){
-   button("Odrób pracę domową",()=>{
-    const full=sim.getHomework?.().find(task=>task.id===action.id&&!task.done&&task.subject===action.subject&&task.lessonId===action.lessonId);
+   card.dataset.homeworkId=action.id;
+   const launch=button("Odrób pracę domową",()=>{
+    if(!launch.isConnected||!isJournalOpen()||$("sheet-today").hidden)return;
+    const fresh=sim.getDayGuide();
+    if(fresh.day!==guide.day||fresh.period!==guide.period||fresh.mode!==guide.mode||fresh.phase!==guide.phase||
+     !fresh.optional.some(option=>option.kind==="homework"&&option.id===action.id&&option.subject===action.subject&&option.lessonId===action.lessonId)){stale();return;}
+    const full=homeworkForRequest(action);
     if(!full){stale();return;}openHomework(full,{returnTab:"today"});
    },"secondary",card);
   }else if(action.kind==="review"){
@@ -196,14 +254,13 @@ function mount(initial="today"){
  sensitivity.addEventListener("input",()=>{const v=Number(sensitivity.value);player.setSettings({sensitivity:v});out.textContent=v+"×";updateSettings({controlPrefs:{...player.getSettings()}})});
  for(const [key,title] of [["invertY","Odwróć pionową oś myszy"],["sprintToggle","Shift przełącza bieg (zamiast przytrzymywania)"]]){const l=document.createElement("label");l.className="control-field";const box=document.createElement("input");box.type="checkbox";box.checked=!!cfg[key];box.addEventListener("change",()=>{player.setSettings({[key]:box.checked});updateSettings({controlPrefs:{...player.getSettings()}})});l.append(box,document.createTextNode(title));controlBox.append(l)}
  }
- if(sim.exportSave&&sim.importSave){button("Pobierz kopię zapisu",()=>{
- try{const blob=new Blob([sim.exportSave()],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="Jutrzenka-zapis-dzien-"+sim.state.day+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);toast("Kopia Twojego zapisu przygotowana.");}catch{toast("Nie udało się przygotować kopii.");}
- },"secondary",dataActions);
- const file=document.createElement("input");file.type="file";file.accept=".json,application/json";file.hidden=true;dataActions.appendChild(file);
- button("Wczytaj kopię zapisu",()=>file.click(),"secondary",dataActions);
- file.addEventListener("change",async()=>{const f=file.files?.[0];file.value="";if(!f)return;if(f.size>1000000){toast("Plik jest zbyt duży.");return;}
- try{const data=await f.text();if(!window.confirm(sim.persistence==="protected"?"Zastąpić nieczytelny lub nowszy zapis wybraną kopią? Dotychczasowego zapisu nie będzie można odzyskać w grze.":"Wczytać kopię i zastąpić obecny postęp w grze?"))return;const r=sim.importSave(data,{replaceProtected:true});if(r?.ok){setTarget(null);player.reset();savePose();showMenu("settings");updateHUD();toast(r.persisted===false?"Zapis wczytany tylko do tej sesji (pamięć przeglądarki niedostępna).":"Zaimportowano zapis gry.");}else {updateSaveStatus();toast(r?.reason==="conflict"?saveWarnings.conflict:"Ten plik nie jest poprawną kopią zapisu.");}}catch{toast("Nie udało się wczytać kopii.");}
- });
+ if(sim.exportSave&&sim.importSave){
+  recoveryUI=SchoolSaveUI.mount({document,ui:UI,host:dataActions,sim,codec:saveCodec,
+   isActive:()=>isJournalOpen()&&!$("sheet-settings").hidden,confirm:confirmSaveReplacement,download:downloadSave,
+   updateSaveStatus,initialStatus:pendingSaveNotice,onImported(result,message){
+    pendingSaveNotice=message;setTarget(null);player.reset();savePose();showMenu("settings");updateHUD();toast(message);
+   }
+  });pendingSaveNotice="";
  }
  button("Powrót do ekranu startowego",()=>{leaveGame();},"secondary",sessionActions);
  const rlist=$("room-list");rlist.innerHTML='<header class="atlas-heading"><h3>Atlas miejsc</h3><p>Wyznacz trasę · w grze przytrzymaj G lub Prowadź.</p></header><div class="atlas-query"><label class="atlas-search">Szukaj miejsca<input id="room-filter" type="search" placeholder="np. matematyka" autocomplete="off"></label><label>Piętro<select id="room-floor"><option value="">Wszystkie</option></select></label><label>Rodzaj<select id="room-category"><option value="">Wszystkie</option><option value="learn">Nauka</option><option value="people">Postacie</option><option value="practice">Warsztaty</option><option value="break">Przerwa</option><option value="campus">Kampus</option></select></label></div><label class="atlas-travel-option"><input id="atlas-fast-travel" type="checkbox"> Szybkie przejście do miejsca</label><div class="atlas-summary"><span id="room-count" role="status"></span><button type="button" id="room-clear" class="secondary" hidden>Wyczyść filtry</button></div><div id="room-rows"></div>';

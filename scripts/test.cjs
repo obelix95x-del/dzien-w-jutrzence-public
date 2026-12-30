@@ -4,7 +4,7 @@ const { resolve } = require('node:path');
 const { spawnSync } = require('node:child_process');
 const root = resolve(__dirname, '..');
 const suites = readdirSync(resolve(root, 'tests'))
-  .filter(name => name.endsWith('.cjs') && !['qa-browser.cjs', 'qa-a11y.cjs', 'ui-journal-flow.cjs', 'ui-learning-flow.cjs', 'ui-support-flow.cjs', 'ui-posture-flow.cjs', 'qa-compat.cjs', 'ui-direct-flow.cjs', 'ui-direct-day-flow.cjs', 'ui-seated-direct-flow.cjs'].includes(name)).sort();
+  .filter(name => name.endsWith('.cjs') && !['qa-browser.cjs', 'qa-a11y.cjs', 'ui-journal-flow.cjs', 'ui-learning-flow.cjs', 'ui-support-flow.cjs', 'ui-posture-flow.cjs', 'qa-compat.cjs', 'ui-direct-flow.cjs', 'ui-direct-day-flow.cjs', 'ui-seated-direct-flow.cjs', 'qa-extra-flows.cjs', 'ui-activity-flow.cjs', 'ui-audio-flow.cjs', 'ui-homework-overview-flow.cjs', 'ui-save-recovery-flow.cjs', 'ui-timeline-guard-flow.cjs'].includes(name)).sort();
 let failures = 0;
 for (const name of suites) {
   const start = Date.now();

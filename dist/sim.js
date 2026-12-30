@@ -6,12 +6,13 @@
   const C=common?require('./sim-codec.js'):root.SchoolSimCodec;
   const S=common?require('./sim-storage.js'):root.SchoolSimStorage;
   const Q=common?require('./sim-selectors.js'):root.SchoolSimSelectors;
-  const {fresh,immutableState,transition,VERSION}=D,{readLocal,decodeImport,compact,pretty}=C,{localSlot}=S,{bind}=Q;
+  const {fresh,immutableState,transition,VERSION}=D,{readLocal,decodeImport,encodeRawBackup,inspectRawBackup,prepareRawBackup,inspectPortableSave,inspectSaveFile,limits,compact,pretty}=C,{localSlot}=S,{bind}=Q;
   const KEY='szkola-jutrzenka.sim.v2',PREV='szkola-jutrzenka.sim.v1';
   function create(storage){
     if(storage===undefined){try{storage=root.localStorage;}catch(_){storage=null;}}
     const store=localSlot(storage,KEY,PREV);
     let s=immutableState(fresh()),cachedState=null,cachedText='';
+    const importGuards=new WeakMap();
     // State identity is the revision. Polling save() still reads the slot
     // but no longer serializes the whole growing journal when nothing changed.
     function compactSnapshot(){
@@ -30,7 +31,7 @@
     function load(){
       const fetched=store.read();if(!fetched.ok)return false;
       if(fetched.text===null){s=immutableState(fresh());return false;}
-      // Preserve the original bytes instead of silently falling through to
+      // Preserve the original raw string instead of silently falling through to
       // an older key and replacing unreadable progress on the next pagehide.
       let n=null;try{n=readLocal(fetched.text);}catch(_){}
       if(!n){store.protect();return false;}
@@ -44,14 +45,47 @@
     function exportSave(){
       return pretty(s);
     }
+    function exportRawBackup(){
+      if(store.status!=='protected')return {ok:false,reason:store.status==='conflict'||store.status==='unavailable'?store.status:'not-protected'};
+      const snapshot=store.snapshotRaw();return snapshot.ok?encodeRawBackup(snapshot):snapshot;
+    }
+    // A selected file and confirmation must belong to the same playable
+    // session. UI holds an opaque token, not old raw text or a new journal
+    // serialization. Healthy imports keep their existing storage fallback;
+    // a protected preview additionally binds both observed raw strings.
+    function captureImportGuard(){
+      const state=s,status=store.status,protectedScope=store.isProtected;
+      const scoped=protectedScope?store.captureProtectedGuard():null;
+      if(scoped&&!scoped.ok)return scoped;
+      if(s!==state||store.status!==status||store.isProtected!==protectedScope)return {ok:false,reason:'stale-selection'};
+      const guard=Object.freeze({});
+      importGuards.set(guard,{state,status,protectedScope,verify:scoped?.check||null});
+      return {ok:true,guard};
+    }
+    function checkImportGuard(guard){
+      const g=importGuards.get(guard);
+      if(!g||g.state!==s||g.status!==store.status||g.protectedScope!==store.isProtected)return {ok:false,reason:'stale-selection'};
+      return g.verify?g.verify():{ok:true};
+    }
     function importSave(json,options={}){
+      if(options?.guard!==undefined){
+        const verified=checkImportGuard(options.guard);if(!verified.ok)return verified;
+      }
       const decoded=decodeImport(json);
       if(!decoded.ok)return decoded;
-      const replaceProtected=options?.replaceProtected===true;
-      if(!store.checkImport(replaceProtected))return {ok:false,reason:store.status};
-      s=decoded.state;
-      const persisted=store.write(compactSnapshot,replaceProtected);
-      return {ok:true,persisted,day:s.day,period:s.period,phase:s.phase};
+      const replaceProtected=options?.replaceProtected===true,recovery=replaceProtected&&store.isProtected;
+      if(!store.checkImport(replaceProtected,recovery))return {ok:false,reason:store.status};
+      const previous=s;s=decoded.state;
+      const persisted=store.write(compactSnapshot,replaceProtected,recovery);
+      if(recovery&&!persisted&&!store.attemptedWrite){
+        // A late pre-write conflict/denied read is not an implicit request
+        // to discard the current playable session. Nothing was attempted.
+        s=previous;return {ok:false,reason:store.status};
+      }
+      // If the provider may already have written the recovery candidate,
+      // keep that exact candidate in memory for safe export/read-back.
+      // Never pretend that an unverified write was durable.
+      return {ok:true,persisted,day:s.day,period:s.period,phase:s.phase,...(recovery&&!persisted?{reason:store.status}:{})};
     }
     function completeHomework(input){return dispatch({type:"complete-homework",input});}
     function recordReview(input){return dispatch({type:"record-review",input});}
@@ -66,8 +100,8 @@
     function reset(){if(store.clear())s=immutableState(fresh());return current();}
     load();
     return {get state(){return s;},get persistence(){return store.status;},...selectors,
-      save,load,exportSave,importSave,reset,startDay,nextPeriod,setMode,recordLesson,finishLesson,completeHomework,recordReview,answer:recordLesson,markActivity};
+      save,load,exportSave,exportRawBackup,captureImportGuard,checkImportGuard,importSave,reset,startDay,nextPeriod,setMode,recordLesson,finishLesson,completeHomework,recordReview,answer:recordLesson,markActivity};
   }
-  const api=Object.freeze({create,version:VERSION,storageKey:KEY});
+  const api=Object.freeze({create,version:VERSION,storageKey:KEY,inspectRawBackup,prepareRawBackup,inspectPortableSave,inspectSaveFile,limits});
   if(common)module.exports=api;root.SchoolSim=api;
 })(typeof window!=='undefined'?window:globalThis);
