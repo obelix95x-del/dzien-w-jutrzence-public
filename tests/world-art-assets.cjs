@@ -34,17 +34,18 @@ for(const box of authored){
 assert(triangles<=1050,'focal authored topology budget exceeded');
 // Art-only geometry from v16 (338bd87), after the deliberate upstream
 // support-staff addition (1ba4e6a, exact 3 actors and 2 new interactions;
-// bufet label only). Future intentional world changes need new hashes and
+// bufet label), followed by one fictional student and one station (f08501c).
+// Future intentional world changes need new hashes and
 // independent reachability/save-coordinate coverage.
 const {createHash}=require('node:crypto');
 const golden={
  colliders:'c77e00d78e31c5f5cfa4e6cbf08d147dd71bcdb1e5a1f19c12b1203827d81d0f',
- interactables:'122171fd7d7a33ca1cecc41f7acf7240aca7bbd7187c3ece80b787eb8b2aabf9',
+ interactables:'df065d329f08cc896109ea5957c7efb791595a03ff1ff1b4efe9fd8437d81468',
  rooms:'28c13a60003cc8fcd9dad1c9c4fea710b30603a581f791317b2a64ff796b3ed2',
- npcs:'c06b6140edb704b99ab1f0213bd1b0dbef571fff0798a57010c29086343ab800',
+ npcs:'a88e79cacc235cce93f34286592d5b2aaf94cc3b53a899fafb8fb302e5f848ef',
  floorZones:'710df96666735a46161e1e7327608e6f403b63afd9fce18560b3e73674db2a58',
  spawn:'f28fa58f605e5fb8335ed52e8d2b5550db770afaf4b8aaa9349b1b7e91eac060'
 };
 for(const [key,expected] of Object.entries(golden))
  assert.equal(createHash('sha256').update(JSON.stringify(SchoolWorld[key])).digest('hex'),expected,key+' changed in art-only checkpoint');
-console.log('28 authored shapes; 1040 triangles; approved 32-actor/58-station semantic baseline preserved.');
+console.log('28 authored shapes; 1040 triangles; approved 33-actor/59-station semantic baseline preserved.');

@@ -56,7 +56,7 @@ test('all fictional NPC poses and gait states are bit-identical after 30 seconds
     for(const dt of partition(30,parts))r.tick(dt);
     const snapshots=JSON.parse(JSON.stringify(r.p.npcs));r.p.dispose();return snapshots;
   }
-  const baseline=run([2]);
+  const baseline=run([2]);assert.equal(baseline.length,33);
   for(const parts of partitions)assert.deepEqual(run(parts),baseline,'partition '+parts);
 });
 test('pad is sampled once per frame; jump edge does not fire twelve times in catch-up',()=>{
@@ -116,4 +116,31 @@ test('dynamic avatar station uses live npcId pose and remains available after gu
   assert.equal(r.p.getNear(),station);r.p.setNavigationTarget(null);
   assert(r.p.setRoom(0,0,0));assert(r.p.goToInteraction(station));
   assert.equal(r.p.getNear(),station);r.p.dispose();
+});
+
+test('new fictional pupil has a moving live target and an exactly restorable safe standing pose',()=>{
+  const station=SchoolWorld.interactables.find(q=>q.id==='student-k');
+  const actor=SchoolWorld.npcs.find(n=>n.id===station?.npcId);
+  assert(actor?.fictional&&actor.kind==='student'&&station.kind==='npc'&&actor.waypoints.length>=3);
+  const r=rig();const start=r.p.getInteractionPosition(station);
+  for(let i=0;i<360;i++)r.tick(1/60);
+  const moved=r.p.getInteractionPosition(station);
+  assert(Math.hypot(moved.x-start.x,moved.z-start.z)>2,'pupil must leave the authored station');
+  assert.equal(moved.floor,0);
+  assert(r.p.setNavigationTarget(station));r.key('keydown','KeyG');
+  for(let i=0;i<2200&&r.p.getNavigationStatus().active;i++)r.tick(1/30);
+  assert(!r.p.getNavigationStatus().active);assert.equal(r.p.getNear(),station);
+  const arrival=r.p.getInteractionPosition(station);
+  for(let i=0;i<120;i++)r.tick(1/30);
+  assert.deepEqual(r.p.getInteractionPosition(station),arrival,'selected pupil walked away after arrival');
+  assert(r.p.goToInteraction(station));assert.equal(r.p.getNear(),station);
+  const saved=JSON.parse(JSON.stringify(r.p.getPose()));
+  r.p.setNavigationTarget(null);r.p.reset();
+  const recovered=r.p.restorePose(saved);
+  assert.equal(recovered.kind,'exact');assert(recovered.restored);assert.deepEqual(recovered.pose,saved);
+  // A fresh instance restores the player position, not transient actor or target state.
+  const fresh=rig(),newRun=fresh.p.restorePose(saved);
+  assert(newRun.restored);assert.equal(newRun.kind,'exact');assert.deepEqual(newRun.pose,saved);
+  assert.equal(fresh.p.getNavigationStatus().targetId,null);
+  fresh.p.dispose();r.p.dispose();
 });

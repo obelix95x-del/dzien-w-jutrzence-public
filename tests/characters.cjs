@@ -14,7 +14,7 @@ for(const file of ['faculty.js','world.js','character-profiles.js','character-he
 const W=SchoolWorld,R=SchoolRenderer;
 assert.equal(typeof R.inspectCharacterMesh,'function','shared geometry inspection unavailable');
 assert.equal(new Set(W.npcs.map(p=>p.id)).size,W.npcs.length);
-assert.equal(W.npcs.length,32);
+assert.equal(W.npcs.length,33);
 assert.equal(W.npcs.filter(p=>p.kind==='teacher').length,13);
 assert.equal(W.npcs.filter(p=>p.kind==='adult'&&p.staffName).length,3);
 const npcs=W.npcs;

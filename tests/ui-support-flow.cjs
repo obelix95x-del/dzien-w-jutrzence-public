@@ -93,10 +93,17 @@ module.exports = async function supportFlow({page}) {
   await tap(button('W czym mogę pomóc?'));
   assert.match(await id('dialogue-lines').innerText(),/kosza|porządek/i);
   await tap(button('Zakończ rozmowę'));
+  // The next upstream fictional student uses exactly the same live NPC path.
+  await quickMove('Kuba','Porozmawiaj: Kuba');
+  assert.equal(await page.evaluate(()=>SchoolGame.player.getNear()?.id),'student-k');
+  await interact();assert.equal(await id('dialogue-choices').locator('button').count(),2);
+  await tap(button('Idę na lekcję'));
+  assert.match(await id('dialogue-lines').innerText(),/Powodzenia na zajęciach/);
+  await tap(button('Zakończ rozmowę'));
   const postDialogue=await stats();assert.equal(postDialogue.grades,1);assert.equal(postDialogue.breaks,1);
   await page.reload();await id('continue-btn').waitFor({state:'visible'});await tap(id('continue-btn'));
   assert.deepEqual(await stats(),postDialogue,'Meal/cleaner progress survives reload');
-  console.log('Touch controls at 390×844, 320×568, 844×390; actual touch jump; graded lesson; one meal +2 XP, repeat +0; moving cleaner dialogue and reload: pass');
+  console.log('Touch controls at 390×844, 320×568, 844×390; actual touch jump; graded lesson; one meal +2 XP, repeat +0; moving cleaner + fictional pupil dialogue and reload: pass');
   return beforeMeal;
 };
 

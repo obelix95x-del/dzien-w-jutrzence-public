@@ -20,4 +20,8 @@ for(const n of cleaners){
 assert(p.goToInteraction(counter));assert.equal(p.getNear().id,counter.id);
 const data=new Map(),sim=SchoolSim.create({getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)});
 sim.nextPeriod();assert.equal(sim.markActivity('snack').xpEarned,2);assert.equal(sim.markActivity('snack').xpEarned,0);assert.equal(sim.getDaySummary().breaksWithActivity,1);
-p.dispose();console.log('32 actors; cook, two walking cleaners, dynamic interactions and meal credit verified');
+const student=W.npcs.find(n=>n.id==='student-k'),station=W.interactables.find(n=>n.id==='student-k');
+assert(student?.fictional&&student.kind==='student'&&station?.npcId===student.id);
+const profile=SchoolCharacterProfiles.get(student);assert(!profile.adult&&profile.build>1.10);
+assert(p.goToInteraction(station));assert.equal(p.getNear().id,student.id);
+p.dispose();console.log('33 actors; cook, two walking cleaners, fictional student, interactions and meal credit verified');

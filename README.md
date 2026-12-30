@@ -1,6 +1,6 @@
 # Dzień w Jutrzence — fikcyjny symulator szkoły 3D
 
-Samodzielna gra edukacyjna: **32 fikcyjne awatary, 46 lekcji, 16 przedmiotów**, dziennik, ćwiczenia, plan dnia, warsztaty i galeria postaci. Wszystkie osoby, miejsca i plany są wymyślone. Projekt nie reprezentuje prawdziwej szkoły.
+Samodzielna gra edukacyjna: **33 fikcyjne awatary, 46 lekcji, 16 przedmiotów**, dziennik, ćwiczenia, plan dnia, warsztaty i galeria postaci. Wszystkie osoby, miejsca i plany są wymyślone. Projekt nie reprezentuje prawdziwej szkoły.
 
 ## Uruchomienie
 
@@ -46,4 +46,4 @@ Opcjonalnie `CHROME_PATH` wskaże lokalną przeglądarkę Chromium. Szczegóły:
 
 Drugi punkt kontrolny reworku: podział interfejsu na moduły, niezmienny stan domenowy i jeden zapis zaliczenia lekcji, stałe kroki symulacji ruchu, indeksowane bufory 3D i referencyjne wnętrze pracowni. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md).
 
-Integracja równoległych zmian z gałęzi głównej zachowuje większy skok, trzy dodatkowe fikcyjne osoby i możliwość wybrania wirtualnego posiłku w stołówce.
+Integracja równoległych zmian z gałęzi głównej zachowuje większy skok, cztery dodatkowe fikcyjne osoby i możliwość wybrania wirtualnego posiłku w stołówce.

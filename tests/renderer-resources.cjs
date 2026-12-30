@@ -121,8 +121,9 @@ for(const mode of ['webgl2','oes','manual']) {
 {
   global.window=global;
   for(const name of ['faculty','world','character-profiles','character-head','character-body'])require('../dist/'+name+'.js');
-  const staff=SchoolWorld.npcs.filter(p=>p.staffName),support=staff.filter(p=>p.kind==='adult');
-  assert.equal(staff.length,16);assert.equal(support.length,3);
+  const staff=SchoolWorld.npcs.filter(p=>p.staffName),support=staff.filter(p=>p.kind==='adult'),newStudent=SchoolWorld.npcs.find(p=>p.id==='student-k');
+  assert.equal(SchoolWorld.npcs.length,33);assert.equal(staff.length,16);assert.equal(support.length,3);
+  assert(newStudent?.fictional&&newStudent.kind==='student'&&!SchoolCharacterProfiles.get(newStudent).adult&&!newStudent.staffName);
   const names=new Map();let atlasCanvas;
   global.document={createElement(type){
     assert.equal(type,'canvas');
@@ -133,9 +134,10 @@ for(const mode of ['webgl2','oes','manual']) {
   }};
   const f=fixture('webgl2'), camera={x:0,y:1.55,z:0,pitch:0,yaw:0};
   try{
-    const r=SchoolRenderer.create(f.canvas,{boxes:[],npcs:staff});
+    const r=SchoolRenderer.create(f.canvas,{boxes:[],npcs:[...staff,newStudent]});
     const visible=support.map((p,i)=>({...p,x:0,z:2+i*.7,y:0,floor:0,yaw:0}));
-    r.render(camera,visible,0);
+    r.render(camera,[...visible,{...newStudent,x:0,y:0,z:1.2,floor:0}],0);
+    assert.equal(names.size,18,'17 unique badge labels including generic, plus their repeated subtitle');assert(!names.has(newStudent.name));
     const markers=f.stats.dynamic.at(-1);assert(markers instanceof Float32Array);assert.equal(markers.length,3*6*5);
     for(const [i,p] of visible.entries()){
       const painted=names.get(p.staffName);assert(painted,'missing badge text for '+p.id);

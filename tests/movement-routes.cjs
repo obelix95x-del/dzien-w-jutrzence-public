@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 global.window=global;
 for(const script of ['faculty','world','player'])require('../dist/'+script+'.js');
 const w=SchoolWorld,keys=new Map();
+assert.equal(w.interactables.length,59);assert.equal(w.npcs.length,33);
 const events={addEventListener(k,f){(keys.get(k)||keys.set(k,[]).get(k)).push(f);},removeEventListener(){}};
 const doc={...events,defaultView:{...events,navigator:{getGamepads:()=>[]},performance},getElementById:()=>null};
 const p=SchoolPlayer.create({...events,ownerDocument:doc},w,{reducedMotion:true});

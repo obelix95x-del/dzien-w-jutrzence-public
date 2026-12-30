@@ -22,15 +22,28 @@ for(const id of ['maks','tamara','kalina']){
  }
  assert(Math.abs(handDepths[0]-handDepths[1])<.018,'switching LOD must not change the pose');
 }
-// The three support actors came from upstream. Explicit stable profiles must
-// already identify adults before a game/world visit and stay synthetic in all views.
-assert.equal(SchoolWorld.npcs.length,32);
-assert.equal(SchoolWorld.interactables.length,58);
+// Three support actors and one student came from upstream. Stable profiles
+// must classify each fictional actor correctly before a first world visit.
+assert.equal(SchoolWorld.npcs.length,33);
+assert.equal(SchoolWorld.interactables.length,59);
 let supportRouteSamples=0;
-for(const id of ['canteen-worker','cleaner-one','cleaner-two']){
+for(const id of ['canteen-worker','cleaner-one','cleaner-two','student-k']){
  const first=SchoolCharacterProfiles.get({id}),p=SchoolWorld.npcs.find(a=>a.id===id);
- assert(p&&p.fictional&&p.kind==='adult');
- assert(first.adult&&first.fictional);
+ const student=id==='student-k';
+ assert(p&&p.fictional&&p.kind===(student?'student':'adult'));
+ assert(first.adult===!student&&first.fictional);
+ if(student){
+  const station=SchoolWorld.interactables.find(s=>s.id===id);
+  assert(station?.npcId===id&&station.dialogue?.[0]?.choices.length===2);
+  assert.equal(first.build,1.17);
+  let prev=0;
+  for(const detail of [.52,.83,1.34]){
+   const m=SchoolRenderer.inspectCharacterMesh(p,detail,0);
+   assert(m.profile===first&&!m.fallback&&m.mesh.length>=prev&&m.mesh.length/12<=30000);
+   for(let i=0;i<m.mesh.length;i+=12)assert(Math.abs(Math.hypot(m.mesh[i+3],m.mesh[i+4],m.mesh[i+5])-1)<.0001);
+   prev=m.mesh.length;
+  }
+ }
  assert.equal(first,SchoolCharacterProfiles.get(p),'stable identity before visit');
  const floor=SchoolWorld.floorZones.find(f=>f.id===(p.floor||0));
  const points=p.waypoints?.length?p.waypoints:[p];
@@ -46,4 +59,4 @@ for(const id of ['canteen-worker','cleaner-one','cleaner-two']){
   }
  }
 }
-console.log('Character poses, support avatar identity and '+supportRouteSamples+' support-route geometry samples pass.');
+console.log('Character poses, incoming synthetic avatar identity and '+supportRouteSamples+' independent incoming route geometry samples pass.');

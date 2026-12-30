@@ -109,7 +109,7 @@ async function testEntry(browser, name, url, touch, deep) {
     assert(await id('start-btn').isVisible());
     await click(id('character-gallery-btn'));
     await id('gallery-stage').locator('canvas').waitFor({state:'visible'});
-    assert.equal(await id('gallery-person').locator('option').count(), 32);
+    assert.equal(await id('gallery-person').locator('option').count(), 33);
     await id('gallery-person').selectOption({index: 4}); await id('gallery-zoom').selectOption('portrait');
     await click(id('gallery-walk')); assert.equal(await id('gallery-walk').getAttribute('aria-pressed'),'true');
     assert(await id('gallery-error').isHidden()); await assertFit();

@@ -974,5 +974,8 @@ function cleaningStaff(id,name,x,z,floor,ends,color){
 }
 cleaningStaff('cleaner-one','Pani Ada',-1.2,15,0,[[-1.2,15],[-1.2,17],[-1.2,19]],'#64877d');
 cleaningStaff('cleaner-two','Pani Ewa',43,8,1,[[43,8],[43,11],[43,14]],'#957388');
+// Original fictional pupil; a common surname is a game nickname, not any real pupil.
+npcs.push({id:'student-k',kind:'student',name:'Kuba',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,yaw:0,color:'#6e8498',floor:0,fictional:true,waypoints:[{x:1.05,z:19.5},{x:1.05,z:21.5},{x:1.05,z:23.5}],speed:.72});
+interactables.push({id:'student-k',kind:'npc',npcId:'student-k',label:'Porozmawiaj: Kuba',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,floor:0,radius:1.5,description:'Całkowicie wymyślona postać gry, bez odniesienia do prawdziwego ucznia.',dialogue:[{line:'Cześć! Widzimy się na przerwie?',choices:[{label:'Pogadajmy o piłce',reply:'Chętnie! Harry Kane świetnie ustawia się do strzału.'},{label:'Idę na lekcję',reply:'Powodzenia na zajęciach!'}]}]});
 window.SchoolWorld={boxes,colliders,rooms,interactables,npcs,signs,floorZones:floors,spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
 })();

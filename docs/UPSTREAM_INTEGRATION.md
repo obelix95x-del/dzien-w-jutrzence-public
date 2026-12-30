@@ -20,3 +20,6 @@ Kolejne etapy oświetlenia/przygotowanych prototypów architektury rozwijamy dop
 - Wariant celowanej odmowy zapisu: postęp posiłku tylko w bieżącej sesji, widoczne ostrzeżenie, pierwotna surowa wartość zapisu dokładnie zachowana.
 - GitHub CI wcześniejszego v16 zakończył się sukcesem ([uruchomienie 52728536643](https://github.com/obelix95x-del/dzien-w-jutrzence-public/actions/runs/52728536643)); dla bieżącego commita weryfikacja zdalna rozpocznie się po wypchnięciu. Brak sprzętowego testu telefonu/pada.
 
+## Dalsza integracja f08501c
+
+Do powyższego, zweryfikowanego checkpointu 32/58 dołączamy osobnym scaleniem zmiany z f08501c: dodatkowy autorski fikcyjny uczeń i jedna ruchoma rozmowa. Liczność 33/59 jest świadomą zmianą, a nie przypadkową regresją modelu świata. Zgodność potwierdzają testy aktorów, dynamicznej nawigacji i rozmowy. Zmiany wizualne v17 mają niezależną bramkę jakości po tym scaleniu.
