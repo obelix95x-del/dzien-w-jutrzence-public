@@ -97,7 +97,9 @@ function get(npc={},index=0){
   cheekbone:ratio(43,faceShape==='round'?1.012:1,.068),jawWidth:ratio(44,faceShape==='square'?1.022:faceShape==='narrow'?.976:1,.07),
   chinLength:ratio(45,faceShape==='round'?.987:1.005,.046),browRise:ratio(46,1,.075),
   headWidth:ratio(12,faceWidth,.08),headDepth:ratio(13,1,.12),faceLength:ratio(14,faceShape==='narrow'?1.04:faceShape==='round'?.95:1,.08),
-  eyeWidth:ratio(15,1,.2),noseWidth:ratio(16,1,.2),noseLength:ratio(17,1,.2)
+  eyeWidth:ratio(15,1,.2),noseWidth:ratio(16,1,.2),noseLength:ratio(17,1,.2),
+  eyeSpacing:ratio(52,1,.12),eyeOpening:ratio(53,1,.21),noseBridge:ratio(54,1,.25),noseProjection:ratio(55,1,.22),
+  chinProjection:ratio(56,1,.22),mouthWidth:ratio(57,1,.20),lipFullness:ratio(58,1,.30),browFullness:ratio(59,1,.32)
  });
  // Avoid an unbounded cache if this is called by another client with arbitrary IDs.
  if(cache.size>=128){const disposable=[...cache.keys()].find(k=>!Object.prototype.hasOwnProperty.call(cast,k));if(disposable)cache.delete(disposable);}

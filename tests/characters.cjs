@@ -8,7 +8,7 @@ const fs=require('node:fs'),path=require('node:path');
 const crypto=require('node:crypto'),{performance}=require('node:perf_hooks');
 global.window=global;
 const dist=path.resolve(__dirname,'../dist');
-for(const file of ['faculty.js','world.js','character-profiles.js','character-head.js','character-body.js','renderer.js']){
+for(const file of ['faculty.js','world.js','character-profiles.js','face-material.js','character-head.js','character-body.js','renderer.js']){
   require(path.join(dist,file));
 }
 const W=SchoolWorld,R=SchoolRenderer;
@@ -32,7 +32,7 @@ for(const [index,npc] of npcs.entries()){
     assert(mesh && mesh.length%36===0 && mesh.length>=36*200,`${npc.id}: invalid triangle buffer length ${mesh?.length}`);
     const vertices=mesh.length/12;
     // The total budget includes topology, duplicate face vertices and tiny features.
-    assert(vertices<=30000,`${npc.id}: >30k vertices at detail ${detail}`);
+    assert(vertices<=52000,`${npc.id}: >52k vertices at detail ${detail}`);
     assert(vertices>=prev,`${npc.id}: LOD ${detail} less detailed than preceding tier`);
     prev=vertices;
     let min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],shape=[],head=[],colors=new Set(),kinds=new Set(),bones=new Set(),badNormals=0;
@@ -215,7 +215,7 @@ for(const [w,h,layout] of [[288,360,'desktop'],[350,280,'mobile']]){
 }
 
 const html=fs.readFileSync(path.join(dist,'index.html'),'utf8');
-for(const name of ['character-profiles.js','character-head.js','character-body.js']){
+for(const name of ['character-profiles.js','face-material.js','character-head.js','character-body.js']){
   assert(html.includes(name),`game entry point does not load ${name}`);
   assert(html.indexOf(name)<html.indexOf('renderer.js'),`script order wrong for ${name}`);
 }

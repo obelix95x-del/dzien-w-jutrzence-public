@@ -48,3 +48,7 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 ## v24 — 30 grudnia 2026
 - Fikcyjna postać dyrektora otrzymała elegancki granatowy garnitur o luźniejszym kroju, jasną koszulę, bordowy krawat 3D i brązowe buty; zachowano dotychczasowe fikcyjne rysy postaci i okulary. Nie odtworzono czyjejś twarzy. Nowy opcjonalny element garderoby jest widoczny w modelu gry i galerii.
 - Zweryfikowano model w galerii przeglądarkowej, testy geometrii i lekcji. Bez zmiany wnętrz, mechanik lub zapisu.
+
+## v25 — 30 grudnia 2026
+- Wszystkie 33 fikcyjne postacie korzystają z odnowionej, gęstszej geometrii twarzy, oczu, nosa, ust i policzków, indywidualnych proporcji oraz 16 autorskich syntetycznych map materiału skóry. Mniej plastikowe światło, większy poziom detalu z bliska. Nie odwzorowuje wizerunków prawdziwych osób; modele nadal są stylizowane.
+- Galeria otwiera się w zbliżeniu twarzy i ramion. 33 profile, 132 testowane widoki, osobne testy galerii, materiałów, lekcji i zapisu przeszły. Nie badano FPS na komputerze użytkownika.
