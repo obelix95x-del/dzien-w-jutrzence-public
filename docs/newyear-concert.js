@@ -1,5 +1,5 @@
-/* Fictional concert cast and show program. Reuses the three original instrumental
-   recordings already in party/. No new audio, real artist identity, avatar copying,
+/* Fictional concert cast and show program. Original instrumentals and new public-domain
+   score arrangements stored locally in party/. No imitation of living artists, avatar copying,
    navigation targets, collision, saves, timing events or network access. */
 (function(root){
 "use strict";
@@ -12,7 +12,9 @@ const cast=Object.freeze({
 const PROGRAM=Object.freeze([
  {file:"disco.mp3",label:"Korytarz disco",genre:"Disco · 116 BPM",bpm:116,title:"I. Rozgrzewka taneczna",announcement:"Dobry wieczór! Zaczynamy od szkolnego disco. Zapraszamy na parkiet!",encourage:"Podkręcamy energię! Kto ma ochotę zatańczyć?",closing:"Brawo! Wielkie dzięki za wspólny taniec."},
  {file:"pop.mp3",label:"Północny błysk",genre:"Pop · 124 BPM",bpm:124,title:"II. Światła koncertu",announcement:"Przed nami Północny błysk. Czas na światła i wspólny rytm!",encourage:"Niech cała sala złapie ten sam rytm!",closing:"Dzięki za waszą energię. Przed nami kolejna część programu."},
- {file:"electro.mp3",label:"Trójka odlicza",genre:"Electro · 132 BPM",bpm:132,title:"III. Elektroniczny finał",announcement:"A teraz elektroniczny finał! Zespół gra jeszcze jeden numer.",encourage:"Brawo, parkiet! Jeszcze trochę wspólnej zabawy.",closing:"Dziękujemy za koncert! Chwile odpoczynku też są częścią imprezy."}
+ {file:"electro.mp3",label:"Trójka odlicza",genre:"Electro · 132 BPM",bpm:132,title:"III. Elektroniczny finał",announcement:"A teraz elektroniczny finał! Zespół gra jeszcze jeden numer.",encourage:"Brawo, parkiet! Jeszcze trochę wspólnej zabawy.",closing:"Dziękujemy za koncert! Chwile odpoczynku też są częścią imprezy."},
+ {"file":"funiculi.mp3","label":"Funiculì Funiculà (1880)","genre":"Tarantela · 132 BPM","bpm":132,"title":"IV. Włoski taniec","announcement":"Przed nami Funiculì Funiculà (1880), nowa wersja instrumentalna dawnej melodii.","encourage":"Zapraszamy do wspólnego tańca!","closing":"Brawo! A teraz chwila noworocznej atmosfery."},
+ {"file":"auld-lang-syne-2027.mp3","label":"Auld Lang Syne (1806)","genre":"Noworoczny pop · 118 BPM","bpm":118,"title":"V. Noworoczne pożegnanie","announcement":"Czas na Auld Lang Syne (1806), nową aranżację tradycyjnej melodii.","encourage":"Wspólny rytm i życzenia na Nowy Rok!","closing":"Dziękujemy za wspólne świętowanie. Muzyka może grać dalej."}
 ].map(Object.freeze));
 const roles=Object.keys(cast),stageIds=new Set(roles.map(r=>ids[r]));
 const finite=n=>Number.isFinite(n);

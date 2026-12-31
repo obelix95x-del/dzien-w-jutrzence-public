@@ -4,9 +4,11 @@
 'use strict';
 const TARGET=Date.UTC(2026,11,31,23,0,0); // 00:00 on 1 January 2027, Europe/Warsaw (CET)
 const TRACKS=Object.freeze([
- Object.freeze({file:'disco.mp3',label:'Korytarz disco',genre:'Disco · 116 BPM'}),
- Object.freeze({file:'pop.mp3',label:'Północny błysk',genre:'Pop · 124 BPM'}),
- Object.freeze({file:'electro.mp3',label:'Trójka odlicza',genre:'Electro · 132 BPM'})
+ Object.freeze({file:'disco.mp3',label:'Korytarz disco',genre:'Disco · 116 BPM',bpm:116}),
+ Object.freeze({file:'pop.mp3',label:'Północny błysk',genre:'Pop · 124 BPM',bpm:124}),
+ Object.freeze({file:'electro.mp3',label:'Trójka odlicza',genre:'Electro · 132 BPM',bpm:132}),
+ Object.freeze({"file":"funiculi.mp3","label":"Funiculì Funiculà (1880)","genre":"Tarantela · 132 BPM","bpm":132}),
+ Object.freeze({"file":"auld-lang-syne-2027.mp3","label":"Auld Lang Syne (1806)","genre":"Noworoczny pop · 118 BPM","bpm":118})
 ]);
 const clamp=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
 function split(seconds){
@@ -294,7 +296,7 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   if(now-lastPaint>=interval||lastPaint<0){lastPaint=now;renderClock(wallNow(),now);}
  }
  function dispose(){if(disposed)return;disposed=true;halt();closeParty();if(audio){audio.removeAttribute?.('src');try{audio.load?.();}catch{}}releaseUrl();queue=TRACKS;loadedFile=null;hideCelebration();while(listeners.length)listeners.pop()();celebration?.remove();speechNotice?.remove();dialog?.remove();dialog=ui=audio=celebration=null;}
- return Object.freeze({open,isOpen:()=>!!dialog?.open,update,dispose,status:()=>({track,local:local(),count:queue.length,wants,playing,muted,volume:gain,timeSec:Number.isFinite(audio?.currentTime)?audio.currentTime:0,durationSec:Number.isFinite(audio?.duration)?audio.duration:0,remaining,afterMidnight,celebrating:!!celebrationUntil,demoRemaining:demoEnd===null?null:demoLeft})});
+ return Object.freeze({open,isOpen:()=>!!dialog?.open,update,dispose,status:()=>({track,bpm:local()?124:TRACKS[track]?.bpm||124,local:local(),count:queue.length,wants,playing,muted,volume:gain,timeSec:Number.isFinite(audio?.currentTime)?audio.currentTime:0,durationSec:Number.isFinite(audio?.duration)?audio.duration:0,remaining,afterMidnight,celebrating:!!celebrationUntil,demoRemaining:demoEnd===null?null:demoLeft})});
 }
 const api=Object.freeze({create,TARGET,TRACKS,split});root.SchoolNewYearParty=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;

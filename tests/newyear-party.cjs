@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
 const DIST=path.resolve(process.argv[2]||path.join(__dirname,'../docs'));
 const API=require(path.join(DIST,'newyear-party.js'));
 assert.equal(new Date(API.TARGET).toISOString(),'2026-12-31T23:00:00.000Z');
-assert.deepEqual(API.split(90061),[1,1,1,1]);
+assert.deepEqual(API.split(90061),[1,1,1,1]);assert.equal(API.TRACKS.length,5);
 class Node {
  constructor(tag='node'){this.tagName=tag.toUpperCase();this.children=[];this.handlers={};this.hidden=false;this.open=false;this.textContent='';this.value='';this.attributes={};this.style={setProperty(){}};}
  addEventListener(k,f){(this.handlers[k]??=[]).push(f);}
@@ -40,10 +40,12 @@ const normal=media.volume;tick(50,{speaking:true});assert(media.volume<normal&&m
 tick(50,{muted:true});assert(media.muted);tick(50,{muted:false,speaking:false});assert(!media.muted);clk(1000);assert(media.volume>normal*.98);
 find('Następny utwór').emit('click');assert.equal(media.src,'party/pop.mp3');assert.equal(media.calls,2);
 const selector=find('party-track',false);selector.value='2';selector.emit('change');assert.equal(media.src,'party/electro.mp3');assert.equal(media.calls,3);
-media.emit('ended');assert.equal(media.src,'party/disco.mp3');assert.equal(media.calls,4);
+media.emit('ended');assert.equal(media.src,'party/funiculi.mp3');assert.equal(media.calls,4);assert.equal(game.status().bpm,132);
+media.emit('ended');assert.equal(media.src,'party/auld-lang-syne-2027.mp3');assert.equal(media.calls,5);assert.equal(game.status().bpm,118);
+media.emit('ended');assert.equal(media.src,'party/disco.mp3');assert.equal(media.calls,6);
 find('Pauza').emit('click');assert(media.paused);assert(!game.status().wants);
-find('Następny utwór').emit('click');assert.equal(media.calls,4);assert(!game.status().wants);
-find('Odtwórz').emit('click');assert.equal(media.src,'party/pop.mp3');assert.equal(media.calls,5);
+find('Następny utwór').emit('click');assert.equal(media.calls,6);assert(!game.status().wants);
+find('Odtwórz').emit('click');assert.equal(media.src,'party/pop.mp3');assert.equal(media.calls,7);
 clk(4000);assert(game.status().afterMidnight);assert.equal(game.status().remaining,0);const demo=find('Próba odliczania · 10 s');demo.emit('click');const real=game.status().remaining;assert.equal(game.status().demoRemaining,10);clk(4000);assert(real===0&&game.status().demoRemaining<10);
 assert(!find('Szczęśliwego Nowego Roku 2027!').hidden);
 clk(7000);assert.equal(game.status().demoRemaining,null);assert(find('Powtórz próbę 10 s'));
@@ -82,5 +84,16 @@ picker.files=[song('C.mp3')];picker.emit('change');assert.equal(queue.status().c
 player.emit('error');assert.equal(queue.status().track,2);
 player.emit('ended');assert.equal(queue.status().track,0);
 walk(queueDoc.body,n=>n.id==='party-reset').emit('click');
-assert(!queue.status().local);assert.equal(player.src,'party/disco.mp3');queue.dispose();
+assert(!queue.status().local);assert.equal(queue.status().count,5);assert.equal(player.src,'party/disco.mp3');queue.dispose();
 console.log('PASS: local playlist, append, advance, skip error, wrap and return to concert.');
+
+const pdDoc=new Node('document');pdDoc.body=new Node('body');pdDoc.createElement=t=>new Node(t);
+const pdMedia=new Media(),pdGame=API.create({document:pdDoc,audioFactory:()=>pdMedia});pdGame.open(opener);
+const pdSelect=walk(pdDoc.body,n=>n.id==='party-track');assert.equal(pdSelect.children.length,5);assert.equal(pdMedia.calls,0);
+pdSelect.value='4';pdSelect.emit('change');assert.equal(pdMedia.calls,0);assert(!pdGame.status().wants);
+walk(pdDoc.body,n=>n.textContent==='Odtwórz').emit('click');assert.equal(pdMedia.src,'party/auld-lang-syne-2027.mp3');assert.equal(pdGame.status().bpm,118);
+pdMedia.emit('ended');assert.equal(pdMedia.src,'party/disco.mp3');assert.equal(pdGame.status().bpm,116);
+walk(pdDoc.body,n=>n.textContent==='Pauza').emit('click');const pausedCalls=pdMedia.calls;
+pdSelect.value='3';pdSelect.emit('change');assert.equal(pdMedia.calls,pausedCalls);assert(!pdGame.status().wants);
+walk(pdDoc.body,n=>n.textContent==='Odtwórz').emit('click');assert.equal(pdMedia.src,'party/funiculi.mp3');assert.equal(pdGame.status().bpm,132);pdGame.dispose();
+console.log('PASS: five built-in choices, direct selection while paused, no autoplay, exact 118/132 BPM and final-track wrap.');

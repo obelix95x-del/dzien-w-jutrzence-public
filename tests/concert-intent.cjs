@@ -1,0 +1,25 @@
+/* Main-program gathering clock, music separation and fictional stage-host fallback. */
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const main=fs.readFileSync(process.argv[2]||path.resolve(__dirname,'../docs/main.js'),'utf8');
+const from=main.indexOf('let partyDanceActive=false'),to=main.indexOf('function loop(now)',from),src=main.slice(from,to);
+assert(src.includes('updatePartyAttendance'));
+const changes=[],stage=[],music=[],actor=[];
+const ctx={running:true,document:{hidden:false},partyGatherUntil:0,world:{concertHall:{bounds:{minX:-16,maxX:16,minZ:55,maxZ:85.8}}},player:{camera:{x:1,z:66},setPartyActive:(...a)=>changes.push(a),setPartyDancing:v=>actor.push(v)},renderer:{setConcertActive:v=>stage.push(v),setConcertTitleActive:v=>music.push(v)},concertAudience:{update(){}},partyEventSpeaking:()=>false};
+vm.createContext(ctx);vm.runInContext(src,ctx);
+const step=(now,status)=>{ctx.now=now;ctx.st=status;vm.runInContext('updatePartyAttendance(now,st)',ctx);};
+step(1000,{remaining:240,wants:false,playing:false,bpm:118});
+assert.deepEqual(changes.at(-1),[true,118]);assert.equal(actor.at(-1),false);assert.equal(music.length,0,'Gathering must not activate title/music sign');
+step(2000,{wants:true,playing:true,bpm:132});assert.deepEqual(changes.at(-1),[true,132]);assert.equal(actor.at(-1),true);assert.equal(music.at(-1),true);
+step(3000,{wants:false,playing:false,bpm:132});assert.deepEqual(changes.at(-1),[true,132]);assert.equal(actor.at(-1),false);assert.equal(music.at(-1),false);
+ctx.player.camera.z=10;step(100000,{wants:false,playing:false,bpm:132});assert.equal(changes.at(-1)[0],true);
+step(400000,{wants:false,playing:false,bpm:132});assert.equal(changes.at(-1)[0],false);
+step(401000,{wants:false,playing:false,bpm:132,demoRemaining:59});assert.equal(changes.at(-1)[0],true,'Speech-only demo is party intent');
+const block=main.slice(main.indexOf('const PARTY_CHEER_MS'),main.indexOf('const npcVoice='));
+const director={id:'teacher',kind:'teacher',role:'Dyrektor',partyPresent:false},host={id:'concert-host',stageOnly:true,performerRole:'host'},student={id:'concert-audience-01',kind:'student',concertAudience:true};
+let clock=1000;const ev={performance:{now:()=>clock},document:{hidden:false},npcVoices:false,muted:true,soundVolume:1,voiceVolume:1,rendered:false,stopNPCSpeech(){},player:{npcs:[director,host,student]},world:{concertHall:{}},window:{}};
+vm.createContext(ev);vm.runInContext(block+';eventSpeech({demo:true,offsetSec:0});updatePartyActors(performance.now());',ev);
+assert(host.partySpeech&&host.speaking&&!director.speaking);
+director.partyPresent=true;clock+=1000;vm.runInContext('updatePartyActors(performance.now())',ev);assert(director.partySpeech&&director.speaking&&!host.speaking);
+vm.runInContext('eventCelebrate({demo:true});updatePartyActors(performance.now())',ev);assert(student.celebrating&&host.celebrating&&!director.partySpeech);
+console.log('PASS gathering on intent or final four minutes; music pause retains crowd, title follows music only, demo wakes gather, fictional stage host can deliver speech fallback, audience celebrates.');

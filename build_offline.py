@@ -11,7 +11,7 @@ html=(d/'index.html').read_text(encoding='utf-8')
 html=html.replace('<link rel="stylesheet" href="style.css">','<style>\n'+(d/'style.css').read_text(encoding='utf-8')+'\n</style>')
 html=html.replace('<link rel="stylesheet" href="break-game.css">','<style>\n'+(d/'break-game.css').read_text(encoding='utf-8')+'\n</style>')
 html=html.replace('<link rel="stylesheet" href="football-break.css">','<style>\n'+(d/'football-break.css').read_text(encoding='utf-8')+'\n</style>')
-html=html.replace('<link rel="stylesheet" href="newyear-party.css?v=42">','<style>\n'+(d/'newyear-party.css').read_text(encoding='utf-8')+'\n</style>')
+html=re.sub(r'<link rel="stylesheet" href="newyear-party\.css(?:\?[^"]*)?">',lambda _: '<style>\n'+(d/'newyear-party.css').read_text(encoding='utf-8')+'\n</style>',html)
 scripts_order=re.findall(r'<script defer src="([^"]+)"></script>',html)
 html=re.sub(r'<script defer src="([^"]+)"></script>', '', html)
 clip_data={}
@@ -26,7 +26,7 @@ if not args.thin and (d/'voices/manifest.json').exists():
 voice_embed='<script>window.SchoolNPCClipData='+json.dumps(clip_data,separators=(',',':'))+';</script>\n'
 party_data={}
 if not args.thin:
- for name in ['disco.mp3','pop.mp3','electro.mp3','speech.mp3','cheer.mp3']:
+ for name in ['disco.mp3','pop.mp3','electro.mp3','funiculi.mp3','auld-lang-syne-2027.mp3','speech.mp3','cheer.mp3']:
   f=d/'party'/name
   if f.exists():party_data[name]='data:audio/mpeg;base64,'+base64.b64encode(f.read_bytes()).decode('ascii')
 voice_embed+='<script>window.SchoolNewYearAudioData='+json.dumps(party_data,separators=(',',':'))+';</script>\n'

@@ -130,15 +130,17 @@
     }
     // Teachers are symbolic mobile avatars: only their position in this fictional game
     // changes. The canonical interaction object supplies identity/subject information.
+    const actorStationIds=new Set((world.npcs||[]).map(n=>n.id));
+    const mobileStation=p=>!!p&&(p.kind==='teacher'||!!p.npcId||actorStationIds.has(p.id));
     function getInteractionPosition(target){
       if(!target)return null;const p=typeof target==='string'?(world.interactables||[]).find(q=>q.id===target):target;if(!p)return null;
-      if(p.kind==='teacher'||p.npcId){const n=npcById.get(p.npcId||p.id);if(!n||!Number.isFinite(n.x)||!Number.isFinite(n.z))return null;
+      if(mobileStation(p)){const n=npcById.get(p.npcId||p.id);if(!n||!Number.isFinite(n.x)||!Number.isFinite(n.z))return null;
         return {x:n.x,z:n.z,y:num(n.y,baseY(n.x,n.z)),floor:zoneAt(n.x,n.z)?.id??num(n.floor,0),radius:num(p.radius,1.45)};}
       if(!Number.isFinite(p.x)||!Number.isFinite(p.z))return null;return {x:p.x,z:p.z,y:baseY(p.x,p.z),floor:zoneAt(p.x,p.z)?.id??num(p.floor,0),radius:num(p.radius,1.9)};
     }
     function goToInteraction(item){
       if(dead||!item)return false;const p=(world.interactables||[]).find(q=>q===item||q.id===(typeof item==='string'?item:item.id));if(!p)return false;
-      if(p.kind!=='teacher'&&!p.npcId)return setRoom(p.x,p.z,camera.yaw);
+      if(!mobileStation(p))return setRoom(p.x,p.z,camera.yaw);
       const pos=getInteractionPosition(p),n=npcById.get(p.npcId||p.id);if(!pos||!n)return false;
       // A deliberate optional journal shortcut. Never place the camera in the symbolic
       // avatar or automatically open its dialogue. Prefer a comfortable face-to-face offset.
@@ -152,7 +154,7 @@
     const allStations=world.interactables||[],fixedStations=new Map(),mobileStations=[],empty=[];
     function bucketRadius(map,rec,x,z,r){for(let i=Math.floor((x-r)/cell);i<=Math.floor((x+r)/cell);i++)for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++)addToCells(map,i,j,rec);}
     for(let i=0;i<allStations.length;i++){
-      const p=allStations[i],mobile=p.kind==='teacher'||!!p.npcId,r=num(p.radius,mobile?1.45:1.9);
+      const p=allStations[i],mobile=mobileStation(p),r=num(p.radius,mobile?1.45:1.9);
       if(r<0)continue;const rec={p,i,r2:r*r,mobile};
       if(mobile||r>32){mobileStations.push(rec);continue;}
       if(Number.isFinite(p.x)&&Number.isFinite(p.z))bucketRadius(fixedStations,rec,p.x,p.z,r);
@@ -273,7 +275,7 @@
       }
       const grid={left,top,width,height,count,step,free,links,pos,index,zone};navGrids.set(gridKey,grid);return grid;
     }
-    function matcher(target){const actual=(world.interactables||[]).find(p=>p===target||target.id!=null&&p.id===target.id);const moving=actual?.kind==='teacher'||!!actual?.npcId;
+    function matcher(target){const actual=(world.interactables||[]).find(p=>p===target||target.id!=null&&p.id===target.id);const moving=mobileStation(actual);
       const point=moving?getInteractionPosition(actual):actual||target;if(!point)return null;const r=Math.max(.28,num(point.radius,1.2));
       const isGoal=(x,z,margin=0)=>{const pp=moving?getInteractionPosition(actual):point;return !!pp&&Math.hypot(x-pp.x,z-pp.z)<=r-Math.min(margin,r*.65)&&(!actual||canInteractAt(actual,x,z));};
       // A teacher walks continuously. Share one obstacle field per small spatial bucket,
@@ -487,7 +489,7 @@
       listen(guideButton,'blur',()=>{if(touchGuideKey!==null)stopAssist();});
       listen(guideButton,'click',swallow);listen(guideButton,'contextmenu',e=>{swallow(e);if(assistSource==='touch')stopAssist();});
     }
-    const npcs=(world.npcs||[]).map((p,i)=>({id:p.id,name:p.name,role:p.role,color:p.color,kind:p.kind,staffName:p.staffName,teacherKey:p.teacherKey,subjects:Array.isArray(p.subjects)?p.subjects.slice():undefined,appearance:p.appearance,stageOnly:!!p.stageOnly,performerRole:p.performerRole,ambientDisabled:!!p.ambientDisabled,x:num(p.x),z:num(p.z),y:p.stageOnly&&Number.isFinite(p.y)?p.y:floorZones.length?baseY(num(p.x),num(p.z)):num(p.y),floor:zoneAt(num(p.x),num(p.z))?.id??num(p.floor,0),yaw:num(p.yaw),stride:i*.87,moving:false,walkPhase:(i*.87)%TAU,walkBlend:0,moveSpeed:0,turning:0}));
+    const npcs=(world.npcs||[]).map((p,i)=>({id:p.id,name:p.name,role:p.role,color:p.color,kind:p.kind,staffName:p.staffName,teacherKey:p.teacherKey,subjects:Array.isArray(p.subjects)?p.subjects.slice():undefined,appearance:p.appearance,stageOnly:!!p.stageOnly,concertAudience:!!p.concertAudience,performerRole:p.performerRole,ambientDisabled:!!p.ambientDisabled,x:num(p.x),z:num(p.z),y:p.stageOnly&&Number.isFinite(p.y)?p.y:floorZones.length?baseY(num(p.x),num(p.z)):num(p.y),floor:zoneAt(num(p.x),num(p.z))?.id??num(p.floor,0),yaw:num(p.yaw),stride:i*.87,moving:false,walkPhase:(i*.87)%TAU,walkBlend:0,moveSpeed:0,turning:0}));
     const npcById=new Map(npcs.map(p=>[p.id,p]));
     // NPC trips are local to the invented campus. Unlike the navigation hint's
     // dense distance fields, this planner explores a small sparse lattice on
@@ -549,7 +551,7 @@
     function unitSeed(id){let n=2166136261;for(const c of String(id))n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0||1;}
     function rnd(w){let n=w.seed;n^=n<<13;n^=n>>>17;n^=n<<5;w.seed=n>>>0||1;return w.seed/4294967296;}
     let planning=null,plannerTick=0,plannerCursor=0;
-    function mobileKind(p){return p.kind==='teacher'||/^nauczyciel/.test(String(p.role||'').toLowerCase())?'teacher':p.kind==='adult'||/^opiekun/.test(String(p.role||'').toLowerCase())?'staff':'student';}
+    function mobileKind(p){return p.kind==='teacher'||/^nauczyciel/.test(String(p.role||'').toLowerCase())?'teacher':p.kind==='adult'||/opiekun/.test(String(p.role||'').toLowerCase())?'staff':'student';}
     const walkers=(world.npcs||[]).map((p,i)=>{
       const route=[{x:num(p.x),z:num(p.z)},...(p.waypoints||[]).filter(q=>Number.isFinite(q.x)&&Number.isFinite(q.z))],dynamic=route.length>1&&!!zoneAt(p.x,p.z);
       const w={route:dynamic?[]:route,defaultRoute:route,routeKey:'default',index:route.length>1?1:0,dir:1,speed:clamp(num(p.speed,.58+(i%4)*.105),.35,1.2),wait:.35+(i%5)*.49,speedNow:0,legDistance:0,
@@ -561,15 +563,16 @@
     // Optional fictional celebration. Pedestrians walk to separate reserved landing
     // spots using the same obstacle-checked planner; only the animation flag changes
     // on arrival. No player coordinates, lesson logic or save records are changed.
-    let partyActive=false,partySlots=null,partyBpm=124;
+    let partyActive=false,partyDanceEnabled=true,partySlots=null,partyBpm=124;
     const hall=world.concertHall;
     const gym=rooms.find(r=>r.id===hall?.roomId)||rooms.find(r=>r.id==='ruch')||rooms.find(r=>r.subject==='pe'&&(!r.floor||r.floor===0));
     const danceBounds=hall?.dance;
     const assemblyGuest=(n,i)=>n.kind==='student'&&!walkers[i].baseDynamic&&String(n.id||'').startsWith('apel-uczen-');
     function eventRole(n,w,i){
-      if(n.stageOnly)return null;
+      if(n.stageOnly||n.concertAudience||n.ambientDisabled)return null;
       if(hall&&n.id==='canteen-worker')return 'canteenHost';
       if(hall&&n.kind==='teacher'&&/dyrektor/i.test(n.role||''))return 'director';
+      if(hall)return w.kind==='student'?'dance':'watch';
       return assemblyGuest(n,i)||(w.baseDynamic&&w.kind==='student')?'dance':null;
     }
     function onDanceFloor(p){
@@ -601,15 +604,15 @@
       // Gather into distinct columns in front of the fictional stage, not near
       // the walls of the large venue. The slot stays reserved across floors.
       const here=zoneAt(p.x,p.z),there=zoneAt(gym.x,gym.z),cx=danceBounds?(danceBounds.minX+danceBounds.maxX)*.5:gym.x,cz=danceBounds?(danceBounds.minZ+danceBounds.maxZ)*.5:gym.z;
-      choices.sort((a,b)=>{const dist=q=>hall?Math.hypot((q.x-cx)*1.1,q.z-cz):here===there?Math.hypot(p.x-q.x,p.z-q.z):Math.hypot(gym.x-q.x,gym.z-q.z);return dist(a)-dist(b);});
+      choices.sort((a,b)=>{const dist=q=>hall?(w.partyMode==='watch'?Math.hypot(Math.abs(q.x-cx)-7.2,q.z-cz):Math.hypot((q.x-cx)*1.1,q.z-cz)):here===there?Math.hypot(p.x-q.x,p.z-q.z):Math.hypot(gym.x-q.x,gym.z-q.z);return dist(a)-dist(b);});
       return choices[Math.min(choices.length-1,Math.floor(rnd(w)*Math.min(3,choices.length)))];
     }
     function eventGoal(p,w,i){
-      if(w.partyMode==='dance')return partySlot(p,w,i);
+      if(w.partyMode==='dance'||w.partyMode==='watch')return partySlot(p,w,i);
       const q=hall?.performers?.[w.partyMode];return q&&zoneAt(q.x,q.z)&&!blocked(q.x,q.z,NPC_R)?q:null;
     }
     function setPartyActive(active,bpm=124){
-      const tempo=[116,124,132].includes(bpm)?bpm:124;
+      const tempo=Number.isFinite(bpm)?clamp(bpm,70,170):124;
       active=!!active&&!!gym&&!dead;
       if(tempo!==partyBpm){
         partyBpm=tempo;if(partyActive)for(let i=0;i<npcs.length;i++)if(eventRole(npcs[i],walkers[i],i))npcs[i].danceBpm=tempo;
@@ -618,7 +621,7 @@
       let changed=0;
       for(let i=0;i<npcs.length;i++){const p=npcs[i],w=walkers[i],role=eventRole(p,w,i);
         if(!role)continue;
-        if(!hall&&assemblyGuest(p,i)){p.dancing=partyActive&&onDanceFloor(p);p.danceBpm=partyBpm;changed++;continue;}
+        if(!hall&&assemblyGuest(p,i)){p.dancing=partyActive&&partyDanceEnabled&&onDanceFloor(p);p.danceBpm=partyBpm;changed++;continue;}
         if(active){
           if(!Number.isFinite(w.normalSpeed))w.normalSpeed=w.speed;
           w.dynamic=true;w.returnHome=false;w.partyMode=role;
@@ -630,6 +633,11 @@
         p.partyPresent=false;p.partyRole=active?role:null;p.dancing=false;p.danceBpm=partyBpm;invalidateNPC(w);w.wait=.1+rnd(w)*(active?1.05:2.2);changed++;
       }
       return changed;
+    }
+    function setPartyDancing(playing){
+      const on=!!playing;if(on===partyDanceEnabled)return false;partyDanceEnabled=on;
+      for(let i=0;i<npcs.length;i++){const p=npcs[i],w=walkers[i];if(p.partyPresent&&w.partyMode==='dance')p.dancing=on;else if(!hall&&assemblyGuest(p,i))p.dancing=on&&partyActive&&onDanceFloor(p);}
+      return true;
     }
     function setTeachingSubject(subject){
       subject=typeof subject==='string'&&subject.length>0&&subject.length<80?subject:null;if(dead||subject===teachingSubject)return 0;teachingSubject=subject;
@@ -685,8 +693,16 @@
       if(here===there){
         const gate=hall?.gate;
         if(gate&&here.id===0){
-          if(p.z<gate.z+.25&&goal.z>gate.z+1.1)return {target:{x:gate.x,z:gate.z+1.05},portal:null,venueLeg:true};
-          if(p.z>gate.z+.80&&goal.z<gate.z-.25)return {target:{x:gate.x,z:gate.z-.65},portal:null,venueLeg:true};
+          const lane=gate.x+((w.seed%3)-1)*.52;
+          if(p.z<gate.z+.25&&goal.z>gate.z+1.1)return {target:{x:lane,z:gate.z+1.05},portal:null,venueLeg:true};
+          if(p.z>gate.z+.80&&goal.z<gate.z-.25)return {target:{x:lane,z:gate.z-.65},portal:null,venueLeg:true};
+          if(partyActive&&(w.partyMode==='director'||w.partyMode==='canteenHost')&&p.z>=gate.z&&p.z<76.0&&goal.z>76){
+            // Walk around the parkiet rather than through the standing/dancing crowd.
+            // The broad side aisle then leads directly to the existing front-stage spot.
+            const side=w.partyMode==='director'?-11.6:11.6;
+            const q=p.z<56.25?{x:hall.entry.x,z:56.7}:p.z<63.1&&Math.abs(p.x-side)>.45?{x:side,z:61.5}:{x:side,z:76.15};
+            if(!blocked(q.x,q.z,NPC_R))return {target:q,portal:null,venueLeg:true};
+          }
         }
         return {target:goal,portal:null};
       }
@@ -694,8 +710,15 @@
       const up=here.id===0||(here.id===2&&there.id===1);
       const center=here.id===0?st.lowerX:here.id===1?st.upperX:st.stairX;
       const seam=here.id===0?st.entryZ:here.id===1?st.exitZ:up?st.exitZ:st.entryZ,dir=up?1:-1;
-      const target={x:center,z:seam-dir*.30};
-      return {target,portal:{dir,seam,center,to:here.id===2?(up?1:0):2,shift:here.id===0?st.stairX-st.lowerX:here.id===1?st.stairX-st.upperX:up?st.upperX-st.stairX:st.lowerX-st.stairX}};
+      // Three narrow lanes on the fictional staircase. A walker already at the
+      // seam may continue across instead of turning back into a waiting crowd.
+      // All chart transitions still use the existing exact collision/spacing check.
+      const closeToSeam=dir*(p.z-seam)>=-.47&&Math.abs(p.x-center)<.94;
+      const lane=closeToSeam?clamp(p.x,center-.67,center+.67):center+((w.seed%3)-1)*.52;
+      const target={x:lane,z:seam-dir*.30};
+      const portal={dir,seam,center,lane,to:here.id===2?(up?1:0):2,shift:here.id===0?st.stairX-st.lowerX:here.id===1?st.stairX-st.upperX:up?st.upperX-st.stairX:st.lowerX-st.stairX};
+      const immediateCross=closeToSeam&&lineClear(p.x,p.z,lane,seam,NPC_R);
+      return {target,portal,immediateCross};
     }
     function planner(dt){
       plannerTick+=dt;if(plannerTick<.025)return;plannerTick=0;
@@ -712,6 +735,7 @@
         if(p.kind==='teacher'&&Math.hypot(p.x-camera.x,p.z-camera.z)<.95&&sameZone(p.x,p.z,camera.x,camera.z))continue;
         w.goal??=chooseNPCGoal(p,w,i);if(!w.goal){w.wait=1.2+3*rnd(w);return;}
         const local=localNPCGoal(p,w);if(!local){invalidateNPC(w);w.wait=6+3*rnd(w);return;}
+        if(local.immediateCross){w.portal=local.portal;w.crossing=true;w.route=[{x:p.x,z:p.z},{x:local.portal.lane,z:local.portal.seam+local.portal.dir*.31}];w.index=1;w.dir=1;w.legDistance=0;w.stuck=0;return;}
         const search=navSearch(p,local.target);if(!search){w.recent.push(goalKey(w.goal));if(w.recent.length>4)w.recent.shift();invalidateNPC(w);w.wait=.7+1.4*rnd(w);return;}
         planning={w,p,request:w.request,search,...local};return;
       }
@@ -719,10 +743,10 @@
     function finishNPCTrip(p,w){
       if(w.venueLeg){w.route=[];w.index=1;w.venueLeg=false;w.speedNow=0;w.wait=.07;return;}
       if(w.portal&&!w.crossing){
-        w.crossing=true;w.route=[{x:p.x,z:p.z},{x:w.portal.center,z:w.portal.seam+w.portal.dir*.31}];w.index=1;return;
+        w.crossing=true;w.route=[{x:p.x,z:p.z},{x:w.portal.lane??w.portal.center,z:w.portal.seam+w.portal.dir*.31}];w.index=1;return;
       }
       if(partyActive&&w.partyMode&&w.partyGoal===w.goal&&(w.partyMode!=='dance'||onDanceFloor(p))){
-        p.partyPresent=true;p.dancing=w.partyMode==='dance';w.partyAttempts=0;invalidateNPC(w);w.wait=0;w.settled++;return;
+        p.partyPresent=true;p.dancing=partyDanceEnabled&&w.partyMode==='dance';w.partyAttempts=0;invalidateNPC(w);w.wait=0;w.settled++;return;
       }
       if(w.returnHome&&w.goal===w.home){w.returnHome=false;w.dynamic=w.baseDynamic;if(Number.isFinite(w.normalSpeed))w.speed=w.normalSpeed;w.normalSpeed=null;invalidateNPC(w);return;}
       if(w.goal){w.recent.push(goalKey(w.goal));if(w.recent.length>4)w.recent.shift();}
@@ -765,7 +789,7 @@
       // A celebration is a short animation at the current location. Keep any
       // route/reservation intact and settle the gait; never jump over obstacles.
       if(p.celebrating){w.speedNow=0;gait(0);continue;}
-      if(p.partyPresent&&partyActive){const yaw=w.partyMode==='dance'?0:num(hall?.performers?.[w.partyMode]?.yaw,Math.PI);turn(yaw,3);gait(0);continue;}
+      if(p.partyPresent&&partyActive){const yaw=w.partyMode==='dance'||w.partyMode==='watch'?0:num(hall?.performers?.[w.partyMode]?.yaw,Math.PI);turn(yaw,3);gait(0);continue;}
       const cx=p.x-camera.x,cz=p.z-camera.z,cd2=cx*cx+cz*cz;
       if(p.kind==='teacher'&&cd2<.95*.95&&sameZone(p.x,p.z,camera.x,camera.z)&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
         w.speedNow=0;if(cd2>.14*.14)turn(Math.atan2(camera.x-p.x,camera.z-p.z),2.6);gait(0);continue;
@@ -867,7 +891,7 @@
       if(!allow()){stopAssist();return true;}
       if(getNear()===navTarget){stopAssist();options.onToast?.('Jesteś na miejscu. Naciśnij E lub użyj przycisku interakcji.');return true;}
       let route=getRoute(navTarget);
-      if(!route){if((navTarget.kind==='teacher'||navTarget.npcId)&&(assistMissing+=t)<1.6){assistSpeed=0;vx=vz=0;updateViewMotion(t,0);return true;}stopAssist();options.onToast?.('Nie znaleziono przejścia. Podejdź do korytarza i spróbuj ponownie.');return true;}assistMissing=0;
+      if(!route){if(mobileStation(navTarget)&&(assistMissing+=t)<1.6){assistSpeed=0;vx=vz=0;updateViewMotion(t,0);return true;}stopAssist();options.onToast?.('Nie znaleziono przejścia. Podejdź do korytarza i spróbuj ponownie.');return true;}assistMissing=0;
       let x=camera.x,z=camera.z,dx=route.next.x-x,dz=route.next.z-z,d=Math.hypot(dx,dz);
       if(d<.045){routeMemo=null;route=getRoute(navTarget);if(route){dx=route.next.x-x;dz=route.next.z-z;d=Math.hypot(dx,dz);}}
       if(!route||route.distance<=0||d<1e-6){stopAssist();if(route?.needsStairs&&route.distance===0)options.onToast?.('Schody. Naciśnij E lub użyj przycisku interakcji, aby zmienić piętro.');return true;}
@@ -917,7 +941,7 @@
     }
     function dispose(){if(dead)return;dead=true;clear();unlock();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
     reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C / Ctrl lub X / □',seat:'E / F: usiądź lub wstań',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
-    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,setPartyActive,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
+    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,setPartyActive,setPartyDancing,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
   }
   global.SchoolPlayer={create};
 })(window);

@@ -6,9 +6,9 @@ const DIST=path.resolve(process.argv[2]||path.join(__dirname,'../docs'));
 const MAIN=path.resolve(process.argv[3]||path.join(DIST,'main.js')),PLAYER=path.resolve(process.argv[4]||path.join(DIST,'player.js'));
 const src=fs.readFileSync(MAIN,'utf8'),chunk=src.slice(src.indexOf('const PARTY_CHEER_MS'),src.indexOf('const npcVoice='));
 assert(chunk.includes('updatePartyActors'));
-const npcs=[{id:'canteen-worker',kind:'adult'},{id:'fictional-kid',kind:'student'},{id:'legacy',role:'Uczeń • fikcyjny'},{id:'assembly-kid',kind:'student'},{id:'concert-host',kind:'adult',stageOnly:true},{id:'teacher',kind:'teacher',role:'Dyrektor'}];
+const npcs=[{id:'canteen-worker',kind:'adult'},{id:'fictional-kid',kind:'student'},{id:'legacy',role:'Uczeń • fikcyjny'},{id:'assembly-kid',kind:'student'},{id:'concert-host',kind:'adult',stageOnly:true,performerRole:'host'},{id:'teacher',kind:'teacher',role:'Dyrektor'}];
 let now=1000,starts=[],stops=0;
-const ctx={player:{npcs},performance:{now:()=>now},window:{SchoolNewYearAnnouncements:{create:()=>({start:(kind,options)=>starts.push([kind,options]),status:()=>({playing:false})})}},document:{hidden:false},npcVoices:true,muted:false,soundVolume:1,voiceVolume:1,rendered:true,stopNPCSpeech:()=>stops++};
+const ctx={world:{concertHall:{}},player:{npcs},performance:{now:()=>now},window:{SchoolNewYearAnnouncements:{create:()=>({start:(kind,options)=>starts.push([kind,options]),status:()=>({playing:false})})}},document:{hidden:false},npcVoices:true,muted:false,soundVolume:1,voiceVolume:1,rendered:true,stopNPCSpeech:()=>stops++};
 vm.runInNewContext(chunk+';eventCelebrate({demo:true});updatePartyActors(performance.now());',ctx);
 assert.equal(starts.length,1);assert.equal(starts[0][0],'cheer');assert.equal(stops,1);
 assert(npcs[0].celebrating&&npcs[0].celebrateLeader);assert.equal(npcs[0].celebrateDelay,0);assert(npcs.slice(1,5).every(n=>n.celebrating&&!n.celebrateLeader));assert(!npcs[5].celebrating);
@@ -16,6 +16,10 @@ for(const age of [2.4,5.4,8.9,10.76]){now=1000+age*1000;vm.runInNewContext('upda
 now=11800;vm.runInNewContext('updatePartyActors(performance.now());',ctx);assert(npcs.every(n=>!n.celebrating));assert.equal(starts.length,1);
 // Direct main call has a deliberate audio gate: the underlying midnight module is one-shot.
 now+=1000;vm.runInNewContext('muted=true;eventCelebrate({demo:true});updatePartyActors(performance.now());',ctx);assert.equal(starts.at(-1)[1].allowed,false);
+// If the director avatar has not arrived, the fictional stage host shows the generic speech animation.
+now+=1000;vm.runInNewContext('muted=false;eventSpeech({demo:true});updatePartyActors(performance.now());',ctx);
+assert(npcs[4].partySpeech&&npcs[4].speaking);assert(!npcs[5].partySpeech);npcs[5].partyPresent=true;
+now+=100;vm.runInNewContext('updatePartyActors(performance.now());',ctx);assert(!npcs[4].partySpeech);assert(npcs[5].partySpeech);
 // A real moving actor holds its position for the whole flagged choreography, then continues its walk.
 global.window=global;for(const f of ['faculty.js','world.js'])require(path.join(DIST,f));require(PLAYER);
 const listeners=new Map(),event={addEventListener(k,f){(listeners.get(k)||listeners.set(k,[]).get(k)).push(f);},removeEventListener(){}};
