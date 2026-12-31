@@ -1,6 +1,6 @@
 # Dzień w Jutrzence — fikcyjny symulator szkoły 3D
 
-Gra edukacyjna z fikcyjnymi wnętrzami, postaciami oraz zadaniami. Nie przedstawia prawdziwej placówki ani jej pracowników.
+Imiona, nazwiska i zajęcia kadry pochodzą z [wykazu szkoły](https://www.psp3rns.pl/nauczyciele/). Modele, głosy, dialogi, plan zajęć i budynek stworzono na potrzeby gry.
 
 ## Publikacja
 [Zagraj bez logowania](https://obelix95x-del.github.io/dzien-w-jutrzence-public/)

@@ -31,7 +31,7 @@ if not args.thin:
   if f.exists():party_data[name]='data:audio/mpeg;base64,'+base64.b64encode(f.read_bytes()).decode('ascii')
 voice_embed+='<script>window.SchoolNewYearAudioData='+json.dumps(party_data,separators=(',',':'))+';</script>\n'
 
-scripts='\n'.join('<script>\n'+(d/name).read_text(encoding='utf-8').replace('</script','<\\/script')+'\n</script>' for name in scripts_order)
+scripts='\n'.join('<script>\n'+(d/name.split('?',1)[0]).read_text(encoding='utf-8').replace('</script','<\\/script')+'\n</script>' for name in scripts_order)
 html=html.replace('</body>',voice_embed+scripts+'\n</body>')
 out=root/f'Jutrzenka-Dzien-w-Jutrzence-3D-{args.version}.html';out.write_text(html,encoding='utf-8')
 print(out, out.stat().st_size)

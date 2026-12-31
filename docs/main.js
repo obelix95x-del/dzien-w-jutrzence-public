@@ -12,14 +12,14 @@ const safe=(x)=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">"
 const facultyText=id=>(faculty?.forSubject(id)||[]).map(t=>t.name).join(" · ");
 function teacherAttribution(id,teacherKey){
  const names=facultyText(id),selected=teacherKey&&world.interactables.find(i=>i.kind==="teacher"&&i.id===teacherKey);
- return '<div class="teacher-attribution"><span class="faculty-role">Kadra przedmiotu • w fikcyjnej grze</span><strong>'+safe(names||"Nie ustalono w fikcyjnej grze")+'</strong>'+(selected?'<span class="teacher-symbolic-label">Wybrany symboliczny awatar: '+safe(selected.staffName)+'</span>':'')+'<small>Materiały i postacie w grze są fikcyjne. Nie oznacza to potwierdzenia obsady klasy VIII.</small></div>';
+ return '<div class="teacher-attribution"><span class="faculty-role">Prowadzący przedmiot</span><strong>'+safe(names||"Brak przypisania w wykazie")+'</strong>'+(selected?'<span class="teacher-symbolic-label">Wybrana postać • '+safe(selected.staffName)+'</span>':'')+'<small>Przydział przedmiotów dotyczy symulacji.</small></div>';
 }
 function facultyDirectory(){
  if(!faculty)return "";
  const roles=lessons.subjects.map(s=>'<article class="faculty-card"><strong>'+safe(s.label)+'</strong><span class="faculty-role">'+safe(facultyText(s.id)||"Brak potwierdzonego przypisania")+'</span></article>').join("");
  const director=faculty.staff.find(p=>p.routeKey==='alfa');
  const people=faculty.staff.map(p=>'<article class="faculty-card"><strong>'+safe(p.name)+'</strong><span class="faculty-role">'+safe(p.role)+'</span></article>').join("");
- return '<section class="faculty-section" aria-label="Kadra szkoły"><h3 id="journal-faculty" tabindex="-1">Kadra i przedmioty</h3>'+(director?directorCard(director):'')+'<div id="teacher-shortcuts"  class="action-row"></div><p class="source-note">Fikcyjne postacie, role i przypisania nauczycieli na potrzeby gry.</p><div class="faculty-grid">'+roles+'</div><details id="faculty-list"><summary>Pełny wykaz kadry ('+faculty.staff.length+')</summary><label class="staff-search">Szukaj w wykazie<input id="staff-search" type="search" placeholder="Nazwisko, przedmiot lub funkcja"></label><p id="staff-count" role="status"></p><div class="faculty-grid">'+people+'</div></details></section>';
+ return '<section class="faculty-section" aria-label="Kadra szkoły"><h3 id="journal-faculty" tabindex="-1">Kadra i przedmioty</h3>'+(director?directorCard(director):'')+'<div id="teacher-shortcuts"  class="action-row"></div><p class="source-note">Nazwiska i zajęcia według <a href="'+safe(faculty.source)+'" target="_blank" rel="noopener noreferrer">wykazu PSP nr 3 w Rudniku nad Sanem</a>. Plan dnia i rozmowy są fikcyjne.</p><div class="faculty-grid">'+roles+'</div><details id="faculty-list"><summary>Pełny wykaz kadry ('+faculty.staff.length+')</summary><label class="staff-search">Szukaj w wykazie<input id="staff-search" type="search" placeholder="Nazwisko, przedmiot lub funkcja"></label><p id="staff-count" role="status"></p><div class="faculty-grid">'+people+'</div></details></section>';
 }
 const button=(txt,fn,classes="secondary",parent)=>{const b=document.createElement("button");b.type="button";b.className=classes;b.textContent=txt;b.addEventListener("click",fn);if(parent)parent.appendChild(b);return b;};
 let running=false,modal=null,activeLesson=null,quest=null,toastTimer,focusReturn=null,rendered=false,last=performance.now(),lastHUD=0,selectedTarget=null,gymWorkshop=null;
@@ -65,7 +65,7 @@ const narratorActor={id:"school-narrator",kind:"narrator",role:"Narrator"};
 function refreshVoiceStatus(nextState){
  const el=$("npc-voice-status"),state=nextState?.supported!==undefined?nextState:voiceStateCache||npcVoice?.status?.();
  if(!el)return;
- el.textContent=!state?.supported?"Głosy nieobsługiwane w tej przeglądarce. Napisy pozostają dostępne.":muted||soundVolume===0||voiceVolume===0?"Mowa jest wyciszona.":!state.unlocked?"Kliknij „Przetestuj głos”, aby odblokować audio.":state.clipsSupported?"Polskie nagrania fikcyjnych postaci są gotowe. Dodatkowe odpowiedzi: lokalny syntezator, jeśli dostępny.":state.localVoiceCount?"Dostępny lokalny polski syntezator.":"Brak polskiego głosu. Pozostają napisy.";
+ el.textContent=!state?.supported?"Głosy nieobsługiwane w tej przeglądarce. Napisy pozostają dostępne.":muted||soundVolume===0||voiceVolume===0?"Mowa jest wyciszona.":!state.unlocked?"Kliknij „Przetestuj głos”, aby odblokować audio.":state.clipsSupported?"Polskie nagrania postaci są gotowe. Dodatkowe odpowiedzi: lokalny syntezator, jeśli dostępny.":state.localVoiceCount?"Dostępny lokalny polski syntezator.":"Brak polskiego głosu. Pozostają napisy.";
 }
 function syncVoiceVolume(){npcVoice?.setVolume?.(muted?0:soundVolume*voiceVolume);refreshVoiceStatus();}
 function stopNPCSpeech(){dialogueScene?.stop?.(performance.now());npcVoice?.stop?.();hideNPCCaption();}
@@ -695,7 +695,7 @@ const meeting=(()=>{
   const connected=state==="connected",setup=!mode&&!connected,netPick=(setup||mode==="join")&&!busy&&!["gathering","connecting","waiting-answer"].includes(state);
   dlg.dataset.state=state;
   q("public-link").hidden=publicBuild;
-  q("state").textContent=!publicBuild?"Wspólny spacer działa w publicznej szkole z fikcyjną obsadą. Wyślij znajomemu ten sam link.":!supported()?"Ta przeglądarka nie obsługuje wspólnej gry. Nadal możesz grać samodzielnie.":detail||(transport==="relay"&&state==="waiting-answer"?"Pokój gotowy. Czekasz, aż znajomy dołączy.":statusText[state])||statusText.idle;
+  q("state").textContent=!publicBuild?"Wspólny spacer działa w symulatorze szkoły. Wyślij znajomemu ten sam link.":!supported()?"Ta przeglądarka nie obsługuje wspólnej gry. Nadal możesz grać samodzielnie.":detail||(transport==="relay"&&state==="waiting-answer"?"Pokój gotowy. Czekasz, aż znajomy dołączy.":statusText[state])||statusText.idle;
   q("setup").hidden=!netPick||!publicBuild;q("net").disabled=!netPick;q("choose").hidden=!setup;
   q("transport-box").hidden=!relaySupported()||!directSupported()||!setup;
   q("transport").disabled=!setup||busy;
