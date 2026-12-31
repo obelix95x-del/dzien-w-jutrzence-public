@@ -85,6 +85,7 @@ module.exports=async function activityFlow({page,touch=false,onEvidence=()=>{}})
  await leave();
  // Real gym playback; simulated persisted pagehide must stop the independent PE RAF.
  await enter('Przerwa na rozruch','Przerwa na rozruch','szatnia-klub');
+ await click(named('Próba Kane’a · fizyka ruchu'));
  await click(named('B. 2 m/s w lewo'));await click(named('Uruchom animację'));
  await named('Wstrzymaj animację').waitFor({state:'visible'});
  const time=id('lesson-content').locator('.pitch-workshop .pill').first();

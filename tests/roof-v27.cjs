@@ -1,0 +1,21 @@
+'use strict';
+// Invariants of purely ornamental meshes, independent of NPC count, language and live services.
+const assert=require('node:assert/strict');
+global.window=global;require('../dist/faculty.js');require('../dist/world.js');
+const {boxes,physical,colliders,rooms,interactables,seats}=global.SchoolWorld;
+const art=boxes.filter(o=>o.roofArt);
+assert(art.length>=35&&art.length<=115,'unexpected roof mesh budget');
+assert(art.every(o=>o.floor===1&&o.kind==='roof'&&[o.x,o.y,o.z,o.w,o.h,o.d].every(Number.isFinite)&&[o.w,o.h,o.d].every(x=>x>0)));
+for(const group of [colliders,rooms,interactables,seats])assert(!group.some(o=>o.roofArt));
+const p=k=>art.filter(o=>o.roofArt===k);
+const [apron]=p('slope');assert.equal(p('slope').length,1);assert(apron.rotX<-.45&&apron.rotX>-1.2);
+assert(p('standing-seam').length>5);assert(p('standing-seam').every(o=>o.rotX===apron.rotX));
+assert.equal(p('gable-plane').length,2);const [left,right]=p('gable-plane');
+assert(left.rotZ>0&&right.rotZ<0&&Math.abs(left.rotZ+right.rotZ)<1e-10);
+const rise=b=>b.y+Math.abs(Math.sin(b.rotZ)*b.w/2);
+assert(Math.abs(rise(left)-rise(right))<.025,'roof planes meet symmetrically');
+assert(Math.abs(rise(left)-p('ridge')[0].y)<.2,'cap sits on the gable');
+assert.equal(p('coping').length,2);assert.equal(p('coping-side').length,2);
+assert(p('coping').every(b=>b.y>p('ridge')[0].y+.45),'higher wing keeps flat skyline');
+for(const mesh of art)assert(Math.abs(physical(mesh).x)<15&&physical(mesh).y>3.7);
+console.log(`Roof: ${art.length} decorative meshes, opposed gable planes with ridge, continuous apron and ${p('standing-seam').length} seams, 4 coping sides, no registered interactions or collisions.`);

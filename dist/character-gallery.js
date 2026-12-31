@@ -6,11 +6,14 @@
 // ordinary builds retain exactly the existing portrait/full-body camera.
 function cameraForProfile(profile,shot,zoomPercent=100,aspect=1){
  const portrait=shot==="portrait",h=Number.isFinite(profile?.height)&&profile.height>0?profile.height:1.72;
- const build=Number.isFinite(profile?.build)?Math.min(1.38,Math.max(.84,profile.build)):1,extra=Math.max(0,build-1.18);
+ const build=Number.isFinite(profile?.build)?Math.min(profile.special==="snacks"?1.62:1.38,Math.max(.84,profile.build)):1,extra=Math.max(0,build-1.18);
  const upper=shot==="snack",distance=portrait?.68+extra*.45:upper?Math.max(1.18,h*.76)+extra*.95:Math.max(1.98,h*1.25)+extra*.8;
  const fit=Number.isFinite(aspect)&&aspect>0?Math.max(1,.70/aspect):1;
  const factor=Number.isFinite(zoomPercent)?100/Math.max(80,Math.min(145,zoomPercent)):1;
- return {x:0,y:portrait?h*.90:upper?h*.75:h*.52,z:-distance*fit*factor,yaw:0,pitch:0,floor:0};
+ // The wider native snack rig needs a slightly higher portrait crop so
+ // the wrists and shoulders do not intersect the frame's side edges.
+ const shoulderRise=profile?.special==="snacks"?Math.max(0,build-1.38)/.24*.04:0;
+ return {x:0,y:portrait?h*.90+shoulderRise:upper?h*.75:h*.52,z:-distance*fit*factor,yaw:0,pitch:0,floor:0};
 }
 window.SchoolGalleryCamera=Object.freeze({forProfile:cameraForProfile});
 if(typeof document==="undefined")return;
@@ -47,8 +50,8 @@ const defaultZoom=zoom.value||"portrait",defaultLight=light?.value||"10:30";
 const snackOptions=[["chips","Chipsy"],["fries","Frytki"],["burger","Burger"]];
 let r=null,canvas=null,raf=0,pending=false,observer=null,dirty=true,unavailable=false;
 let lastDraw=null,walking=false,walkStart=0,drag=null,clockOffset=0,clockPausedAt=null;
-let snacking=false,snackKind="chips",snackStart=0,snackSelect=null,snackButton=null,snackStatus=null;
-let cashPreview=false,cashStart=0,cashAction=null,cashButton=null,cashStatus=null,cashPreviousView=null;
+let snacking=false,snackKind="chips",snackStart=0,snackSelect=null,nativeSnackOption=null,snackButton=null,snackStatus=null;
+let cashPreview=false,cashStart=0,cashAction=null,cashMode=null,cashModeLabel=null,cashButton=null,cashStatus=null,cashPreviousView=null;
 const animating=()=>!reduce()&&(walking||snacking||cashPreview);
 let shownAngle=0,targetAngle=0,shownZoom=100,targetZoom=100,quality="high",precision=null,zoomReadout=null,qualityControl=null;
 const selectedActor=()=>actors[Number(select.value)]||actors[0];
@@ -75,7 +78,19 @@ function schedule(){
 }
 function invalidate(){dirty=true;schedule();}
 function changed(){
- clearCash();role.textContent=selectedActor()?.role||"Postać fikcyjna";syncAnimations();invalidate();
+ clearCash();
+ // Keep the team character's three-prop animation opt-in in the studio.
+ // The three generic snacks remain available to every fictional actor.
+ if(snackSelect){
+  const hasSet=window.SchoolCharacterProfiles?.get(selectedActor())?.special==="snacks";
+  if(hasSet&&!nativeSnackOption){
+   nativeSnackOption=d.createElement("option");nativeSnackOption.value="set";nativeSnackOption.textContent="Zestaw przekąsek";snackSelect.appendChild(nativeSnackOption);
+  }else if(!hasSet&&nativeSnackOption){
+   nativeSnackOption.remove();nativeSnackOption=null;
+   if(snackKind==="set"){snackKind="chips";snackSelect.value=snackKind;restartSnack();}
+  }
+ }
+ role.textContent=selectedActor()?.role||"Postać fikcyjna";syncAnimations();invalidate();
 }
 function updateZoomReadout(){
  if(precision){precision.value=String(targetZoom);precision.setAttribute("aria-valuetext",targetZoom+"%");}
@@ -95,6 +110,8 @@ function syncAnimations(){
  if(snackStatus)snackStatus.textContent=snacking?(reduce()?"Statyczny podgląd rekwizytu — ograniczony ruch.":"Podgląd animacji przekąski."):"Opcjonalny podgląd dostępny dla każdej fikcyjnej postaci.";
  const cashAvailable=selectedActor()?.fictionalCash===true;
  if(cashAction)cashAction.hidden=!cashAvailable;
+ if(cashModeLabel)cashModeLabel.hidden=!cashAvailable;
+ if(cashMode)cashMode.disabled=!cashAvailable;
  if(cashButton){cashButton.disabled=!cashAvailable;cashButton.setAttribute("aria-pressed",String(cashPreview));cashButton.textContent=cashPreview?"Zakończ podgląd banknotów":"Pokaż fikcyjne banknoty";}
  if(cashStatus){cashStatus.hidden=!cashAvailable;cashStatus.textContent=cashPreview?(reduce()?"Animacja banknotów wstrzymana — ograniczony ruch.":"Podgląd animacji: stylizowane banknoty z gry."):"Opcjonalne rekwizyty fikcyjnego awatara. Nie są prawdziwymi pieniędzmi.";}
  r?.setReducedMotion?.(!animating());
@@ -127,6 +144,7 @@ function setSnack(on){
  syncAnimations();invalidate();
 }
 function resetAnimations(){
+ if(cashMode)cashMode.value="air";
  clearCash();walking=false;snacking=false;snackKind="chips";snackStart=0;
  if(snackSelect)snackSelect.value=snackKind;
  syncAnimations();
@@ -144,7 +162,11 @@ function setQuality(q){quality=["eco","balanced","high"].includes(q)?q:"high";if
 function frame(now){
  pending=false;raf=0;
  if(!r||!dialog.open||d.hidden||unavailable)return;
- const time=studioTime(now),dt=lastDraw===null?16:clamp(time-lastDraw,0,50);
+ // A newly requested pose may start between the RAF timestamp and this
+ // callback. Publish the action epoch rather than a pre-action time with
+ // phase zero: both clocks then advance together through the next restore.
+ const epoch=walking?walkStart:snacking?snackStart:cashPreview?cashStart:-Infinity;
+ const time=Math.max(studioTime(now),epoch),dt=lastDraw===null?16:clamp(time-lastDraw,0,50);
  const ad=wrap(targetAngle-shownAngle),zd=targetZoom-shownZoom;
  const moving=ad!==0||zd!==0;
  if(dirty||moving||(animating()&&(lastDraw===null||time-lastDraw>=50))){
@@ -155,8 +177,8 @@ function frame(now){
   const walkOn=walking&&!reduce(),cashOn=cashPreview&&p.fictionalCash===true;
   const elapsed=(on,start)=>on&&!reduce()?Math.max(0,time-start)/1000:0;
   const pose=[{...p,yaw:Math.PI+a*Math.PI/180,walkPhase:elapsed(walkOn,walkStart)*6,walkBlend:walkOn?.88:0,
-   snackDemo:snacking,snackKind:snacking?snackKind:null,snackTime:elapsed(snacking,snackStart),
-   fictionalCash:cashOn,cashDemo:cashOn,cashTime:elapsed(cashOn,cashStart)}];
+   nativeSnackDemo:snacking&&snackKind==="set",snackDemo:snacking&&snackKind!=="set",snackKind:snacking&&snackKind!=="set"?snackKind:null,snackTime:elapsed(snacking,snackStart),
+   fictionalCash:cashOn,cashDemo:cashOn,cashTrailDemo:cashOn&&cashMode?.value==="floor",cashTime:elapsed(cashOn,cashStart)}];
   try{
    const outcome=typeof r.renderFrame==="function"?r.renderFrame(camera,pose,time/1000):(r.render(camera,pose,time/1000),"drawn");
    if(outcome==="drawn"){lastDraw=time;shownAngle=a;shownZoom=z;dirty=false;error.hidden=true;}
@@ -216,17 +238,24 @@ if(controls){
   if(marker&&controls.insertBefore)controls.insertBefore(item,marker);else controls.appendChild(item);
  }
  snackSelect.addEventListener("change",()=>{
-  snackKind=snackOptions.some(([value])=>value===snackSelect.value)?snackSelect.value:"chips";snackSelect.value=snackKind;
+  snackKind=(snackOptions.some(([value])=>value===snackSelect.value)||(nativeSnackOption&&snackSelect.value==="set"))?snackSelect.value:"chips";snackSelect.value=snackKind;
   if(snacking)restartSnack();invalidate();
  });
  snackButton.addEventListener("click",()=>setSnack(!snacking));
  // Extra prop preview is deliberately opt-in and available only for
  // an explicitly tagged, fictional avatar; the ordinary view has no cash.
+ cashModeLabel=d.createElement("label");cashModeLabel.textContent="Banknoty";cashModeLabel.hidden=true;
+ cashMode=d.createElement("select");cashMode.id="gallery-cash-mode";
+ for(const [key,text] of [["air","W powietrzu"],["floor","Opadanie na podłogę"]]){
+  const option=d.createElement("option");option.value=key;option.textContent=text;cashMode.appendChild(option);
+ }
+ cashMode.value="air";cashModeLabel.appendChild(cashMode);
+ cashMode.addEventListener("change",()=>{if(cashPreview)restartCash();invalidate();});
  cashAction=d.createElement("div");cashAction.className="gallery-actions";cashAction.hidden=true;
  cashButton=d.createElement("button");cashButton.id="gallery-cash";cashButton.type="button";cashButton.className="secondary";
  cashStatus=d.createElement("p");cashStatus.id="gallery-cash-status";cashStatus.className="gallery-note";cashStatus.setAttribute("role","status");cashStatus.hidden=true;
  cashButton.setAttribute("aria-describedby",cashStatus.id);cashAction.appendChild(cashButton);
- for(const item of [cashAction,cashStatus]){
+ for(const item of [cashModeLabel,cashAction,cashStatus]){
   if(marker&&controls.insertBefore)controls.insertBefore(item,marker);else controls.appendChild(item);
  }
  cashButton.addEventListener("click",()=>setCash(!cashPreview));

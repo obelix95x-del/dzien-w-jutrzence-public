@@ -67,8 +67,10 @@ function updateSteps(){const p=world.physical?world.physical(player.camera):play
 function toast(text){const el=$("toast");el.textContent=text;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3200);}
 let renderer;
 try {renderer=SchoolRenderer.create(canvas,world);}catch(error){console.error(error);toast("Nie udało się uruchomić grafiki 3D.");return;}
-const canInput=()=>screen.running&&!screen.modal&&!renderUnavailable&&!pageSuspended&&!disposed&&!document.hidden;
-const player=SchoolPlayer.create(canvas,world,{onInteract:interact,onMap:()=>showMenu("atlas"),onPause:()=>{if(!screen.running)return;if(screen.modal)closeModal();else showMenu();},onToast:toast,canInput});
+const meetingDialog=$("mp-dialog"),framePolicy=SchoolFramePolicy.create();
+const worldActive=()=>!screen.modal&&!meetingDialog.open;
+const canInput=()=>!meetingDialog.open&&screen.running&&!screen.modal&&!renderUnavailable&&!pageSuspended&&!disposed&&!document.hidden;
+const player=SchoolPlayer.create(canvas,world,{onInteract:interact,onMap:()=>showMenu("atlas"),onPause:()=>{if(!screen.running||meetingDialog.open)return;if(screen.modal)closeModal();else showMenu();},onToast:toast,canInput});
 player.setSettings?.(controlPrefs);
 renderer.setQuality?.(qualityPrefs);
 renderer.setReducedMotion?.(motionPrefs);
@@ -116,7 +118,7 @@ function floorID(){return player.getFloor?.()??0;}
 function floorName(id=floorID()){return (world.floorZones||[]).find(f=>f.id===id)?.label||(id===1?"Piętro 1":"Parter");}
 function locationText(){const p=player.camera,play=world.interactables.find(i=>i.kind==="playground");if(play&&floorID()===0&&Math.hypot(p.x-play.x,p.z-play.z)<=play.radius+1.5)return "Plac zabaw";const r=currentRoom();if(r)return r.label;return floorID()===2?"Schody":floorID()===0&&p.z<0?"Dziedziniec":"Korytarz";}
 function showScreen(){
- screen.sync();updateSaveStatus();
+ screen.sync();if(meetingDialog.open)$("touch-pad").hidden=true;updateSaveStatus();
  if(!screen.running){const st=sim.getOverview?.(0)||sim.getStats();$("continue-btn").hidden=!(st.completedCount||st.xp||sim.state.day>1||sim.state.period>0||sim.persistence==="saved");$("start-btn").hidden=!$("continue-btn").hidden;
  const c=current(),s=sim.state,isSaved=!$("continue-btn").hidden;
  $("brief-eyebrow").textContent=(isSaved?"KONTYNUACJA":"TWÓJ PLAN DNIA")+" / DZIEŃ "+s.day;
@@ -133,7 +135,7 @@ function updateHUD(){
  $("time-label").textContent=s.mode==="free"?"Swobodna gra":(c?.time||"Koniec lekcji");
  $("xp-label").textContent=(s.xp??0)+" XP";
  $("location-label").textContent=locationText();
- if(screen.modal){$("interact-hint").hidden=true;return;}
+ if(!worldActive()){$("interact-hint").hidden=true;return;}
  const seated=!!player.getFreeSeat?.();
  const target=seated?null:selectedTarget||(s.mode==="school"&&phase()==="lesson"&&c?world.interactables.find(i=>i.kind==="lesson"&&i.subject===c.subject):null);
  player.setNavigationTarget?.(target);
@@ -196,13 +198,13 @@ function go(mode){
 function enterSchool(){go("school");}
 function showFacade(){if(screen.modal)closeModal();if(!screen.running)go(sim.state.mode||"school");const restored=player.restorePose?.({x:0,z:-10.65,yaw:0,pitch:.25});if(!restored?.restored)player.setRoom(0,-10.65,0);selectedTarget=null;invalidateScene();updateHUD();saveProgress();toast("Autorska fikcyjna elewacja.");}
 function leaveGame(){
- saveProgress();closeModal();screen.change("home");stopFrame();showScreen();syncPlayerInput();
+ meeting.leave();saveProgress();closeModal();screen.change("home");stopFrame();showScreen();syncPlayerInput();
  $("continue-btn").hidden=false;$("start-btn").hidden=true;
  $("continue-btn").focus({preventScroll:true});
 }
 const journal=SchoolJournal.create({
  document,sim,world,faculty,lessons,player,renderer,subj,label,facultyText,floorName,phase,current,
- isJournalOpen:()=>screen.modal==="menu",saveCodec:window.SchoolSim,
+ isJournalOpen:()=>screen.modal==="menu",saveCodec:window.SchoolSim,roomFilter:window.SchoolRoomFilter,openMeeting:()=>meeting.open(),
  confirmSaveReplacement:message=>window.confirm(message),downloadSave(text,filename){
   const blob=new Blob([text],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;
   document.body.append(a);try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200);}
@@ -218,7 +220,7 @@ const journal=SchoolJournal.create({
  setTarget:target=>{selectedTarget=target;},
  saveProgress,savePose,updateSaveStatus,saveWarnings:SAVE_WARNINGS,
  toast,chime,readLessonText,soundPanel,showMenu,closeModal,showFacade,leaveGame,
- openHomework,openReview,openDirectLesson,showStudyCatalog,openStudyTopic,updateHUD,invalidateScene
+ openHomework,openReview,openDirectLesson,showStudyCatalog,openStudyTopic,updateHUD,invalidateScene:invalidateFromControls
 });
 function showMenu(initial="today"){
  if(!screen.running)return;
@@ -250,7 +252,7 @@ function finishLesson(...args){return learning.finishLesson(...args);}
 function openHomework(...args){return learning.openHomework(...args);}
 function openReview(...args){return learning.openReview(...args);}
 const activityUI=SchoolActivityUI.create({document,ui:SchoolUI,sim,faculty,subj,label,
- teacherBank:window.SchoolTeacherHelp,pePhysics:window.SchoolPEPhysics,practical:window.SchoolActivities,
+ teacherBank:window.SchoolTeacherHelp,pePhysics:window.SchoolPEPhysics,footballBreak:window.SchoolFootballBreak,breakGame:window.SchoolBreakGame,practical:window.SchoolActivities,
  prepareActivity:()=>learning.clear(),isLessonOpen:()=>screen.modal==="lesson",
  showModal,closeModal,showMenu,openLesson,updateHUD,chime,toast,readLessonText,stopReading
 });
@@ -291,6 +293,123 @@ function interact(item){
  }
  toast(item.description||item.label);
 }
+// The meeting has its own lifecycle. Neither connection codes nor another player's pose
+// belong in SchoolSim, NPC AI, saved poses, lessons, or the classroom journal.
+const meeting=(()=>{
+ const dlg=meetingDialog;
+ if(!dlg)return {open(){},leave(){},isOpen:()=>false,actors:()=>player.npcs,tick(){},badge(){}};
+ const q=id=>$("mp-"+id);
+ let session=null,sessionTransport=null,mode=null,role=null,ver=0,busy=false,state="idle",detail="",lastTx=-Infinity,txPos=null,ghost=null;
+ const publicBuild=document.documentElement.dataset.multiplayer==="public";
+ const RELAY_ENDPOINT="https://jutrzenka-wspolny-spacer.aliveprimrose64.chatgpt.site";
+ const relaySupported=()=>publicBuild&&!!window.SchoolRelay&&typeof window.fetch==="function";
+ const directSupported=()=>publicBuild&&typeof window.RTCPeerConnection==="function"&&!!window.SchoolMultiplayer&&!!window.crypto?.getRandomValues;
+ const supported=()=>relaySupported()||directSupported();
+ let transport=relaySupported()?"relay":"direct";
+ q("transport").value=transport;
+ function chooseTransport(next){transport=next==="relay"&&relaySupported()?"relay":directSupported()?"direct":"relay";q("transport").value=transport;}
+ const statusText={idle:"Nie jesteś połączony.",gathering:"Przygotowywanie prywatnego kodu…","waiting-answer":"Zaproszenie gotowe. Czekasz na kod zwrotny.",connecting:"Oczekiwanie na połączenie z drugą osobą…",connected:"Połączono · 2 osoby w sesji.",closed:"Sesja zakończona.",error:"Połączenie nie powiodło się."};
+ function note(text=""){q("message").textContent=text;q("message").hidden=!text;}
+ function wipe(){q("input").value=q("output").value="";}
+ function display(){
+  const connected=state==="connected",setup=!mode&&!connected,netPick=(setup||mode==="join")&&!busy&&!["gathering","connecting","waiting-answer"].includes(state);
+  dlg.dataset.state=state;
+  q("public-link").hidden=publicBuild;
+  q("state").textContent=!publicBuild?"Wspólny spacer jest dostępny na publicznej stronie gry. W tej wersji grasz samodzielnie, bez połączenia z serwerem spotkań.":!supported()?"Ta przeglądarka nie obsługuje wspólnej gry. Nadal możesz grać samodzielnie.":detail||(transport==="relay"&&state==="waiting-answer"?"Pokój gotowy. Czekasz, aż znajomy dołączy.":statusText[state])||statusText.idle;
+  q("setup").hidden=!netPick||!publicBuild;q("net").disabled=!netPick;q("choose").hidden=!setup;
+  q("transport-box").hidden=!relaySupported()||!directSupported()||!setup;
+  q("transport").disabled=!setup||busy;
+  q("relay-help").hidden=transport!=="relay";
+  q("direct-settings").hidden=transport!=="direct";q("host").disabled=q("join").disabled=!supported()||busy;
+  q("output-box").hidden=connected||!q("output").value;
+  q("output-label").textContent=transport==="relay"?"Kod zaproszenia · tylko dla znajomego":role==="guest"?"2. Kod zwrotny dla gospodarza":"1. Twój kod zaproszenia";
+  q("output-help").textContent=transport==="relay"?"Wyślij kod znajomemu. Wybiera „Mam zaproszenie”, wkleja kod i od razu dołącza. Zostaw tę kartę otwartą.":role==="guest"?"Odeślij ten kod osobie zapraszającej. Zostaw tę kartę otwartą.":"Wyślij kod znajomemu. Niech otworzy tę samą grę i wybierze „Mam zaproszenie”.";
+  q("input-box").hidden=connected||!(mode==="join"&&(state==="idle"||state==="closed"||state==="error")||mode==="host"&&state==="waiting-answer"&&transport==="direct");
+  q("input-label").textContent=role==="guest"?"1. Zaproszenie od znajomego":"2. Wklej kod zwrotny od znajomego";
+  q("apply").textContent=role==="guest"?(transport==="relay"?"Dołącz do pokoju":"Przygotuj kod zwrotny"):"Połącz ze znajomym";q("apply").disabled=busy||!q("input").value.trim();
+  q("reset").hidden=!mode&&!connected;q("reset").textContent=connected?"Rozłącz":state==="error"?"Spróbuj od nowa":"Anuluj";
+  q("play").hidden=!connected;q("play").textContent=screen.running?"Wróć do wspólnej gry":"Wejdź do wspólnej gry";
+  q("hud").hidden=!connected;
+ }
+ function stateChanged(s,msg){
+  const wasConnected=state==="connected";state=s;detail=msg||"";
+  if(s==="connected"||s==="error"||s==="closed"){if(!(s==="error"&&mode==="join"))wipe();else q("output").value="";note();ghost=txPos=null;lastTx=-Infinity;}
+  if(s==="closed"){mode=role=null;session=null;sessionTransport=null;}
+  display();
+  if(!dlg.open&&screen.running){if(s==="connected")toast("Znajomy dołączył do wspólnej gry.");else if(wasConnected)toast("Znajomy rozłączył się. Możesz dalej grać solo.");}
+ }
+ function reset(){ver++;busy=false;mode=role=null;ghost=txPos=null;lastTx=-Infinity;session?.close();session=null;sessionTransport=null;state="idle";detail="";wipe();note();display();}
+ function getSession(){
+  if(!session){sessionTransport=transport;session=transport==="relay"?window.SchoolRelay.create({endpoint:RELAY_ENDPOINT,onState:stateChanged}):SchoolMultiplayer.create({onState:stateChanged});}
+  return session;
+ }
+ async function action(kind){
+  if(busy||!supported())return;
+  const revision=++ver,config={internet:q("net").checked},input=q("input").value.trim();
+  if(kind==="join"&&(input.startsWith("RELAY1.")||input.startsWith("KLASA1."))){
+   const desired=input.startsWith("RELAY1.")?"relay":"direct";
+   if(desired==="relay"&&!relaySupported()||desired==="direct"&&!directSupported()){note("Ten sposób połączenia jest niedostępny w tej przeglądarce.");return;}
+   if(session&&sessionTransport!==desired){session.close();session=null;sessionTransport=null;mode="join";role="guest";state="idle";}
+   chooseTransport(desired);
+  }
+  if(kind==="host"){if(session&&sessionTransport!==transport){session.close();session=null;sessionTransport=null;}mode="host";role="host";}busy=true;note();display();
+  try{
+   const api=getSession();
+   const code=kind==="host"?await api.createOffer(config):kind==="join"?await api.acceptOffer(input,config):await api.acceptAnswer(input);
+   if(revision!==ver)return;
+   if(code&&state!=="connected")q("output").value=code;
+   q("input").value="";
+  }catch(e){if(revision===ver){const msg=e instanceof Error?e.message:"";note(msg&&msg.length<180?msg:"Nie udało się połączyć. Zacznij od nowego zaproszenia.");}}
+  finally{if(revision===ver){busy=false;display();}}
+ }
+ function open(){if(dlg.open)return;player.clearInput?.();releasePointer();display();dlg.showModal();showScreen();syncPlayerInput();q("close").focus();}
+ function badge(){
+  if(state!=="connected")return;
+  const r=session.getRemote(),c=player.camera;let hint="Znajomy · czekam na pozycję";
+  if(r){if(r.floor!==floorID())hint="Znajomy · "+floorName(r.floor);
+   else{const dx=r.x-c.x,dz=r.z-c.z,range=Math.hypot(dx,dz),a=Math.atan2(dx,dz)-c.yaw,dir=Math.atan2(Math.sin(a),Math.cos(a));hint=range<.7?"Znajomy · obok ciebie":("Znajomy "+(Math.abs(dir)<.6?"↑":Math.abs(dir)>2.5?"↓":dir>0?"→":"←")+" "+Math.round(range)+" m");}}
+  if(q("hud").textContent!==hint)q("hud").textContent=hint;
+ }
+ function tick(now,dt){
+  if(state!=="connected"||!screen.running||document.hidden)return;
+  const c=player.camera,floor=floorID(),zone=world.floorZones?.find(f=>f.id===floor),st=world.stair;
+  // Send feet, not the height of the camera: seated/crouching players stay on their floor,
+  // jumping players rise, and the continuous stair uses its actual height.
+  if(now-lastTx>=125){
+   const ground=st&&floor===2?st.rise*Math.max(0,Math.min(1,(c.z-st.startZ)/(st.endZ-st.startZ))):zone?.y||0;
+   const moving=!!txPos&&floor===txPos.floor&&Math.hypot(c.x-txPos.x,c.z-txPos.z)>.02;
+   session.sendSnapshot({x:c.x,y:Math.max(ground,c.y-1.65),z:c.z,yaw:c.yaw,floor,moving});
+   lastTx=now;txPos={x:c.x,z:c.z,floor};
+  }
+  const r=session.getRemote();if(!r){ghost=null;return;}
+  // Relay receives at about 1 Hz, so an ordinary screen.running step spans multiple
+  // metres. Ease to the latest reported position instead of teleporting each tick.
+  // Never extrapolate, and reset instantly if the friend changes floor or jumps far.
+  const rel=sessionTransport==="relay",jump=rel?7.5:2.2;
+  if(!ghost||ghost.floor!==r.floor||Math.hypot(ghost.x-r.x,ghost.z-r.z)>jump){
+   ghost={id:"guest-on-campus",name:"Znajomy",kind:"student",role:"Gość",color:"#328c81",x:r.x,y:r.y,z:r.z,floor:r.floor,yaw:r.yaw,moving:r.moving};return;
+  }
+  const k=1-Math.exp(-(rel?5.5:16)*dt);for(const n of ["x","z","y"])ghost[n]+=(r[n]-ghost[n])*k;
+  const angle=r.yaw-ghost.yaw;ghost.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-(rel?9:16)*dt));ghost.moving=r.moving||(rel&&Math.hypot(ghost.x-r.x,ghost.z-r.z)>.1);
+ }
+ function actors(){if(!ghost||state!=="connected")return player.npcs;
+  // Friends often start at the identical spawn point: never draw a face over your own camera.
+  const c=player.camera;if(ghost.floor===floorID()&&Math.hypot(c.x-ghost.x,c.z-ghost.z)<.43)return player.npcs;
+  return [...player.npcs,ghost];
+ }
+ q("open").addEventListener("click",open);q("hud").addEventListener("click",open);
+ q("close").addEventListener("click",()=>dlg.close());dlg.addEventListener("close",()=>{showScreen();last=performance.now();syncPlayerInput();requestFrame();if(screen.running&&!screen.modal&&(document.activeElement===document.body||!document.activeElement))canvas.focus({preventScroll:true});});
+ q("host").addEventListener("click",()=>action("host"));q("join").addEventListener("click",()=>{mode="join";role="guest";state="idle";detail="";note();display();q("input").focus();});
+ q("transport").addEventListener("change",()=>{if(!mode&&!busy){chooseTransport(q("transport").value);display();}});
+ q("input").addEventListener("input",()=>{const v=q("input").value.trim();if(mode==="join"&&!busy){if(relaySupported()&&v.startsWith("RELAY1."))chooseTransport("relay");else if(directSupported()&&v.startsWith("KLASA1."))chooseTransport("direct");display();}q("apply").disabled=busy||!v;});
+ q("apply").addEventListener("click",()=>action(role==="guest"?"join":"reply"));
+ q("copy").addEventListener("click",async()=>{const out=q("output");if(!out.value)return;try{await navigator.clipboard.writeText(out.value);note("Kod skopiowany. Prześlij go prywatnie.");}catch{out.focus();out.select();note("Kod zaznaczony. Skopiuj go skrótem Ctrl+C lub z menu kopiowania.");}});
+ q("play").addEventListener("click",()=>{dlg.close();if(!screen.running)go(sim.state.mode||"free");else {if(screen.modal)closeModal();canvas.focus({preventScroll:true});}});
+ q("reset").addEventListener("click",reset);
+ window.addEventListener("pagehide",()=>{if(session||mode)reset();});
+ return {open,leave:()=>{if(session||mode)reset();},isOpen:()=>dlg.open,tick,actors,badge};
+})();
+
 $("start-btn").addEventListener("click",enterSchool);
 $("study-start-btn").addEventListener("click",()=>{
  // Open the catalogue without go(): selecting an ungraded exercise must not change mode or save.
@@ -305,6 +424,7 @@ $("close-menu").addEventListener("click",()=>closeModal(true));
 $("close-lesson").addEventListener("click",()=>closeModal(true));
 $("interact-btn").addEventListener("click",()=>player.interact());
 window.addEventListener("keydown",event=>{
+ if(meetingDialog.open)return;
  if(SchoolShell.isAtlasShortcut(event,screen.view)){
   event.preventDefault();player.clearInput?.();showMenu("atlas");
  }else if(renderUnavailable&&screen.view==="play"&&event.code==="Escape"&&!event.repeat&&!event.defaultPrevented){
@@ -312,17 +432,17 @@ window.addEventListener("keydown",event=>{
  }
 },{capture:true});
 document.addEventListener("keydown",ev=>{
- if(learning.handleKey(ev))return;
+ if(meetingDialog.open||learning.handleKey(ev))return;
  if(ev.code==="Escape"&&screen.modal&&!ev.defaultPrevented){ev.preventDefault();closeModal(true);}
  screen.trapTab(ev);
 });
 // A static welcome, paused journal or background tab should not burn frames.
 const framePump=SchoolShell.createFramePump({
  request:callback=>requestAnimationFrame(callback),cancel:id=>cancelAnimationFrame(id),
- allowed:()=>screen.running&&!pageSuspended&&!disposed&&!document.hidden&&scene.needsFrame(!screen.modal),onFrame:loop
+ allowed:()=>screen.running&&!pageSuspended&&!disposed&&!document.hidden&&scene.needsFrame(worldActive()),onFrame:loop
 });
 function requestFrame(){framePump.schedule();}
-function stopFrame(){framePump.stop();last=performance.now();}
+function stopFrame(){framePolicy.reset();framePump.stop();last=performance.now();}
 function setRenderStatus(outcome){
  const status=$("render-status");if(!status||outcome==="deferred")return;
  const unavailable=outcome==="unavailable";
@@ -340,8 +460,29 @@ function acceptRender(outcome){
 function invalidateScene(restored=false){
  scene.invalidate(restored===true);requestFrame();
 }
-window.addEventListener("resize",()=>{if(!disposed){renderer.resize();invalidateScene();}});
-canvas.addEventListener("webglcontextlost",()=>acceptRender("unavailable"));
+
+// Exceptions get a bounded backoff; actual context loss still waits for the
+// native restore event. No polling RAF or physics catch-up under either fault.
+let renderFailureCount=0,renderRetryTimer=null;
+function clearRenderRetry(){if(renderRetryTimer!==null)clearTimeout(renderRetryTimer);renderRetryTimer=null;}
+function retryTransientRender(){
+ clearRenderRetry();if(disposed||!renderFailureCount)return;
+ invalidateScene(true);
+}
+function reportTransientRender(error){
+ if(!renderFailureCount)console.error(error);
+ renderFailureCount++;acceptRender("unavailable");
+ clearRenderRetry();
+ if(renderFailureCount<=4)renderRetryTimer=setTimeout(retryTransientRender,1000*2**(renderFailureCount-1));
+ else $("render-status").textContent="Grafika zatrzymana po czterech próbach. Zmień jakość grafiki w dzienniku lub rozmiar okna, aby spróbować ponownie.";
+}
+function invalidateFromControls(){
+ const canRetry=renderFailureCount>0;
+ if(canRetry){clearRenderRetry();renderFailureCount=0;}
+ invalidateScene(canRetry);
+}
+window.addEventListener("resize",()=>{if(!disposed){renderer.resize();invalidateFromControls();}});
+canvas.addEventListener("webglcontextlost",()=>{clearRenderRetry();renderFailureCount=0;acceptRender("unavailable");});
 canvas.addEventListener("webglcontextrestored",()=>{
  if(disposed)return;last=performance.now();
  // Keep motion paused until the restored renderer actually accepts a frame.
@@ -353,7 +494,7 @@ function suspendPage(){
 window.addEventListener("pagehide",e=>{
  pageSuspended=true;suspendPage();
  if(!e.persisted){
-  disposed=true;learning.disposeClassroom();disposeWorkshop();clearTimeout(toastTimer);clearTimeout(floorTimer);
+  disposed=true;clearRenderRetry();learning.disposeClassroom();disposeWorkshop();clearTimeout(toastTimer);clearTimeout(floorTimer);
   player.dispose?.();sound?.dispose?.();renderer.dispose?.();
  }
 });
@@ -374,15 +515,18 @@ function loop(now){
  if(!screen.running||pageSuspended||disposed||document.hidden)return;
  try{
   const dt=Math.min(.10,Math.max(0,(now-last)/1000));last=now;
-  if(canInput()){player.update(dt,true);updateSteps();ambientTick(now);}
-  if(scene.needsFrame(!screen.modal)){
+  if(canInput()){player.update(dt,true);updateSteps();ambientTick(now);meeting.tick(now,dt);}
+  if(scene.needsFrame(worldActive())&&framePolicy.shouldRender(now,{running:screen.running,hidden:document.hidden,paused:!worldActive(),quality:qualityPrefs,dirty:scene.dirty})){
    const renderCamera={...player.camera,floor:floorID(),renderStanding:player.getRenderStanding()};
-   const raw=typeof renderer.renderFrame==="function"?renderer.renderFrame(renderCamera,player.npcs,now/1000):(renderer.render(renderCamera,player.npcs,now/1000),"drawn");
+   const actors=meeting.actors();
+   let raw;try{raw=typeof renderer.renderFrame==="function"?renderer.renderFrame(renderCamera,actors,now/1000):(renderer.render(renderCamera,actors,now/1000),"drawn");}
+   catch(error){reportTransientRender(error);return;}
    const outcome=raw==="drawn"||raw==="deferred"?raw:"unavailable";
+   if(outcome==="drawn"){clearRenderRetry();renderFailureCount=0;}
    acceptRender(outcome);
   }
-  if(!screen.modal&&now-lastHUD>=180){lastHUD=now;updateHUD();}
-  if(!screen.modal&&now-lastPoseSave>=6000){lastPoseSave=now;saveProgress();}
+  if(worldActive()&&now-lastHUD>=180){lastHUD=now;updateHUD();meeting.badge();}
+  if(worldActive()&&now-lastPoseSave>=6000){lastPoseSave=now;saveProgress();}
  }catch(error){console.error(error);toast("Nie udało się odświeżyć sceny. Otwórz dziennik lub odśwież stronę.");return;}
  requestFrame();
 }

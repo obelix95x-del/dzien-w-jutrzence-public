@@ -63,6 +63,15 @@ walk.emit('click');assert.equal(walk['aria-pressed'],'false');assert.equal(motio
 elem('gallery-close').emit('click');assert.equal(disposed,1);assert(trigger.focused);assert.deepEqual(stage.children,[error]);assert.equal(raf,null);
 trigger.emit('click');assert.equal(created,2);tick(102350);assert.equal(stage.children.length,2);walk.emit('click');tick(102450);window.emit('pagehide',{persisted:true});assert.equal(disposed,2);assert.deepEqual(stage.children,[error]);assert.equal(raf,null);assert.equal(walk['aria-pressed'],'false');
 now=202450;window.emit('pageshow',{persisted:true});assert.equal(created,3);tick(202450);assert.equal(stage.children.length,2);assert.equal(frames.at(-1).p[0].walkBlend,0);assert.equal(raf,null);
+// A user action can land between the compositor's frame stamp and our RAF
+// callback. The first accepted walk pose and its published presentation time
+// must share a start epoch, including across a real context outage.
+now=202500;walk.emit('click');tick(202501,202497.75);
+const inputEpoch=frames.at(-1);assert.equal(inputEpoch.p[0].walkPhase,0);
+const reCanvas=stage.children[1];reCanvas.emit('webglcontextlost');now+=2000;reCanvas.emit('webglcontextrestored');tick(204505,204502);
+const recoveredInput=frames.at(-1);
+assert(Math.abs((recoveredInput.p[0].walkPhase-inputEpoch.p[0].walkPhase)/6-(recoveredInput.t-inputEpoch.t))<1e-10,'walk start on stale RAF diverges from renderer clock after restore');
+walk.emit('click');tick(204600);assert.equal(raf,null);
 const html=fs.readFileSync(require.resolve('../dist/index.html'),'utf8'),css=fs.readFileSync(require.resolve('../dist/style.css'),'utf8');
 assert.match(html,/<div id="gallery-stage"[^>]*><p id="gallery-error" role="status" hidden><\/p><\/div>/);
 assert.match(html,/id="gallery-angle-value" aria-hidden="true">20°/);assert.match(html,/id="gallery-angle"[^>]*aria-valuetext="20 stopni"/);

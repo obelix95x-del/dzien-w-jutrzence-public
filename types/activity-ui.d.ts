@@ -22,12 +22,13 @@ interface ActivityUISimulation {
 interface ActivityUIWorkshop {destroy():void;pause?():void}
 interface ActivityUIWorkshopCallbacks {onComplete(result:{readonly correct:number|boolean;readonly total:number}):void;onClose():void}
 interface ActivityUIPePhysics {mount(host:HTMLElement,callbacks:ActivityUIWorkshopCallbacks):ActivityUIWorkshop|null}
+interface ActivityUIBreakGame {mount(host:HTMLElement,callbacks:{onComplete:()=>ActivityUIReceipt|undefined;onClose:()=>void}):ActivityUIWorkshop|null}
 interface ActivityUIPractical {mount(host:HTMLElement,slug:string,options:ActivityUIWorkshopCallbacks):ActivityUIWorkshop|null}
 interface ActivityUISession {kind:string;host:HTMLElement;workshop:ActivityUIWorkshop|null;listeners:[HTMLButtonElement,(event:MouseEvent)=>void][]}
 interface ActivityUIContext {
  document:Document;ui:SchoolUIAPI;sim:ActivityUISimulation;faculty?:{readonly staff:readonly ActivityUIFacultyMember[]};
  subj(id:string):ActivityUISubject|undefined|null;label(id:string):string;
- teacherBank?:ActivityUITeacherBank;pePhysics?:ActivityUIPePhysics;practical?:ActivityUIPractical;
+ teacherBank?:ActivityUITeacherBank;pePhysics?:ActivityUIPePhysics;practical?:ActivityUIPractical;footballBreak?:ActivityUIBreakGame;breakGame?:ActivityUIBreakGame;
  prepareActivity():void;isLessonOpen():boolean;showModal(which:'lesson'):void;closeModal(restoreOpener?:boolean):void;showMenu(initial?:string):void;
  openLesson(item:ActivityUIItem):void;updateHUD():void;chime(kind:string):void;toast(message:string):void;readLessonText(text:string):void;stopReading():void;
 }

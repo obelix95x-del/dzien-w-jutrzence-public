@@ -15,10 +15,14 @@ Otwórz [http://localhost:8000](http://localhost:8000). Wersja opublikowana: [Gi
 Gra działa również bez sieci w samodzielnym pliku HTML:
 
 ```bash
-python build_offline.py --version v29
+python build_offline.py --version v33
 ```
 
-Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v29.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
+Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v33.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
+
+## Wspólny spacer (opcja publiczna)
+
+W publicznej grze wspólny spacer dwóch osób jest opcjonalny, bez kont, otwartego czatu i mediów. Rozpoczyna się dopiero po świadomej akcji w panelu. Zapisy, oceny i postęp pozostają niezależne. Bezpośrednie WebRTC może ujawnić adres IP drugiej zaufanej osobie. Przekaźnik HTTPS lub opcjonalny STUN również widzą adres klienta przy połączeniu. Zaproszenia i współrzędne pozycji przechowywane są tymczasowo na potrzeby sesji; brak kont, plików cookie i przesyłania dziennika. Rzeczywista dostępność oraz retencja publicznego przekaźnika nie zostały niezależnie potwierdzone. Kody zaproszeń udostępniaj tylko zamierzonemu odbiorcy. Wersja jednoplikowa nie uruchamia funkcji sieciowych. Testy lokalne wykorzystują sztuczne transporty; nie stanowią dowodu rzeczywistej sesji między fizycznymi komputerami.
 
 ## Sterowanie
 
@@ -49,9 +53,9 @@ npm run test:designer
 
 Opcjonalnie `CHROME_PATH` wskaże lokalną przeglądarkę Chromium. Szczegóły: [procedura QA](tests/QA.md), [architektura i kompatybilność](docs/ARCHITECTURE.md).
 
-## Wersja 29 – wspólny fundament zespołu
+## Wersja 33 – wspólny fundament zespołu
 
-Scalenie historii rework/v24 oraz dot/jutrzenka-v28 (w tym v27): spójniejsze oświetlenie i oryginalna geometria wnętrz, ograniczanie zaległych klatek WebGL, udoskonalone wskaźniki i dostępność, z zachowaniem modułowych fundamentów v16 i równoległych zmian z main. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md) oraz [zasady wspólnej integracji i publikacji](docs/INTEGRATION_V29.md).
+Scalenie historii rework/v24, dot/jutrzenka-v28 (w tym v27), poprawionego v29 oraz main v32: spójniejsze oświetlenie i oryginalna geometria wnętrz, ograniczanie zaległych klatek WebGL, udoskonalone wskaźniki i dostępność, z zachowaniem modułowych fundamentów v16 i równoległych zmian z main. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md) oraz [zasady wspólnej integracji i publikacji v33](docs/INTEGRATION_V33.md).
 
 Integracja równoległych zmian z gałęzi głównej zachowuje większy skok, cztery dodatkowe fikcyjne osoby i możliwość wybrania wirtualnego posiłku w stołówce.
 

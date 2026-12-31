@@ -114,8 +114,8 @@ async function extraFlow(browser,{name,url,offline,setup,exercise,after,fixture,
       if(local||['blob:','data:'].includes(u.protocol))return route.continue();
       external.push(u.href);return route.abort();
     });
-    if(setup)await setup(ctx);
-    await page.goto(url);await page.waitForFunction(()=>window.SchoolGame?.renderer?.mode);
+    const releaseSetup=setup?await setup(ctx):null;
+    await page.goto(url);if(typeof releaseSetup==='function')await releaseSetup();await page.waitForFunction(()=>window.SchoolGame?.renderer?.mode);
     const renderer=await page.evaluate(()=>SchoolGame.renderer.mode);
     assert.match(renderer,/^(WebGL [12]|Canvas 3D)$/);if(forcedCanvas)assert.equal(renderer,'Canvas 3D');
     await exercise({page,touch:false});if(after)await after({page,touch:false});

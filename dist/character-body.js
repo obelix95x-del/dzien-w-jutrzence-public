@@ -8,8 +8,9 @@
  function shade(c,m){c=color(c);return '#'+[1,3,5].map(i=>clamp(Math.round(parseInt(c.slice(i,i+2),16)*m),0,255).toString(16).padStart(2,'0')).join('');}
  function build(api,profile={},detail=1){
   const level=clamp(Number(detail)||1,.4,1.8),fine=level>=.92,high=level>=1.25;
-  const width=clamp(Number(profile.build)||1,.84,1.38),adult=profile.adult!==false,study=profile.portraitStudy||null,tailor=study?.tailor||1;
-  const fullness=clamp((width-1.18)/.20,0,1);
+  const fullerSnack=profile.special==='snacks';
+  const width=clamp(Number(profile.build)||1,.84,fullerSnack?1.62:1.38),adult=profile.adult!==false,study=profile.portraitStudy||null,tailor=study?.tailor||1;
+  const fullness=clamp((width-1.18)/.20,0,fullerSnack?1.55:1);
   const skin=color(profile.skin,'#cf9e82'),shirt=color(profile.shirt,'#e1e4dc'),jacket=color(profile.jacket,'#657c88'),pants=color(profile.pants,'#454e5e'),shoes=color(profile.shoes,'#444a4d'),accent=color(profile.accent,'#d7c6a9');
   const outfit=profile.outfit||'shirt',accessory=profile.accessory||'none',formal=!!(profile.formalTie&&outfit==='blazer'),fitted=!!study||formal;
   const snack=['snack-chips','snack-burger','snack-fries'].includes(accessory);
@@ -203,7 +204,7 @@
   // Incoming fuller build: localized volume along waist, hips and lower
   // chest; the upper neck/head retain their own anatomical proportions.
   // The condition leaves every existing <=1.18 build bit-exact.
-  if(fullness>0)for(const row of torsoRows){const y=row[0],mid=Math.exp(-Math.pow((y-1.005)/.185,2));row[1]*=1+.22*fullness*mid;row[2]*=1+.38*fullness*mid;row[4]+=.025*fullness*mid;}
+  if(fullness>0)for(const row of torsoRows){const y=row[0],mid=Math.exp(-Math.pow((y-1.005)/.185,2));row[1]*=1+.22*fullness*mid;row[2]*=1+.38*fullness*mid;row[4]+=.025*fullness*mid;if(fullerSnack){row[1]*=.91+.13*mid;row[2]*=1+.11*mid;}}
   const tq=outfit==='blazer'?.84:hood?.93:.89;
   // Cut the blouse and lapels directly from a continuous torso surface.
   // Ring columns follow the actual material boundaries at every height;
@@ -261,7 +262,7 @@
   // Neck taper and forward throat curvature, with head rather than broad
   // torso scale determining the jaw join. Taper ends beneath the skull.
   const neck=clamp(Number(profile.neckRatio)||1,.81,1.12),headW=clamp(Number(profile.headWidth)||1,.86,1.15),NW=neck*headW;
-  tube(0,-.013,[[1.400,.072*width,.060],[1.426,.060*NW,.056],[1.448,.046*NW,.053],[1.470,.044*NW,.049],[1.493,.047*NW,.055,0,.002],[1.508,.046*NW,.053,0,.007]],skin,C.skin,0,14);
+  tube(0,-.013,[[1.400,.072*(fullerSnack?Math.min(width,1.23):width),.060],[1.426,.060*NW,.056],[1.448,.046*NW,.053],[1.470,.044*NW,.049],[1.493,.047*NW,.055,0,.002],[1.508,.046*NW,.053,0,.007]],skin,C.skin,0,14);
   // Conform front details to the torso curvature instead of floating rectangles.
   function front(x,y,off=.003){let i=1;while(i<torsoRows.length-1&&torsoRows[i][0]<y)i++;let a=torsoRows[i-1],b=torsoRows[i],t=clamp((y-a[0])/(b[0]-a[0]),0,1),rx=a[1]+(b[1]-a[1])*t,rz=a[2]+(b[2]-a[2])*t,center=(a[4]||0)+((b[4]||0)-(a[4]||0))*t;
    if(fitted){
@@ -360,7 +361,7 @@
    }}
   // A continuous deltoid/sleeve bell curves up and inward into the sloped
   // shoulder. Elbows project behind and wrists return ahead of that line.
-  const armX=w(.179)*shoulderFit*tailor,armEnd=w(.249)*Math.sqrt(shoulderFit);
+  const armX=w(.179)*shoulderFit*tailor*(fullerSnack?.94:1),armEnd=w(.249)*Math.sqrt(shoulderFit);
   for(const s of [-1,1]){const b=s<0?3:4,offset=s*(armEnd-armX),broad=(r)=>r*Math.sqrt(width),carrying=(accessory==='book'||accessory==='clipboard'||snack)&&s>0;
    const wx=s*armEnd,wz=.022+(carrying?.017:0), sleeveMat=short?shirt:outer;
    const row=(h,r,d,fx,z,fold=0,crimp=0)=>{const a=1-(1-tailor)*clamp((h-1.12)/.24,0,1);return[h,broad(r)*a,d*a,offset*fx,z,fold*s,crimp,.0011*Math.abs(fold*80)];};
@@ -379,6 +380,39 @@
    }
    tube(wx,wz,[[.847,.009,.008,-s*.017,.042],[.861,.012,.013,-s*.019,.041],[.887,.014,.014,-s*.012,.029],[.896,.008,.010,-s*.007,.023]],skin,C.skin,b,8,true);
    if(accessory==='watch'&&s===-1){tube(wx,wz,[[.915,.034,.038],[.928,.036,.04]],shade(shoes,.74),C.shoe,b,10);prism(wx+s*.034,.921,wz,.008,.027,.030,'#aebbbb',C.metal,b);prism(wx+s*.039,.921,wz,.004,.021,.022,'#33414b',C.metal,b);}
+  }
+  if(fullerSnack&&accessory==='snacks'){
+   // Compact illustrated snack props. They follow the ordinary wrist bones;
+   // the renderer blends one arm gently toward the mouth in a looping bite.
+   const bagX=-armEnd,bagY=.858,bagZ=.108,chipGold='#f2cf66';
+   prism(bagX,bagY,bagZ,.126,.184,.073,'#e1a33f',C.food,3);
+   prism(bagX,bagY+.088,bagZ,.133,.018,.079,'#b45f32',C.food,3);
+   prism(bagX,bagY-.085,bagZ,.133,.018,.079,'#b45f32',C.food,3);
+   // Printed details lie on the front panel; no invisible box backs or
+   // nested ellipsoids. Budget stays under 30k vertices including the bag.
+   const print=(x,y,z,rx,ry,c,b)=>quad([x-rx,y-ry,z],[x+rx,y-ry,z],[x+rx,y+ry,z],[x-rx,y+ry,z],c,C.food,b);
+   print(bagX,bagY+.002,bagZ+.037,.056,.042,'#faf0ce',3);
+   quad([bagX-.028,bagY+.008,bagZ+.038],[bagX-.007,bagY-.011,bagZ+.038],[bagX+.030,bagY+.003,bagZ+.038],[bagX+.006,bagY+.024,bagZ+.038],chipGold,C.food,3);
+   for(let j=0;j<3;j++)print(bagX+(j-1)*.025,bagY-.052,bagZ+.037,.008,.003,'#97602d',3);
+   // One closed, layered bun mesh instead of four overlapping spheres.
+   const x=armEnd,y=.845,z=.101, layers=['#c98741','#74452c','#6fa743','#edc955','#d7a35b','#d7a35b'];
+   const rings=[[-.044,.050,.047],[-.021,.067,.064],[-.005,.071,.068],[.003,.073,.069],[.010,.069,.066],[.027,.066,.062],[.054,.031,.029]];
+   tube(x,z,rings.map(([dy,rx,rz])=>[y+dy,rx,rz]),layers[5],C.food,4,8,true,{count:8,faceColor:(_,a)=>layers[rings.findIndex(r=>y+r[0]===a[0])]});
+   for(const [dx,dz] of [[-.012,-.009],[.008,-.012],[.009,.013]])face([[x+dx-.004,y+.0544,z+dz],[x+dx,y+.0544,z+dz+.004],[x+dx+.005,y+.0544,z+dz]],'#f3dbac',C.food,4);
+   // Fries packet sits alongside the chips in the other hand.
+   const fx=bagX+.077,fz=bagZ-.035,fy=bagY-.009;
+   prism(fx,fy,fz,.062,.105,.055,'#b84c47',C.food,3);
+   print(fx,fy-.015,fz+.028,.021,.022,'#f3e1b5',3);
+   for(let j=0;j<3;j++)prism(fx+(j-1)*.018,fy+.068+(j%2)*.012,fz,.012,.072,.013,chipGold,C.food,3);
+  }
+  if(profile.special==='money'){
+   // The pocket contains a small, stationary stack. The renderer owns the
+   // independent world-space trail; detached notes are not attached to this mesh.
+   const pocket=front(w(.125),.95,.016),x=pocket[0],y=.95,z=pocket[2];
+   line([[.091,.955],[.158,.955]],shade(jacket,.58),C.cloth,0,.013);
+   prism(x,y+.012,z+.013,.071,.043,.016,'#507554',C.cloth,0);
+   // Gold accent and a contrasting pocket square distinguish the neat outfit.
+   frontTri([.105,1.25],[.145,1.25],[.130,1.285],'#e9d7a3',.014);
   }
   if(snack){
    // An everyday, unbranded snack prop for any fictional avatar. It is
@@ -454,7 +488,7 @@
     }
    }
    put=transmit;
-  }else if(accessory==='bag'){
+  }else if(accessory==='bag'||(fullerSnack&&accessory==='snacks')){
    // Rounded backpack with a small exterior pocket and shoulder straps.
    tube(0,-.159,[[.92,w(.103),.049],[.96,w(.138),.081],[1.09,w(.153),.09],[1.24,w(.144),.089],[1.307,w(.104),.061]],shade(accent,.84),C.cloth,0,16);
    if(fine){tube(0,-.226,[[.95,w(.079),.022],[1.00,w(.111),.046],[1.10,w(.115),.044],[1.14,w(.093),.027]],shade(accent,.75),C.cloth,0,12);for(const s of [-1,1])line([[s*.128,1.385],[s*.146,1.32],[s*.147,1.25],[s*.131,1.15],[s*.123,1.08],[s*.139,.968]],shade(accent,.77),C.cloth,0,.018);}

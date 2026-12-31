@@ -25,16 +25,22 @@ const actors=Object.freeze([{id:"a",name:"Awatar A",role:"Uczeń",x:2,z:5},{id:"
 const initial=JSON.stringify(actors);
 const document=new Element();document.createElement=tag=>new Element(tag);document.getElementById=id=>ids[id];
 const window=new Element();window.matchMedia=()=>media;window.SchoolWorld={npcs:actors};window.SchoolRenderer={create(){return {setDaylight(){},resize(){resize++;},setReducedMotion(value){motions.push(value);},renderFrame(cam,p,t){attempts++;if(outcome==="drawn")frames.push({cam,p:p[0],t});return outcome;},dispose(){dispose++;}};}};
+window.SchoolCharacterProfiles={get:p=>({special:p.id==="b"?"snacks":null})};
 vm.runInNewContext(script,{window,SchoolRenderer:window.SchoolRenderer,performance:{now:()=>now},document,requestAnimationFrame:fn=>{assert.equal(pending,null,"only one RAF may be pending");pending=fn;return ++token;},cancelAnimationFrame:()=>{pending=null;}});
 const btn=find(controls,x=>x.id==="gallery-snack"),select=find(controls,x=>x.id==="gallery-snack-kind"),status=find(controls,x=>x.id==="gallery-snack-status");
 assert.ok(btn&&select&&status);assert.equal(btn["aria-pressed"],"false");assert.equal(btn["aria-describedby"],"gallery-snack-status");assert.deepEqual(select.children.map(o=>o.value),["chips","fries","burger"]);
-function render(ms){assert.ok(pending,"expected redraw");const fn=pending;pending=null;now+=ms;fn(now);return frames.at(-1);}
+function render(ms,rafSkew=0){assert.ok(pending,"expected redraw");const fn=pending;pending=null;now+=ms;fn(now+rafSkew);return frames.at(-1);}
 function sampleActive(kind){const frame=render(100);assert.equal(frame.p.snackDemo,true);assert.equal(frame.p.snackKind,kind);assert.ok(frame.p.snackTime>0);assert.equal(frame.p.walkBlend,0);assert.equal(motions.at(-1),false);return frame;}
 ids["character-gallery-btn"].emit("click");assert.equal(render(1).p.snackDemo,false);assert.equal(pending,null,"idle gallery");
 btn.emit("click");assert.equal(btn["aria-pressed"],"true");assert.equal(ids["gallery-zoom"].value,"snack");
 const shot=sampleActive("chips");assert.ok(shot.cam.z<-.68&&shot.cam.y<1.6);assert.ok(render(90).p.snackTime>shot.p.snackTime);
 for(const kind of ["fries","burger"]){select.value=kind;select.emit("change");assert.equal(sampleActive(kind).p.snackKind,kind);}
 ids["gallery-person"].value="1";ids["gallery-person"].emit("change");assert.equal(sampleActive("burger").p.id,"b");
+assert.deepEqual(select.children.map(o=>o.value),["chips","fries","burger","set"]);
+now+=20;select.value="set";select.emit("change");const firstTrio=render(1,-3.25);assert.equal(firstTrio.p.snackTime,0);
+const trio=render(100);assert(Math.abs(trio.p.snackTime-(trio.t-firstTrio.t))<1e-10,"native snack and studio clocks share the action epoch");assert.equal(trio.p.nativeSnackDemo,true);assert.equal(trio.p.snackDemo,false);assert.equal(trio.p.snackKind,null);assert(trio.p.snackTime>0);
+ids["gallery-person"].value="0";ids["gallery-person"].emit("change");assert.deepEqual(select.children.map(o=>o.value),["chips","fries","burger"]);assert.equal(sampleActive("chips").p.nativeSnackDemo,false);
+select.value="burger";select.emit("change");sampleActive("burger");
 ids["gallery-walk"].emit("click");let walk=render(100);assert.equal(walk.p.snackDemo,false);assert.equal(walk.p.snackKind,null);assert.equal(walk.p.walkBlend,.88);assert.equal(btn["aria-pressed"],"false");
 btn.emit("click");sampleActive("burger");assert.equal(ids["gallery-walk"]["aria-pressed"],"false");
 let last=render(100);document.hidden=true;document.emit("visibilitychange");assert.equal(pending,null);now+=20000;document.hidden=false;document.emit("visibilitychange");let back=render(100);assert.ok(back.p.snackTime>=last.p.snackTime&&back.p.snackTime<last.p.snackTime+.2,"hidden tab pauses animation clock");

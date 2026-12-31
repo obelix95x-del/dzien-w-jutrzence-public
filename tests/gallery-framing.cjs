@@ -33,7 +33,7 @@ for(const [index,npc] of SchoolWorld.npcs.entries()){
  for(const shot of ['full','portrait']){
   const old=legacy(p,shot),current=camera(p,shot);
   if(p.build<=1.18)assert.deepEqual(current,old,`${npc.id} ordinary framing changed`);
-  else{const extra=p.build-1.18;assert.equal(current.z,shot==='portrait'?-(.68+extra*.45):-Math.max(1.98,p.height*1.25)-extra*.8);assert.equal(current.y,old.y);assert(current.z<old.z);}
+  else{const extra=p.build-1.18;assert.equal(current.z,shot==='portrait'?-(.68+extra*.45):-Math.max(1.98,p.height*1.25)-extra*.8);const expectedRise=shot==='portrait'&&npc.id==='student-k'?.04:0;assert(Math.abs(current.y-old.y-expectedRise)<1e-12);assert(current.z<old.z);}
   let shoulderNow=0,shoulderTotal=0,shoulderOld=0,shoulderOldTotal=0;
   for(const angle of angles){const projected=envelope(m.mesh,m.scale,current,angle,shot);
    for(const aspect of aspects){const horizontal=projected.x/aspect,vertical=projected.y;assert(horizontal<=1&&vertical<=1,`${npc.id} ${shot} static clip at ${angle}°, ${aspect}: ${horizontal}/${vertical}`);worst[shot]=Math.max(worst[shot],horizontal,vertical);checks++;}

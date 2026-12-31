@@ -24,6 +24,9 @@ class Bundler(HTMLParser):
         self.body_end = None
         self.designer_start = None
         self.designer_seen = False
+        self.multiplayer_start = None
+        self.multiplayer_seen = False
+        self.multiplayer_mode_seen = False
 
     def source_offset(self):
         line, column = self.getpos()
@@ -42,7 +45,23 @@ class Bundler(HTMLParser):
         a = dict(attrs)
         offset = self.source_offset()
         end = offset + len(self.get_starttag_text())
-        if tag == 'a' and a.get('id') == 'designer-link':
+        if tag == 'html' and 'data-multiplayer' in a:
+            if self.multiplayer_mode_seen or a['data-multiplayer'] != 'public' or set(a) - {'lang', 'data-multiplayer', 'data-release'}:
+                raise ValueError('Unexpected multiplayer mode in public entry')
+            tag_text = self.get_starttag_text()
+            private, n = re.subn(r'\bdata-multiplayer="public"', 'data-multiplayer="private"', tag_text)
+            if n != 1:
+                raise ValueError('Expected explicit public multiplayer mode')
+            self.edits.append((offset, end, private))
+            self.multiplayer_mode_seen = True
+        elif tag == 'a' and a.get('id') == 'mp-public-url':
+            if (self.multiplayer_seen or a.get('href') != 'https://obelix95x-del.github.io/dzien-w-jutrzence-public/'
+                    or set(a) != {'id', 'class', 'href', 'target', 'rel'} or a['target'] != '_blank'
+                    or set(a['rel'].split()) != {'noopener', 'noreferrer'}):
+                raise ValueError('Unexpected public game link')
+            self.multiplayer_seen = True
+            self.multiplayer_start = offset
+        elif tag == 'a' and a.get('id') == 'designer-link':
             if self.designer_seen or a.get('href') != 'projektant.html':
                 raise ValueError('Unexpected designer companion link')
             self.designer_seen = True
@@ -69,7 +88,11 @@ class Bundler(HTMLParser):
 
     def handle_endtag(self, tag):
         at = self.source_offset()
-        if tag == 'a' and self.designer_start is not None:
+        if tag == 'a' and self.multiplayer_start is not None:
+            self.edits.append((self.multiplayer_start, self.source.index('>', at) + 1,
+                '<p class="controls-note">Wspólny spacer jest dostępny wyłącznie w publicznej wersji gry.</p>'))
+            self.multiplayer_start = None
+        elif tag == 'a' and self.designer_start is not None:
             self.edits.append((self.designer_start, self.source.index('>', at) + 1,
                 '<p class="controls-note">Projektant fikcyjnej sali jest dostępny jako osobny plik HTML.</p>'))
             self.designer_start = None
@@ -89,8 +112,10 @@ class Bundler(HTMLParser):
     def bundle(self):
         self.feed(self.source)
         self.close()
-        if self.body_end is None or self.script_start is not None or self.designer_start is not None or not self.scripts:
+        if self.body_end is None or self.script_start is not None or self.designer_start is not None or self.multiplayer_start is not None or not self.scripts:
             raise ValueError('Invalid entry: missing </body> or deferred scripts')
+        if self.multiplayer_seen != self.multiplayer_mode_seen:
+            raise ValueError('Public mode and public link must be declared together')
         parts = []
         pos = 0
         self.edits.append((self.body_end, self.body_end, '\n'.join(self.scripts) + '\n'))
@@ -103,7 +128,7 @@ class Bundler(HTMLParser):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version', default='v29')
+    parser.add_argument('--version', default='v33')
     parser.add_argument('--output', type=Path, help='Output HTML file (outside dist/)')
     args = parser.parse_args()
     if not re.fullmatch(r'v[0-9]+(?:[.-][0-9]+)?', args.version):

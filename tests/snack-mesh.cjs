@@ -14,14 +14,15 @@ function mesh(profile,detail){
 const base=P.get({id:'synthetic-avatar-1',kind:'adult'}),
  fixtures=[{...base,build:.86,shoulderRatio:.92,accessory:'bag'},
   {...base,build:1.04,shoulderRatio:1,accessory:'watch'},
-  {...base,build:1.38,shoulderRatio:1.08,accessory:'clipboard'}];
+  {...base,build:1.38,shoulderRatio:1.08,accessory:'clipboard'},
+  {...P.get({id:'student-k',kind:'student'}),accessory:'bag'}];
 const kinds=['snack-chips','snack-burger','snack-fries'],levels=[.52,.83,1.34];
 const results={};
 for(const [i,p] of fixtures.entries()){
  const before=JSON.stringify(p);
  for(const d of levels){
   const original=mesh(p,d);assert.equal(original.filter(v=>v.k===29).length,0);
-  const x=.249*clamp(p.build,.84,1.38)*Math.sqrt(clamp(p.shoulderRatio,.9,1.10))-.035;
+  const x=.249*clamp(p.build,.84,p.special==='snacks'?1.62:1.38)*Math.sqrt(clamp(p.shoulderRatio,.9,1.10))-.035;
   for(const name of kinds){
    const variant={...p,accessory:name}, data=mesh(variant,d),prop=data.filter(v=>v.k===29);
    assert(prop.length>180&&prop.length<=2300&&prop.length%3===0,name+' bounded prop complexity');
@@ -47,8 +48,15 @@ for(const [i,p] of fixtures.entries()){
  assert.equal(JSON.stringify(p),before,'normal profile never overwritten');
 }
 const baseK=P.get({id:'student-k',kind:'student'}),model=mesh(baseK,.52);
-assert(baseK.fictional&&baseK.accessory==='bag'&&baseK.build<=1.38,'fictional standard profile remains intact');
-assert.equal(model.filter(v=>v.k===29).length,0);
+assert(baseK.fictional&&baseK.special==='snacks'&&baseK.accessory==='snacks'&&baseK.build===1.62,'v32 native fictional set remains intact');
+for(const d of levels){
+ const native=mesh(baseK,d).filter(v=>v.k===29);
+ assert(native.length>300&&native.length<=640,'bounded three-prop rig');
+ for(const [bone,swatches] of [[3,['#e1a33f','#b84c47','#f2cf66']],[4,['#74452c','#6fa743','#edc955']]]){
+  const vertices=native.filter(v=>v.b===bone);assert(swatches.every(c=>vertices.some(v=>v.c===c)));
+ }
+ assert(native.every(v=>[3,4].includes(v.b)&&v.p.every(Number.isFinite)&&v.n.every(Number.isFinite)));
+}
 // Production renderer's inspect API uses these same generated triangles;
 // variants must not affect head pixels, nor the standard cached appearance.
 for(const f of ['face-material','character-head','renderer'])require(path.join(__dirname,'../dist/',f+'.js'));

@@ -4,11 +4,12 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const dist=path.resolve(process.env.SCHOOL_DIST||path.join(__dirname,'../dist'));
-global.window=global;for(const f of ['faculty.js','world.js','player.js','lessons.js','sim.js','ui-core.js'])require(path.join(dist,f));
+global.window=global;for(const f of ['faculty.js','world.js','player.js','lessons.js','sim.js','ui-core.js','room-filter.js'])require(path.join(dist,f));
 const W=SchoolWorld,L=SchoolLessons,S=SchoolSim,UI=SchoolUI,kappa=W.interactables.find(i=>i.id==='teacher-kappa');
 assert(W.stair?.stacked&&kappa);
 const main=fs.readFileSync(path.join(dist,'main.js'),'utf8'),learning=fs.readFileSync(path.join(dist,'ui-learning.js'),'utf8'),journal=fs.readFileSync(path.join(dist,'ui-journal.js'),'utf8');
 const segment=(text,a,b)=>{const from=text.indexOf(a),to=text.indexOf(b,from+1);assert(from>=0&&to>from,a);return text.slice(from,to);};
+const worldActive=main.match(/const worldActive=.*?;/)?.[0];assert(worldActive);
 const hud=segment(main,'function updateHUD(){','function releasePointer');
 const showModal=segment(main,'function showModal(which){','function closeModal');
 const showMenu=segment(main,'function showMenu(initial="today"){','function stopReading');
@@ -40,7 +41,7 @@ function context(sim,p){
  const node=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id)};
  let focused=null;const screen={running:true,modal:'lesson',change(mode){this.modal=mode==='close'?null:mode;},focusDialog(){calls.focus++;focused='menu-dialog';}};
  const sub=L.getSubject('art'),lesson=sub.lessons[0],label=id=>L.getSubject(id)?.label||'',floorName=id=>W.floorZones.find(q=>q.id===id)?.label||'';
- const ctx=vm.createContext({sim,world:W,player:p,UI,screen,renderer:{setDaylight(v){calls.daylight.push(v)}},current:()=>sim.current(),phase:()=>sim.state.phase,
+ const ctx=vm.createContext({sim,world:W,player:p,UI,screen,meetingDialog:{open:false},roomFilter:SchoolRoomFilter,renderer:{setDaylight(v){calls.daylight.push(v)}},current:()=>sim.current(),phase:()=>sim.state.phase,
   updateSaveStatus(){calls.saveStatus++},floorName:(id=p.getFloor())=>floorName(id),locationText:()=>'',label,$:node,
   learning:{disposeClassroom(){},clear(){}},disposeWorkshop(){},toastTimer:null,clearTimeout(){},releasePointer(){},showScreen(){},syncPlayerInput(){},
   document:{createElement:tag=>new Element(tag)},journalGeneration:1,isJournalOpen:()=>screen.modal==='menu',settings:()=>({autoAdvance:true}),setTravel(){},facultyText:()=>'',setTarget(){},
@@ -56,7 +57,7 @@ function context(sim,p){
   quest:{done:false,stage:'quiz',q:lesson.questions.length,correct:lesson.questions.length},activeLesson:{subject:sub,lesson,direct:true,returnTab:'today'},
   safe:x=>String(x),formatGrade:x=>String(x),button:(label,fn,classes,parent)=>{const b=new Element('button');b.textContent=label;b.onclick=fn;if(parent)parent.append(b);actions.set(label,fn);return b;},focusStage(){},chime(){},toast(){},closeModal(){},finishHomework(){throw Error('not expected')},finishReview(){throw Error('not expected')}
  });
- vm.runInContext(hud,ctx);const oldHUD=ctx.updateHUD;ctx.updateHUD=()=>{calls.huds++;return oldHUD();};
+ vm.runInContext(worldActive,ctx);vm.runInContext(hud,ctx);const oldHUD=ctx.updateHUD;ctx.updateHUD=()=>{calls.huds++;return oldHUD();};
  vm.runInContext(showModal,ctx);vm.runInContext(showMenu,ctx);vm.runInContext(finish,ctx);
  vm.runInContext('function mountAtlasRows(){const c=current(),generation=journalGeneration,m=$("menu-content");'+atlasCode+'}',ctx);
  vm.runInContext('function onImported(result,message){'+importBody+'}',ctx);

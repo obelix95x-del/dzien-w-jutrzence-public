@@ -52,13 +52,16 @@ const golden={
 // the existing stair room. Preserve the prior exact semantic room hash;
 // require the new tag independently, and normalize only that one property.
 assert.equal(SchoolWorld.rooms.find(r=>r.id==='schody-chodzone')?.lighting,'interior');
-// v29 accepts exactly the v28 additions to these four authored records.
-// These hashes were independently compared against the team's c5fb298 tree;
-// the old golden values below still bind every other field and record.
+// v33 preserves every v29 semantic record except the two shared pupil IDs.
+// Cross-parent comparison also proves the full box multiset equals
+// v29 + (v32 minus their common v26 base). Both roof and garden components
+// match v32 byte-for-byte; the 98 authored shape components match v29.
 const sha=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const v28={npcs:{'student-k':'e00c3760400fa7859a0c3b2b9b4841c99946a1786d9196fa2d94ea0e84fd314c','student-bolek':'1366a2764afdd177bb819f56ad60c4515ce2966a26d72566203c1e1c49cfc050'},interactables:{'student-k':'364b3ef0ac1c663e1206e261fec1c3a66d101c98dcd445892046fcbe9ce3b7c1','student-bolek':'a9403a068900561440f48b0a79ced3e7fc110fc26aa89a6e6518273b274d51f6'}};
-for(const [key,actors] of Object.entries(v28))for(const [id,digest] of Object.entries(actors)){
- const records=SchoolWorld[key].filter(x=>x.id===id);assert.equal(records.length,1);assert.equal(sha(records[0]),digest,`${key}/${id}: exact team addition`);
+assert.equal(sha(SchoolWorld.boxes.filter(q=>q.roofArt)),'543432e235eadb59b916eeab97c3582764a521287be175030bde614a1eed479f');
+assert.equal(sha(SchoolWorld.boxes.filter(q=>q.gardenArt)),'58e237d6f49938be04532452a5817ba434d1740a50d64704a989178405136708');
+const pupils={npcs:{'student-k':'e00c3760400fa7859a0c3b2b9b4841c99946a1786d9196fa2d94ea0e84fd314c','student-bolek':'3c4e57302d7c54d5e7ccfd64a4b235c96c0509b1318274717f66f45992d87714'},interactables:{'student-k':'7e43e0e25e08acbe0de3c671162485a6d696f6249e26f3a83c15c767b9d90355','student-bolek':'6f4d328fc9505c056fd116fe889c4d80aa83b1e4f5dc3cd88516b5cbf949c3ea'}};
+for(const [key,actors] of Object.entries(pupils))for(const [id,digest] of Object.entries(actors)){
+ const records=SchoolWorld[key].filter(x=>x.id===id);assert.equal(records.length,1);assert.equal(sha(records[0]),digest,`${key}/${id}: exact merged record`);
 }
 function prior(key){
  if(key==='rooms')return SchoolWorld.rooms.map(r=>{if(r.id!=='schody-chodzone')return r;const {lighting,...room}=r;return room;});
@@ -66,9 +69,9 @@ function prior(key){
   if(n.id!=='student-k')return n;const {snackBreaks,...old}=n;return {...old,name:'Kuba'};
  });
  if(key==='interactables')return SchoolWorld.interactables.filter(x=>x.id!=='student-bolek').map(i=>{
-  if(i.id!=='student-k')return i;return {...i,label:'Porozmawiaj: Kuba',dialogue:i.dialogue.map(d=>({...d,choices:d.choices.filter(c=>c.label!=='Co masz na przekąskę?')}))};
+  if(i.id!=='student-k')return i;return {...i,label:'Porozmawiaj: Kuba',description:'Całkowicie wymyślona postać gry, bez odniesienia do prawdziwego ucznia.',dialogue:i.dialogue.map(d=>({...d,line:'Cześć! Widzimy się na przerwie?',choices:d.choices.filter(c=>c.label!=='Co masz na przekąskę?')}))};
  });
  return SchoolWorld[key];
 }
 for(const [key,expected] of Object.entries(golden))assert.equal(sha(prior(key)),expected,key+' changed outside intentional approved integration');
-console.log('98 authored shapes; 4428 triangles; exact prior world semantics and four v28 record hashes; 34 actors/61 stations.');
+console.log('98 authored shapes; 4428 triangles; exact prior world semantics and four v33 pupil hashes and exact team garden/roof art; 34 actors/61 stations.');

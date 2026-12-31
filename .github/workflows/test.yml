@@ -41,6 +41,11 @@ jobs:
         env:
           QA_FAILURE_ARTIFACTS: ${{ runner.temp }}/jutrzenka-qa-failure
         run: npm run test:browser
+      - name: Verify actual mocked multiplayer and render recovery
+        run: |
+          node tests/multiplayer-ui.cjs --browser-mock
+          node tests/helpers/render-retry.cjs
+          node tests/v33-render-effects.cjs --browser
       - name: Scan settled accessible UI (axe, desktop and touch)
         env:
           QA_FAILURE_ARTIFACTS: ${{ runner.temp }}/jutrzenka-qa-failure

@@ -4,7 +4,7 @@
 (function(global){
 "use strict";
 /** @param {ActivityUIContext} context @returns {ActivityUIController} */
-function createActivities({document,ui,sim,faculty,subj,label,teacherBank,pePhysics,practical,
+function createActivities({document,ui,sim,faculty,subj,label,teacherBank,pePhysics,footballBreak,breakGame,practical,
  prepareActivity,isLessonOpen,showModal,closeModal,showMenu,openLesson,
  updateHUD,chime,toast,readLessonText,stopReading}){
 const {required:$,button,focusStage}=ui.dom(document),{safe}=ui;
@@ -43,6 +43,25 @@ function dispose(){
 }
 function pause(){active?.workshop?.pause?.();}
 function openGym(){
+ const session=begin("gym-menu");if(!session)return;
+ session.host.innerHTML='<div class="eyebrow">SALA GIMNASTYCZNA • PRZERWA</div><h2>Aktywna przerwa</h2><p>Wybierz ćwiczenie. To dobrowolny trening, nie ocena z WF-u.</p><div id="gym-break-choices" class="choices"></div><div class="action-row" id="gym-break-controls"></div>';
+ const choices=$("gym-break-choices");
+ action(session,"Próba Kane’a · fizyka ruchu",openGymPhysics,"choice",choices);
+ action(session,"Rzuty karne · trening celności",()=>openBreakWorkshop("gym"),"choice",choices);
+ action(session,"Wróć na salę",()=>closeModal(),"secondary",$("gym-break-controls"));
+ focusStage(session.host);
+}
+/** @param {"gym"|"playground"} kind */
+function openBreakWorkshop(kind){
+ const module=kind==="gym"?footballBreak:breakGame;
+ if(!module){toast("Trening jest chwilowo niedostępny.");return;}
+ const session=begin(kind);if(!session)return;
+ mountWorkshop(session,module.mount(session.host,{
+  onComplete(){if(!valid(session))return;const receipt=sim.markActivity(kind);updateHUD();chime("correct");return receipt;},
+  onClose(){if(valid(session))closeModal();}
+ }));
+}
+function openGymPhysics(){
  if(!pePhysics?.mount){toast("Warsztat jest jeszcze niedostępny.");return;}
  const opened=begin("gym");if(!opened)return;const session=opened;
  const workshop=pePhysics.mount(session.host,{onComplete:r=>{
@@ -230,7 +249,7 @@ function openPlayground(){
  const seq=[4,7,1,6,3,8,2,5];
  const reset=()=>{next=1;errors=0;status.textContent="Znajdź pole 1.";for(const b of Array.from(tiles.querySelectorAll("button"))){b.disabled=false;b.classList.remove("good");}status.focus({preventScroll:true});};
  for(const value of seq){const b=action(session,String(value),()=>{if(value!==next){errors++;chime("interaction");status.textContent="Szukamy pola "+next+". Spróbuj jeszcze raz.";return;}b.disabled=true;b.classList.add("good");chime("correct");next++;if(next<=8)status.textContent="Świetnie! Teraz pole "+next+".";else{const r=sim.markActivity("playground");status.textContent="Ukończono klasy! "+(errors===0?"Bez pomyłki. ":"Pomyłki: "+errors+". ")+(r?.message||"");updateHUD();}status.focus({preventScroll:true});},"choice",tiles);b.setAttribute("aria-label","Pole "+value);}
- action(session,"Jeszcze raz",reset,"secondary",actions);action(session,"Odpocznij",()=>{const r=sim.markActivity("playground");status.textContent=r?.message||"Odpoczywasz na placu zabaw.";updateHUD();},"primary",actions);action(session,"Wróć na dziedziniec",()=>closeModal(),"secondary",actions);focusStage(host);
+ action(session,"Jeszcze raz",reset,"secondary",actions);action(session,"Kredowe echo · gra pamięciowa",()=>openBreakWorkshop("playground"),"primary",actions);action(session,"Odpocznij",()=>{const r=sim.markActivity("playground");status.textContent=r?.message||"Odpoczywasz na placu zabaw.";updateHUD();},"primary",actions);action(session,"Wróć na dziedziniec",()=>closeModal(),"secondary",actions);focusStage(host);
 }
 return Object.freeze({openGym,openPractical,openCanteen,openDialogue,mountTeacherHelp,openTeacher,openAssembly,openToilet,openWashroom,openDirector,openStaffroom,openPlayground,dispose,pause});
 }

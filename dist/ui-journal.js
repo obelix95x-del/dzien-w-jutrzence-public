@@ -4,7 +4,7 @@
 const UI=global.SchoolUI;
 function createJournal({
  document,sim,world,faculty,lessons,player,renderer,subj,label,facultyText,floorName,phase,current,
- isJournalOpen,saveCodec,confirmSaveReplacement,downloadSave,
+ isJournalOpen,saveCodec,roomFilter,openMeeting,confirmSaveReplacement,downloadSave,
  settings,updateSettings,setTarget,saveProgress,savePose,updateSaveStatus,saveWarnings,
  toast,chime,readLessonText,soundPanel,showMenu,closeModal,showFacade,leaveGame,
  openHomework,openReview,openDirectLesson,showStudyCatalog,openStudyTopic,updateHUD,invalidateScene
@@ -112,7 +112,7 @@ function mount(initial="today"){
  <section role="tabpanel" class="journal-sheet" id="sheet-faculty" aria-labelledby="tab-faculty" tabindex="0">${facultyDirectory()}</section>
  <section role="tabpanel" class="journal-sheet" id="sheet-atlas" aria-labelledby="tab-atlas" tabindex="0"><div id="room-list"></div></section>`;
  const activateTab=setupJournalTabs(initial,key=>{if(key!=="settings")recoveryUI?.invalidate();});updateSaveStatus();
- const teacherShortcuts=$("teacher-shortcuts");if(teacherShortcuts)button("Znajdź chodzącego nauczyciela",()=>{const el=$("room-filter");if(el){activateTab("atlas");el.value="awatar kadry";el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"start"});el.focus({preventScroll:true});}},"primary",teacherShortcuts);
+ const teacherShortcuts=$("teacher-shortcuts");if(teacherShortcuts)button("Znajdź chodzącego nauczyciela",()=>{const el=$("room-filter");if(el){activateTab("atlas");$("room-floor").value="";$("room-category").value="teachers";el.value="awatar kadry";el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"start"});el.focus({preventScroll:true});}},"primary",teacherShortcuts);
  // The suggested task is advisory. Recheck the live selector before changing screens;
  // a detached or hidden journal button must never reopen an old assignment.
  const live=(node,tab)=>generation===journalGeneration&&node.isConnected&&isJournalOpen()&&!$("sheet-"+tab).hidden;
@@ -284,6 +284,7 @@ function mount(initial="today"){
   const atlasToggle=$("atlas-fast-travel");if(atlasToggle)atlasToggle.checked=enabled;
   for(const node of document.querySelectorAll(".atlas-travel"))node.hidden=!enabled;
  }
+ button("Wspólny spacer · beta",openMeeting,"secondary",sessionActions);
  button("Zobacz budynek",showFacade,"secondary",sessionActions);
  button("Ekran pełny",()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>toast("Tryb pełnego ekranu niedostępny."));else document.exitFullscreen?.();},"secondary",displayActions);
  const controlBox=$("control-settings");
@@ -302,7 +303,7 @@ function mount(initial="today"){
   });pendingSaveNotice="";
  }
  button("Powrót do ekranu startowego",()=>{leaveGame();},"secondary",sessionActions);
- const rlist=$("room-list");rlist.innerHTML='<header class="atlas-heading"><h3>Atlas miejsc</h3><p id="atlas-fast-travel-help">Nazwa miejsca wyznacza trasę. Przytrzymaj G lub Prowadź. Tylko dodatkowy przycisk przejścia przenosi postać'+(world.stair?" na tym samym piętrze. Schody pokonujesz pieszo.":".")+'</p></header><div class="atlas-query"><label class="atlas-search">Szukaj miejsca<input id="room-filter" type="search" placeholder="np. matematyka" autocomplete="off"></label><label>Piętro<select id="room-floor"><option value="">Wszystkie</option></select></label><label>Rodzaj<select id="room-category"><option value="">Wszystkie</option><option value="learn">Nauka</option><option value="people">Postacie</option><option value="practice">Warsztaty</option><option value="break">Przerwa</option><option value="campus">Kampus</option></select></label></div><label class="atlas-travel-option"><input id="atlas-fast-travel" type="checkbox" aria-describedby="atlas-fast-travel-help"> Pokaż przyciski szybkiego przejścia</label><div class="atlas-summary"><span id="room-count" role="status"></span><button type="button" id="room-clear" class="secondary" hidden>Wyczyść filtry</button></div><div id="room-rows"></div>';
+ const rlist=$("room-list");rlist.innerHTML='<header class="atlas-heading"><h3>Atlas miejsc</h3><p id="atlas-fast-travel-help">Nazwa miejsca wyznacza trasę. Przytrzymaj G lub Prowadź. Tylko dodatkowy przycisk przejścia przenosi postać'+(world.stair?" na tym samym piętrze. Schody pokonujesz pieszo.":".")+'</p></header><div class="atlas-query"><label class="atlas-search">Szukaj miejsca<input id="room-filter" type="search" placeholder="np. matematyka, rzuty karne" autocomplete="off"></label><label>Piętro<select id="room-floor"><option value="">Wszystkie</option></select></label><label>Rodzaj<select id="room-category"><option value="">Wszystkie</option><option value="learn">Nauka</option><option value="people">Postacie</option><option value="teachers">Tylko nauczyciele</option><option value="lessons">Tylko sale lekcyjne</option><option value="practice">Warsztaty</option><option value="break">Przerwa</option><option value="campus">Kampus</option></select></label></div><label class="atlas-travel-option"><input id="atlas-fast-travel" type="checkbox" aria-describedby="atlas-fast-travel-help"> Pokaż przyciski szybkiego przejścia</label><div class="atlas-summary"><span id="room-count" role="status"></span><button type="button" id="room-clear" class="secondary" hidden>Wyczyść filtry</button></div><div id="room-rows"></div>';
  const atlasToggle=$("atlas-fast-travel");atlasToggle.checked=settings().autoAdvance;atlasToggle.addEventListener("change",()=>setTravel(atlasToggle.checked));
  const search=$("room-filter"),rowsEl=$("room-rows"),floorFilter=$("room-floor"),categoryFilter=$("room-category");
  const objective=sim.state.mode==="school"&&phase()==="lesson"?world.interactables.find(item=>item.kind==="lesson"&&item.subject===c?.subject):null;
@@ -316,7 +317,14 @@ function mount(initial="today"){
  const norm=UI.normalize;
  function filterRooms(){
   const text=search.value,floor=floorFilter.value,category=categoryFilter.value;let count=0;
-  for(const row of rowsEl.children){const match=UI.matchesRoom(row.dataset,{text,floor,category});row.hidden=!match;if(match)count++;}
+  for(const row of rowsEl.children){
+   const data=row.dataset;
+   // The atlas uses live destinations; the team's directory adds aliases, multi-token
+   // searches and overlapping activity roles (a gym is both practice and a break).
+   const teamCategory={teachers:"teachers",lessons:"lessons",break:"breaks",campus:"places"}[category];
+   const categoryOK=!category||data.category===category||!!teamCategory&&roomFilter.match(data,{category:teamCategory});
+   const match=categoryOK&&roomFilter.match(data,{query:text,floor:floor||"all"});row.hidden=!match;if(match)count++;
+  }
   $("room-count").textContent=count?"Widoczne miejsca: "+count+" / "+rowsEl.childElementCount:"Brak pasujących miejsc. Spróbuj innych filtrów.";
   $("room-clear").hidden=!text.trim()&&!floor&&!category;
  }
@@ -329,7 +337,7 @@ function mount(initial="today"){
  }
  for(const {item,dest} of atlasRows){
   const row=document.createElement("div");row.className="action-row"+(item.kind==="teacher"?" teacher-row":"");
-  const floor=dest.floor??item.floor??0,badge=document.createElement("span");badge.className="floor-badge";badge.textContent=floorName(floor);row.append(badge);row.dataset.floor=String(floor);row.dataset.category=UI.atlasCategory(item.kind);
+  const floor=dest.floor??item.floor??0,badge=document.createElement("span");badge.className="floor-badge";badge.textContent=floorName(floor);row.append(badge);row.dataset.floor=String(floor);row.dataset.kind=item.kind;row.dataset.category=UI.atlasCategory(item.kind);
   if(item.id===objective?.id){row.classList.add("atlas-objective");const goal=document.createElement("small");goal.className="atlas-objective-label";goal.textContent="Aktualna lekcja";row.append(goal);}
   row.dataset.search=norm([item.label,item.subject,label(item.subject),floorName(floor),facultyText(item.subject),item.staffName,item.kind==="teacher"?"awatar kadry nauczyciel":null,item.subjects?.map(label).join(", "),item.kind==="director"?"Dyrektor Alfa dyrektor dyrekcja":null,item.activitySlug,item.description].filter(Boolean).join(" "));
   const live=control=>generation===journalGeneration&&control.isConnected&&m.isConnected&&m.contains(control)&&isJournalOpen()&&!$("sheet-atlas").hidden;

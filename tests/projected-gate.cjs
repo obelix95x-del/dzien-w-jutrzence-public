@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');global.window=global;for(const f of ['faculty','world','render-projection-proof','render-visibility'])require('../dist/'+f+'.js');
 const world=SchoolWorld,P=SchoolProjectedVisibility,V=SchoolRenderVisibility,gate=P.create(world),map=world.physical;assert(gate);
-let boxes=0;for(const b of world.boxes){assert(gate.staticBox(b,map(b)),JSON.stringify(b));boxes++;}assert.equal(boxes,5257);
+let boxes=0;for(const b of world.boxes){assert(gate.staticBox(b,map(b)),JSON.stringify(b));boxes++;}assert.equal(boxes,5268);
 const lower={x:0,y:1.65,z:13,yaw:0,pitch:0,floor:0,renderStanding:true},upper={x:43,y:5.55,z:15,yaw:0,pitch:0,floor:1,renderStanding:true};
 assert(gate.camera(lower,map(lower)));assert(gate.camera(upper,map(upper)));
 for(const p of [{...lower,renderStanding:false},{...lower,renderStanding:undefined},{...lower,pose:'jumping'},{...lower,crouching:true},{...lower,seated:true},{...lower,y:1.19},{...lower,y:2.1},{...lower,floor:undefined},{...lower,floor:2,x:72,y:3.60,z:37.45},{...lower,z:33.5},{...upper,z:40.95},{...upper,x:0}, {...upper,pitch:undefined}])assert(!gate.camera(p,map(p)),JSON.stringify(p));

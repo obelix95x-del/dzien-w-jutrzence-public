@@ -85,7 +85,7 @@ for(const box of boxes){
  else tris+=isFoliage(box)?14*8*2:12;
 }
 assert.equal(shapeCount,98);
-assert.equal(boxes.length,5257,'exact selected art plus incoming stacked wing/stairs');
+assert.equal(boxes.length,5268,'exact selected art plus incoming stacked wing/stairs');
 // v16-relative cap was 73,652 ×1.08 =79,544.16; measured selected v19
 // baseline 79,336. The reviewed v21 cabinet/science tranche adds exactly
 // 1,316 raw triangles (1.659%), with no extra foliage, blocker or sign.
@@ -94,6 +94,6 @@ assert.equal(boxes.length,5257,'exact selected art plus incoming stacked wing/st
 // The new upstream occupied floor/stair wing is a semantic expansion,
 // not the v22 art-only tranche: deliberately rebaseline exact incoming
 // geometry (v22 80,652 → merged 89,020). No gratuitous extra triangles.
-assert.equal(tris,89020,'exact incoming stacked-world raw topology');
+assert.equal(tris,89152,'89,020 prior triangles plus 11 net boxes × 12 triangles');
 assert.equal(signs.length,219,'exact incoming new upper/stair signage slots');
 console.log(JSON.stringify({desks:desks.length,mounts:mounts.length,pots:pots.length,labelPairs:pairs.length,visualBoxes:boxes.length,signs:signs.length,foliage:green.length,rawBalancedTriangles:tris,authoredShapes:shapeCount}));

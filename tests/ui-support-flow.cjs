@@ -107,9 +107,13 @@ module.exports = async function supportFlow({page}) {
   await tap(button('Zakończ rozmowę'));
   await quickMove('Bolek','Porozmawiaj: Bolek');
   assert.equal(await page.evaluate(()=>SchoolGame.player.getNear()?.id),'student-bolek');
-  await interact();assert.equal(await id('dialogue-choices').locator('button').count(),3);
+  await interact();assert.equal(await id('dialogue-choices').locator('button').count(),5);
+  for(const name of ['Opowiedz o swoim stylu','Co robicie na kole?','Do zobaczenia!','Uważaj na kieszeń!','Pogadajmy o finansach'])assert(await button(name).isVisible());
   await tap(button('Co robicie na kole?'));
   assert.match(await id('dialogue-lines').innerText(),/planować budżet/);
+  await tap(button('Zakończ rozmowę'));
+  await quickMove('Bolek','Porozmawiaj: Bolek');await interact();await tap(button('Pogadajmy o finansach'));
+  assert.match(await id('dialogue-lines').innerText(),/Planowanie wydatków i oszczędzanie/);
   await tap(button('Zakończ rozmowę'));
   const postDialogue=await stats();assert.equal(postDialogue.grades,1);assert.equal(postDialogue.breaks,1);
   await page.reload();await id('continue-btn').waitFor({state:'visible'});await tap(id('continue-btn'));

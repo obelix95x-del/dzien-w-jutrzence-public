@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html lang="pl" data-multiplayer="public" data-release="33">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -10,7 +10,9 @@
 <link rel="stylesheet" href="ui-journal.css">
 <link rel="stylesheet" href="ui-learning.css">
 <link rel="stylesheet" href="ui-hud.css">
-<script defer src="faculty.js"></script><script defer src="world.js"></script><script defer src="character-profiles.js"></script><script defer src="face-material.js"></script><script defer src="character-head.js"></script><script defer src="character-body.js"></script><script defer src="art-assets.js"></script><script defer src="render-lighting.js"></script><script defer src="render-pacer.js"></script><script defer src="render-visibility.js"></script><script defer src="render-projection-proof.js"></script><script defer src="renderer.js"></script><script defer src="character-gallery.js"></script><script defer src="movement-core.js"></script><script defer src="navigation-geometry.js"></script><script defer src="navigation-baked.js"></script><script defer src="navigation-planner.js"></script><script defer src="player.js"></script><script defer src="lessons.js"></script><script defer src="classroom.js"></script><script defer src="classroom-clock.js"></script><script defer src="teacher-help.js"></script><script defer src="sim-domain.js"></script><script defer src="sim-codec.js"></script><script defer src="sim-storage.js"></script><script defer src="sim-selectors.js"></script><script defer src="sim.js"></script><script defer src="audio.js"></script><script defer src="pe-physics.js"></script><script defer src="activities.js"></script><script defer src="ui-core.js"></script><script defer src="ui-shell.js"></script><script defer src="ui-save-recovery.js"></script><script defer src="ui-journal.js"></script><script defer src="quiz-session.js"></script><script defer src="ui-learning.js"></script><script defer src="ui-activities.js"></script><script defer src="main.js"></script>
+<link rel="stylesheet" href="break-game.css">
+<link rel="stylesheet" href="football-break.css">
+<script defer src="faculty.js"></script><script defer src="world.js"></script><script defer src="character-profiles.js"></script><script defer src="face-material.js"></script><script defer src="character-head.js"></script><script defer src="character-body.js"></script><script defer src="art-assets.js"></script><script defer src="render-lighting.js"></script><script defer src="render-pacer.js"></script><script defer src="render-visibility.js"></script><script defer src="render-projection-proof.js"></script><script defer src="renderer.js"></script><script defer src="character-gallery.js"></script><script defer src="movement-core.js"></script><script defer src="navigation-geometry.js"></script><script defer src="navigation-baked.js"></script><script defer src="navigation-planner.js"></script><script defer src="player.js"></script><script defer src="lessons.js"></script><script defer src="classroom.js"></script><script defer src="classroom-clock.js"></script><script defer src="teacher-help.js"></script><script defer src="sim-domain.js"></script><script defer src="sim-codec.js"></script><script defer src="sim-storage.js"></script><script defer src="sim-selectors.js"></script><script defer src="sim.js"></script><script defer src="audio.js"></script><script defer src="pe-physics.js"></script><script defer src="activities.js"></script><script defer src="multiplayer.js"></script><script defer src="multiplayer-relay.js"></script><script defer src="frame-policy.js"></script><script defer src="break-game.js"></script><script defer src="room-filter.js"></script><script defer src="football-break.js"></script><script defer src="ui-core.js"></script><script defer src="ui-shell.js"></script><script defer src="ui-save-recovery.js"></script><script defer src="ui-journal.js"></script><script defer src="quiz-session.js"></script><script defer src="ui-learning.js"></script><script defer src="ui-activities.js"></script><script defer src="main.js"></script>
 </head>
 <body>
 <svg class="symbol-set" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -22,6 +24,7 @@
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M5 17h14l-2-3V10a5 5 0 0 0-10 0v4zM10 20c1.2 1 2.8 1 4 0M12 3v2"/></symbol>
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M18.5 10c0 4.8-6.5 11-6.5 11S5.5 14.8 5.5 10a6.5 6.5 0 1 1 13 0z"/><circle cx="12" cy="10" r="2"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-pair" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m1-14a3 3 0 0 1 0 6m2 2c2 1 3 3 3 6"/></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></symbol>
 <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 20 4.5-1.1L20 7.4l-3.5-3.5L5.1 15.4zM13.8 6.6l3.5 3.5"/></symbol>
 <symbol id="i-note" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18m3-12h4m-4 4h3"/></symbol>
@@ -47,13 +50,14 @@
 <button id="study-start-btn" type="button" class="secondary" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg> Trening bez ocen</button>
 <a id="designer-link" class="secondary" href="projektant.html" target="_blank" rel="noopener">Projektant fikcyjnej sali <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
 
+<button id="mp-open" type="button" class="secondary mp-entry" aria-haspopup="dialog"><svg class="icon"><use href="#i-pair"/></svg> Graj ze znajomym · beta</button>
 </div>
 <div class="controls-note"><div class="desktop-keys"><kbd>W A S D</kbd> ruch <span>·</span> <kbd>E</kbd> interakcja <span>·</span> <kbd>Spacja</kbd> skok <span>·</span> <kbd>C</kbd> / <kbd>Ctrl</kbd> kucanie <span>·</span> <kbd>F</kbd> siadanie / wstawanie <span>·</span> <kbd>M</kbd> atlas</div><div class="touch-keys">Lewy kciuk: ruch <span>·</span> prawy: rozglądanie</div></div>
 </section>
 <figure class="school-print">
 <div class="plate-meta"><span><i></i> ATLAS JUTRZENKI</span><span>PLANSZA NR 01</span></div>
 <svg class="school-art" viewBox="0 0 600 403" role="img" aria-labelledby="illustration-title" xmlns="http://www.w3.org/2000/svg">
-<title id="illustration-title">Ilustracja wymyślonego budynku szkoły</title>
+<title id="illustration-title">Ilustracja wymyślonego budynku szkoły z grafitowym dachem</title>
 <defs>
 <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#698b80" stroke-width=".6" opacity=".21"/></pattern>
 <pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#435e50" opacity=".36"/></pattern>
@@ -73,8 +77,8 @@
 <!-- Taller wing; cream stucco and restrained brick-pink accents. -->
 <path d="M303 126 435 145 435 292 303 280Z" fill="#efe6d3" stroke="#797568" stroke-width="2"/>
 <path d="M435 145 524 126 524 269 435 292Z" fill="#cfc1ad" stroke="#797568" stroke-width="2"/>
-<path d="M295 123 423 104 533 119 526 130 435 152 297 133Z" fill="#695248" stroke="#51433b" stroke-width="2.2"/>
-<path d="M423 104 435 152 533 119" fill="#7f6357" stroke="#51433b" stroke-width="1.7"/>
+<path d="M295 123 423 104 533 119 526 130 435 152 297 133Z" fill="#53616a" stroke="#41494f" stroke-width="2.2"/>
+<path d="M423 104 435 152 533 119" fill="#6d7b85" stroke="#41494f" stroke-width="1.7"/>
 <g fill="#c99d8e" opacity=".86"><path d="M309 170 427 186 427 213 309 197Z"/><path d="M309 226 427 242 427 270 309 254Z"/></g>
 <g transform="translate(320 161) skewY(8) scale(.80 .92)"><use href="#window"/><use href="#window" x="36"/><use href="#window" x="72"/><use href="#window" x="108"/></g>
 <g transform="translate(320 217) skewY(8) scale(.80 .92)"><use href="#window"/><use href="#window" x="36"/><use href="#window" x="72"/><use href="#window" x="108"/></g>
@@ -82,15 +86,15 @@
 <g transform="translate(446 218) skewY(-12) scale(.82 .9)"><use href="#window"/><use href="#window" x="36"/><use href="#window" x="67"/></g>
 <!-- Lower, sloping-roof wing uses a different, invented arrangement of doors and windows. -->
 <path d="M78 207 287 192 329 205 329 295 78 310Z" fill="#f3e8d7" stroke="#82796b" stroke-width="2"/>
-<path d="M78 207 119 167 299 153 329 205 287 192Z" fill="#80645c" stroke="#574940" stroke-width="2.2"/>
-<path d="M119 167 299 153 287 192 78 207Z" fill="#70544d" stroke="#574940" stroke-width="1.3"/>
-<g stroke="#594a40" stroke-width="1.05" opacity=".55"><path d="m123 168-40 38m65-40-32 35m57-37-26 35m57-38-25 34m58-36-25 32m53-34-23 32m48-33-10 33"/></g>
+<path d="M78 207 119 167 299 153 329 205 287 192Z" fill="#65737c" stroke="#414a50" stroke-width="2.2"/>
+<path d="M119 167 299 153 287 192 78 207Z" fill="#505e66" stroke="#414a50" stroke-width="1.3"/>
+<g stroke="#7b8a92" stroke-width="1.05" opacity=".55"><path d="m123 168-40 38m65-40-32 35m57-37-26 35m57-38-25 34m58-36-25 32m53-34-23 32m48-33-10 33"/></g>
 <path d="M83 250 319 236 319 274 83 288Z" fill="#cba294" opacity=".87"/>
 <g transform="translate(92 236) skewY(-3.6) scale(1.05 1.1)"><use href="#window"/><use href="#window" x="40"/><use href="#window" x="80"/><use href="#window" x="120"/><use href="#window" x="160"/></g>
 <path d="M78 300 329 285 329 295 78 310Z" fill="#b9a093" stroke="#8c7c70" stroke-width="1.2"/>
 <!-- Distinct gable motif, with fictional decorative plaque in place of exact entrance geometry. -->
 <path d="M219 200 253 161 288 198 288 282 219 288Z" fill="#f1e7d2" stroke="#85776b" stroke-width="1.8"/>
-<path d="m214 201 39-45 41 42-5 5-36-36-32 39z" fill="#654d46" stroke="#53453e" stroke-width="1.6"/>
+<path d="m214 201 39-45 41 42-5 5-36-36-32 39z" fill="#46545d" stroke="#414b53" stroke-width="1.6"/>
 <path d="M241 217h27v21h-27z" fill="#95b0c7"/>
 <g transform="translate(243 204) scale(.82 .86)"><use href="#window"/></g>
 <path d="m228 242 50-2 0 17-50 2z" fill="#4b6982" stroke="#3d5c74" stroke-width="1.5"/>
@@ -107,7 +111,7 @@
 <button id="facade-btn" type="button" class="secondary"><svg class="icon"><use href="#i-compass"/></svg> Zobacz budynek</button></div>
 </figure>
 </div>
-<footer class="start-footer"><span><i></i> 16 PRZEDMIOTÓW · 46 LEKCJI</span><p>Wszystkie postacie, miejsca i plany są wymyślone. Gra działa offline. Postęp jest zapisywany w tej przeglądarce, gdy jej pamięć jest dostępna.</p></footer>
+<footer class="start-footer"><span><i></i> 16 PRZEDMIOTÓW · 46 LEKCJI</span><p>Wszystkie postacie, miejsca i plany są wymyślone. W grze solo nie potrzebujesz internetu. Postęp jest zapisywany w tej przeglądarce, gdy jej pamięć jest dostępna.</p></footer>
 </div>
 </main>
 <div id="game-stage" role="region" aria-label="Świat gry 3D">
@@ -115,7 +119,7 @@
 <div id="hud" hidden role="group" aria-label="Informacje o grze">
 <div class="hud-strip"><div class="hud-context"><span class="hud-emblem" aria-hidden="true"><svg class="icon"><use href="#i-sun"/></svg></span><div class="hud-where"><small><span id="day-label">Dzień 1</span> <span aria-hidden="true">·</span> <span id="time-label">08:00</span></small><strong><span id="floor-label">Parter</span><span aria-hidden="true"> · </span><span id="location-label">Dziedziniec</span></strong></div></div><div class="hud-points" id="xp-label">0 XP</div><button id="menu-btn" class="hud-menu" type="button" aria-label="Dziennik ucznia" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-note"/></svg><span>Dziennik</span></button></div>
 <div class="hud-wayfinding"><button type="button" id="atlas-btn" class="goal-chip" aria-haspopup="dialog" aria-describedby="atlas-instruction" title="Otwórz atlas miejsc (M)"><span class="route-disc" aria-hidden="true"><svg id="route-compass" class="icon"><use href="#i-compass"/></svg><svg id="route-arrow" class="icon" hidden><use href="#i-heading"/></svg></span><span class="goal-copy"><small id="goal-kicker">ATLAS MIEJSC</small><span id="goal-label">Wejdź do szkoły.</span><span id="route-detail"></span></span><span class="atlas-link">Atlas<svg class="icon atlas-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></span></button><span id="atlas-instruction" hidden>Otwórz atlas miejsc. Skrót klawiszowy M.</span>
-<div class="hud-notices"><span id="hud-save-status" class="hud-save-status" role="status" hidden></span><span id="render-status" class="hud-render-status" role="status" hidden></span></div></div>
+<div class="hud-notices"><button hidden id="mp-hud" type="button" aria-haspopup="dialog">Znajomy</button><span id="hud-save-status" class="hud-save-status" role="status" hidden></span><span id="render-status" class="hud-render-status" role="status" hidden></span></div></div>
 <div class="crosshair" aria-hidden="true"></div>
 </div>
 <div id="interact-hint" hidden><button id="interact-btn" class="interact" type="button"><kbd aria-hidden="true">E</kbd> <span>Interakcja</span></button></div>
@@ -129,6 +133,23 @@
 <div id="lesson-modal" role="dialog" aria-modal="true" aria-labelledby="lesson-title" tabindex="-1" hidden>
 <section class="modal-paper"><header class="paper-header"><div><p class="kicker">JUTRZENKA / KLASA VIII</p><h2 id="lesson-title">Zeszyt lekcyjny</h2></div><button id="close-lesson" type="button" class="close-x" aria-label="Zamknij zeszyt"><svg class="icon"><use href="#i-close"/></svg></button></header><p class="save-status lesson-save-status" id="lesson-save-status" role="status" hidden></p><div class="paper-body" id="lesson-content"></div></section>
 </div>
+<dialog id="mp-dialog" class="mp-dialog" aria-labelledby="mp-title">
+<div class="mp-wrap"><header class="mp-head"><div><p class="kicker"><svg class="icon"><use href="#i-pair"/></svg> POKÓJ Z KODEM · 2 OSOBY</p><h2 id="mp-title">Wspólny spacer <small class="mp-beta">BETA</small></h2></div><button id="mp-close" class="close-x" type="button" aria-label="Zamknij okno wspólnej gry"><svg class="icon"><use href="#i-close"/></svg></button></header>
+<p class="mp-lead">Eksperymentalny wspólny spacer dla dwóch osób. Lekcje, oceny i zapis zostają osobne.</p>
+<div id="mp-state" role="status" aria-live="polite"></div><p id="mp-message" role="status" hidden></p>
+<div id="mp-public-link" hidden><a id="mp-public-url" class="secondary" href="https://obelix95x-del.github.io/dzien-w-jutrzence-public/" target="_blank" rel="noopener noreferrer">Otwórz publiczną grę ze znajomym ↗</a></div>
+<section id="mp-setup">
+<label id="mp-transport-box" class="mp-mode" hidden>Sposób połączenia
+<select id="mp-transport"><option value="relay">Krótki kod · przez internet</option><option value="direct">Bezpośrednie połączenie (WebRTC)</option></select></label>
+<p id="mp-relay-help" class="mp-aside" hidden>Utwórz pokój i przekaż krótki kod zaufanemu znajomemu. Po wybraniu „Zaproś znajomego” lub „Dołącz do pokoju” serwer pozna Twój adres IP i będzie przekazywać położenie Twojej postaci. Nie wysyłamy ocen ani dziennika.</p>
+<div id="mp-direct-settings"><label class="mp-internet"><input type="checkbox" id="mp-net"> Łączymy się z różnych sieci</label>
+<p class="mp-aside">W jednej sieci Wi-Fi zostaw opcję wyłączoną. W różnych sieciach zaznaczcie ją oboje: gra zapyta serwer Cloudflare o adres do bezpośredniego połączenia. Gdy połączenie się nie uda, spróbujcie ponownie w tej samej sieci Wi-Fi lub wróćcie do gry solo.</p></div>
+<div id="mp-choose" class="mp-actions"><button type="button" class="primary" id="mp-host">Zaproś znajomego</button><button type="button" class="secondary" id="mp-join">Mam zaproszenie</button></div></section>
+<div id="mp-output-box" class="mp-field" hidden><label for="mp-output" id="mp-output-label">Twój kod</label><textarea id="mp-output" rows="2" readonly spellcheck="false" aria-describedby="mp-output-help"></textarea><p id="mp-output-help"></p><button id="mp-copy" type="button" class="secondary">Kopiuj kod</button></div>
+<div id="mp-input-box" class="mp-field" hidden><label for="mp-input" id="mp-input-label">Kod od znajomego</label><textarea id="mp-input" rows="3" maxlength="65536" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Wklej kod od znajomego"></textarea><button type="button" class="primary" id="mp-apply">Połącz</button></div>
+<div class="mp-actions"><button hidden type="button" id="mp-play" class="primary">Wejdź do wspólnej gry</button><button hidden type="button" id="mp-reset" class="secondary">Anuluj</button></div>
+<footer class="mp-foot">Bez kont, czatu, mikrofonu i kamery. Wymień kody prywatnie, tylko z zaufaną osobą. W trybie bezpośrednim adres IP może być widoczny dla drugiego gracza. Nie publikuj kodów.</footer></div>
+</dialog>
 <dialog id="character-gallery" class="character-gallery" aria-labelledby="gallery-title">
 <div class="gallery-head"><div><p class="kicker">JUTRZENKA / STUDIO POSTACI</p><h2 id="gallery-title">Galeria postaci 3D</h2></div><button id="gallery-close" type="button" class="close-x" aria-label="Zamknij galerię"><svg class="icon"><use href="#i-close"/></svg></button></div>
 <p class="gallery-note">To są indywidualne, fikcyjne awatary z gry, a nie odtworzone wizerunki prawdziwych osób.</p>

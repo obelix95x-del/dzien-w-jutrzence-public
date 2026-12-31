@@ -65,6 +65,7 @@ async function checkScreens(browser,url,width,height,touch){
     assert.equal(await p.evaluate(()=>axe.version),require('axe-core/package.json').version);
     const scan=state=>{currentState=state;return scanScreen(p,width,height,state);};
     await scan('home');
+    await click(id('mp-open'));await id('mp-dialog').waitFor({state:'visible'});await scan('multiplayer-preview');await click(id('mp-close'));
     await click(id('character-gallery-btn'));await id('gallery-stage').locator('canvas').waitFor({state:'visible'});
     assert.equal(await id('gallery-person').locator('option').count(),34,'Merged cast: all 33 previous actors plus Bolek');
     assert.equal(await id('gallery-person').getByRole('option',{name:'Bolek',exact:true}).count(),1);
@@ -150,12 +151,12 @@ async function extraScreenContext(browser,url,width,height,touch,setup,exercise)
       if(request===url||request.startsWith('data:')||request.startsWith('blob:'))return route.continue();
       external.push(request);return route.abort();
     });
-    if(setup)await setup(ctx);
+    const releaseSetup=setup?await setup(ctx):null;
     p=await ctx.newPage();p.setDefaultTimeout(45000);
     p.on('pageerror',e=>errors.push(String(e)));
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
     p.on('requestfailed',r=>errors.push(`${r.url()}: ${r.failure()?.errorText}`));
-    await p.goto(url);await p.waitForFunction(()=>window.SchoolGame?.renderer?.mode);
+    await p.goto(url);if(typeof releaseSetup==='function')await releaseSetup();await p.waitForFunction(()=>window.SchoolGame?.renderer?.mode);
     assert.match(await p.evaluate(()=>SchoolGame.renderer.mode),/^Canvas/);
     await p.addScriptTag({path:axeSource});assert.equal(await p.evaluate(()=>axe.version),require('axe-core/package.json').version);
     const id=name=>p.locator('#'+name),btn=name=>p.getByRole('button',{name,exact:true}),click=l=>touch?l.tap():l.click(),scan=state=>{currentState=state;return scanScreen(p,width,height,state);};
@@ -176,8 +177,16 @@ async function checkExtraScreens(browser,url,width,height,touch){
     await click(btn('Szukaj w banku odpowiedzi'));await id('teacher-choice').locator('.teacher-suggestions button').first().waitFor({state:'visible'});
     await scan('teacher-suggestions');await click(id('teacher-choice').locator('.teacher-suggestions button').first());
     await scan('teacher-response');await click(id('close-lesson'));await id('lesson-modal').waitFor({state:'hidden'});
-    await enter('Przerwa na rozruch','Przerwa na rozruch','szatnia-klub');await click(btn('B. 2 m/s w lewo'));
+    await enter('Przerwa na rozruch','Przerwa na rozruch','szatnia-klub');await scan('gym-picker');
+    await click(btn('Próba Kane’a · fizyka ruchu'));await click(btn('B. 2 m/s w lewo'));
     await btn('Uruchom animację').waitFor({state:'visible'});await scan('gym-choice');
+    await click(btn('Wróć do szkoły'));await id('lesson-modal').waitFor({state:'hidden'});
+    await enter('karne piłka','Przerwa na rozruch','szatnia-klub');await click(btn('Rzuty karne · trening celności'));
+    await p.locator('.sf-cell').first().waitFor({state:'visible'});await scan('penalty-aim');
+    await click(p.locator('.sf-cell').first());await click(p.locator('.sf-shoot'));await scan('penalty-result');
+    await click(p.locator('.sf-exit'));await id('lesson-modal').waitFor({state:'hidden'});
+    await enter('kredowe echo','Plac zabaw (w grze)','playground');await click(btn('Kredowe echo · gra pamięciowa'));
+    await scan('echo-study');await click(btn('Zakryj wzór i zagraj'));await scan('echo-play');
   });
   const current='\ud800broken\x00\udc00';
   const legacy=JSON.stringify({version:1,day:1,grades:[{day:1,subject:'math',lessonId:'historical-fictional-topic',correct:1,total:2}]});
@@ -209,7 +218,7 @@ async function checkExtraScreens(browser,url,width,height,touch){
     browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true,args:['--disable-webgl','--mute-audio']});
     version=browser.version();diagnosticVersion=version;console.log(`Chromium ${version}; axe-core ${require('axe-core/package.json').version}; local offline bundle`);
     for(const [w,h,touch] of viewports){await checkScreens(browser,url,w,h,touch);await checkExtraScreens(browser,url,w,h,touch);}
-    assert.equal(records.length,68,'Expected all 34 screens including stacked Atlas/HUD in both viewports');
+    assert.equal(records.length,80,'Expected all 40 screens including team minigames and multiplayer preview in both viewports');
     assert.deepEqual(errors,[],'Page/console/request errors during audit');assert.deepEqual(external,[],'Unexpected external request');
     const significant=records.flatMap(s=>s.violations.filter(v=>v.impact==='critical'||v.impact==='serious').map(v=>({viewport:s.viewport,state:s.state,id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.summary}))})));
     if(significant.length){

@@ -27,14 +27,16 @@ const document=new Element();document.createElement=tag=>new Element(tag);docume
 const window=new Element();window.matchMedia=()=>media;window.SchoolWorld={npcs:actors};window.SchoolRenderer={create(){return {setDaylight(){},resize(){},setReducedMotion(value){motions.push(value);},render(cam,p,t){frames.push({cam,p:p[0],t});},dispose(){dispose++;}};}};
 vm.runInNewContext(script,{window,SchoolRenderer:window.SchoolRenderer,performance:{now:()=>now},document,requestAnimationFrame:fn=>{assert.equal(pending,null,"only one RAF may be pending");pending=fn;return ++token;},cancelAnimationFrame:()=>{pending=null;}});
 const cash=find(controls,x=>x.id==="gallery-cash"),status=find(controls,x=>x.id==="gallery-cash-status"),snack=find(controls,x=>x.id==="gallery-snack"),select=ids["gallery-person"],zoom=ids["gallery-zoom"];
-assert.ok(cash&&status&&snack);assert.equal(cash.parentElement.hidden,true);assert.equal(cash.disabled,true);
-function tick(ms=100){assert.ok(pending);const fn=pending;pending=null;now+=ms;fn(now);return frames.at(-1);}
+const mode=find(controls,x=>x.id==="gallery-cash-mode");assert(mode&&mode.disabled);assert.deepEqual(mode.children.map(o=>o.value),["air","floor"]);assert.ok(cash&&status&&snack);assert.equal(cash.parentElement.hidden,true);assert.equal(cash.disabled,true);
+function tick(ms=100,rafSkew=0){assert.ok(pending);const fn=pending;pending=null;now+=ms;fn(now+rafSkew);return frames.at(-1);}
 function active(){const out=tick();assert.equal(out.p.id,"b");assert.equal(out.p.fictionalCash,true);assert.equal(out.p.cashDemo,true);assert.ok(out.p.cashTime>0);assert.equal(out.p.snackDemo,false);assert.equal(out.p.walkBlend,0);assert.equal(motions.at(-1),false);return out;}
-function idle(out){assert.equal(out.p.fictionalCash,false);assert.equal(out.p.cashDemo,false);assert.equal(out.p.cashTime,0);}
+function idle(out){assert.equal(out.p.fictionalCash,false);assert.equal(out.p.cashDemo,false);assert(!out.p.cashTrailDemo);assert.equal(out.p.cashTime,0);}
 ids["character-gallery-btn"].emit("click");idle(tick());assert.equal(pending,null);
 cash.emit("click");idle(tick());assert.equal(pending,null,"hidden control cannot enable feature");
 select.value="1";select.emit("change");idle(tick());assert.equal(cash.parentElement.hidden,false);assert.equal(cash.disabled,false);
 cash.emit("click");const start=active();assert.equal(cash["aria-pressed"],"true");assert.equal(zoom.value,"full");assert.ok(start.cam.z<-1.9);assert.ok(active().p.cashTime>start.p.cashTime);
+assert.equal(start.p.cashTrailDemo,false);assert(!mode.disabled);now+=20;mode.value="floor";mode.emit("change");const firstFloor=tick(1,-3.25);assert.equal(firstFloor.p.cashTime,0);
+const grounded=active();assert(Math.abs(grounded.p.cashTime-(grounded.t-firstFloor.t))<1e-10,"ground preview and studio clocks share the action epoch");assert.equal(grounded.p.cashTrailDemo,true);assert(grounded.p.cashTime<start.p.cashTime+.01);
 document.hidden=true;document.emit("visibilitychange");assert.equal(pending,null);now+=20000;document.hidden=false;document.emit("visibilitychange");assert.ok(active().p.cashTime<1);
 media.matches=true;media.emit("change");const still=tick();assert.equal(still.p.cashDemo,true);assert.equal(still.p.cashTime,0);assert.equal(motions.at(-1),true);assert.equal(pending,null);assert.match(status.textContent,/wstrzymana/);
 media.matches=false;media.emit("change");active();
@@ -44,7 +46,7 @@ ids["gallery-walk"].emit("click");frame=tick();idle(frame);assert.equal(frame.p.
 select.value="0";select.emit("change");idle(tick());assert.equal(pending,null);assert.equal(cash.parentElement.hidden,true);assert.equal(cash["aria-pressed"],"false");cash.emit("click");idle(tick());assert.equal(pending,null);
 select.value="1";select.emit("change");idle(tick());cash.emit("click");active();cash.emit("click");idle(tick());assert.equal(pending,null);assert.equal(zoom.value,"snack","stopping restores previous camera");
 cash.emit("click");active();ids["gallery-stage"].emit("keydown",{key:"Home",preventDefault(){}});idle(tick());assert.equal(zoom.value,"portrait");assert.equal(pending,null);cash.emit("click");active();
-ids["gallery-close"].emit("click");assert.equal(pending,null);assert.equal(dispose,1);assert.equal(zoom.value,"portrait");ids["character-gallery-btn"].emit("click");idle(tick());assert.equal(pending,null);assert.equal(cash["aria-pressed"],"false");
+ids["gallery-close"].emit("click");assert.equal(pending,null);assert.equal(dispose,1);assert.equal(zoom.value,"portrait");ids["character-gallery-btn"].emit("click");idle(tick());assert.equal(pending,null);assert.equal(cash["aria-pressed"],"false");assert.equal(mode.value,'air');
 window.emit("pagehide");assert.equal(dispose,2);assert.equal(JSON.stringify(actors),initial);
 console.log("Cash gallery: scoped toggle, normal default, framing, independent animation clock, switching, reducing motion, reset, disposal and immutable game actor — pass.");
 

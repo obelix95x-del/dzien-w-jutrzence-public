@@ -7,26 +7,43 @@ const path=require('node:path');
 const initialRaw='\ud800broken\x00\udc00';
 const legacyRaw=JSON.stringify({version:1,day:1,grades:[{day:1,subject:'math',lessonId:'historical-fictional-topic',correct:1,total:2}]});
 async function seedSave(context,entry,{current=null,legacy=null}={}){
- await context.addInitScript(({entry,current,legacy})=>{
-  // Avoid Storage calls in initial about:blank. This exact test document and
-  // fresh profile alone get the synthetic save. The marker survives reload,
-  // so a successful real import is not silently replaced by the fixture.
+ // The fixture only belongs to the first, empty synthetic document. Chrome
+ // file: reloads may lose sessionStorage while keeping localStorage intact.
+ // Separate the disposable fixture writer from the persistent read/write audit.
+ const fixture=await context.addInitScript(({entry,current,legacy})=>{
   if(location.href!==entry)return;
-  if(!sessionStorage.getItem('__qaSeededSave')){
+  window.__qaSeedWriterPresent=true;
+  const nav=performance.getEntriesByType('navigation')[0];
+  if(nav?.type!=='navigate'||localStorage.getItem('szkola-jutrzenka.sim.v2')!==null||
+      localStorage.getItem('szkola-jutrzenka.sim.v1')!==null||sessionStorage.getItem('__qaSeededSave'))return;
+  window.__qaWritingFixture=true;
+  try {
    if(current!==null)localStorage.setItem('szkola-jutrzenka.sim.v2',current);
    if(legacy!==null)localStorage.setItem('szkola-jutrzenka.sim.v1',legacy);
    sessionStorage.setItem('__qaSeededSave','1');
-  }
+  } finally {window.__qaWritingFixture=false;}
+ },{entry,current,legacy});
+ await context.addInitScript(entry=>{
+  if(location.href!==entry)return;
   window.__simWrites=[];window.__simDeletes=[];
   const write=Storage.prototype.setItem,remove=Storage.prototype.removeItem;
-  Storage.prototype.setItem=function(k,v){if(k.startsWith('szkola-jutrzenka.sim.'))__simWrites.push([k,String(v)]);return write.call(this,k,v);};
+  Storage.prototype.setItem=function(k,v){if(!window.__qaWritingFixture&&k.startsWith('szkola-jutrzenka.sim.'))__simWrites.push([k,String(v)]);return write.call(this,k,v);};
   Storage.prototype.removeItem=function(k){if(k.startsWith('szkola-jutrzenka.sim.'))__simDeletes.push(k);return remove.call(this,k);};
- },{entry,current,legacy});
+ },entry);
+ // Caller awaits this immediately after the first real navigation. Subsequent
+ // reloads cannot write fixture bytes, even if *both* storage areas are lost.
+ return ()=>fixture.dispose();
 }
 async function verifyDurable({page,touch}){
  const snap=()=>page.evaluate(()=>({state:JSON.parse(JSON.stringify(SchoolGame.sim.state)),raw:localStorage.getItem(SchoolSim.storageKey),legacy:localStorage.getItem(SchoolSim.storageKey.replace(/2$/,'1'))}));
  const before=await snap();assert(before.raw,'Expected real durable save before reload');
- await page.reload();await page.locator('#continue-btn').waitFor({state:'visible'});
+ // Deliberately model the observed loss of a *test-only* session marker.
+ // Never remove game data: if canonical bytes go missing, this test must fail.
+ await page.evaluate(()=>sessionStorage.removeItem('__qaSeededSave'));
+ await page.reload();await page.waitForFunction(()=>window.SchoolGame?.sim);
+ assert.equal(await page.evaluate(()=>!!window.__qaSeedWriterPresent),false,'Fixture writer must not run on the reload');
+ assert.deepEqual(await snap(),before,'Raw slots and canonical state must survive without any fixture writer');
+ await page.locator('#continue-btn').waitFor({state:'visible'});
  assert.equal(await page.evaluate(()=>SchoolGame.sim.persistence),'saved');
  assert.deepEqual(await snap(),before,'Confirmed save and legacy key must survive actual reload without reseeding');
  if(touch)await page.locator('#continue-btn').tap();else await page.locator('#continue-btn').click();
@@ -89,6 +106,11 @@ async function runExtraFlows({selected,root,tmp,url,standaloneUrl,runCase,includ
   const reference=await runCase({name:'baked-first-frame-offline',entry,viewport,setupPage:page=>prepareHealthy(page,entry),flow:firstFrame});
   assert(reference&&typeof reference==='object','Expected exact baked route reference');
   await runCase({name:'baked-corrupt-fallback-synthetic',entry,viewport,setupPage:page=>prepareCorruption(page,entry),flow:args=>corruptFallback({...args,reference})});
+ }
+ if(!selected||selected==='team-breaks'){
+  const {flow,preventNetwork}=require('./helpers/team-breaks.cjs');
+  await runCase({name:'team-minigames-desktop-http',entry:url,setupContext:preventNetwork,flow});
+  await runCase({name:'team-minigames-touch-offline',entry:standaloneUrl,touch:true,viewport:{width:320,height:568},setupContext:preventNetwork,flow});
  }
  if(!selected||selected==='graphics'){
   const flow=require('./ui-graphics-control-flow.cjs');

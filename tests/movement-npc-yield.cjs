@@ -18,7 +18,7 @@ const synthetic=(actor,extras={})=>({...extras,spawn:extras.spawn||{x:0,z:0},npc
   floorZones:extras.floorZones||[{id:0,minX:-6,maxX:6,minZ:-6,maxZ:6,y:0}]});
 
 test('each authored nonteacher walker pauses outside a stationary camera and resumes after it moves',()=>{
-  let cases=0,frames=0;
+  const cases=[];let frames=0;
   for(const w of SchoolWorld.npcs.filter(q=>q.waypoints?.length>0&&q.kind!=='teacher')){
     let i=w.waypoints.findIndex((q,i)=>i>0&&Math.hypot(q.x-w.waypoints[i-1].x,q.z-w.waypoints[i-1].z)>1);
     if(i<1)continue;
@@ -31,9 +31,12 @@ test('each authored nonteacher walker pauses outside a stationary camera and res
     r.p.reset();let resumedDistance=0;
     for(let i=0;i<60*8;i++){const x=n.x,z=n.z;r.tick();frames++;resumedDistance+=Math.hypot(n.x-x,n.z-z);}
     assert(resumedDistance>1,w.id+' failed to resume');
-    cases++;r.p.dispose();
+    cases.push(w.id);r.p.dispose();
   }
-  assert.equal(cases,10);assert.equal(frames,13800);
+  // The merged v32 Bolek is now mobile; pin all ten earlier walkers and this
+  // new route so no old assertion or walker can accidentally be skipped.
+  assert.deepEqual(cases.sort(),['kalina','maks','lena','tamara','jan','olo','pietro-mila','cleaner-one','cleaner-two','student-k','student-bolek'].sort());
+  assert.equal(frames,15180);
 });
 test('a wall or a different floor prevents needless social yielding',()=>{
   const actor={id:'walker',x:-.26,z:-2,yaw:0,speed:.7,waypoints:[{x:-.26,z:2}]};

@@ -27,7 +27,11 @@ async function scan(page,name){
  assert.deepEqual(result.violations.filter(v=>v.id==='landmark-unique'),[],name+' distinct designer landmark names regressed');
  assert.deepEqual(result.violations,[],name+' automatic axe violation(s), all severities');
 }
-async function durable(page,expected){await page.reload();await id(page,'catalog').locator('button').first().waitFor({state:'visible'});const next=await snapshot(page);assert.equal(next.persistence,'saved');assert.deepEqual(next.state,expected.state);assert.equal(next.raw,expected.raw);assert.equal(next.game,gameSentinel);return next;}
+async function durable(page,expected){
+ // A file:// reload can lose sessionStorage while its project is still intact.
+ await page.evaluate(()=>sessionStorage.removeItem('__designerSeeded'));await page.reload();
+ await id(page,'catalog').locator('button').first().waitFor({state:'visible'});
+ assert.equal(await page.evaluate(()=>typeof window.__qaDesignerSeedWriterPresent),'undefined','No fixture writer may run during reload');const next=await snapshot(page);assert.equal(next.persistence,'saved');assert.deepEqual(next.state,expected.state);assert.equal(next.raw,expected.raw);assert.equal(next.game,gameSentinel);return next;}
 async function actualDrag(page,mode='commit'){
  await id(page,'edit-plan').click();await id(page,'stage').scrollIntoViewIfNeeded();const before=await snapshot(page),o=active(before);assert(o);
  const start=await page.evaluate(o=>{const s=document.querySelector('#stage'),p=s.createSVGPoint();p.x=o.x;p.y=o.y;const v=p.matrixTransform(s.getScreenCTM());return {x:v.x,y:v.y};},o);
@@ -51,17 +55,27 @@ async function scenario(name,{url,offline=false,touch=false,seed,denied=false},e
  const context=await browser.newContext({viewport:touch?{width:320,height:568}:{width:960,height:640},hasTouch:touch,isMobile:touch,deviceScaleFactor:1,locale:'pl-PL',reducedMotion:'reduce',acceptDownloads:true});
  const errors=[],external=[];let requests=0,page=null;
  try{
-  await context.addInitScript(({url,storage,gameKey,gameSentinel,seed,denied})=>{
+  // Explicit initial fixtures only. Dispose the writer before exercising the app:
+  // a sessionStorage marker alone cannot safely distinguish file:// reloads.
+  const fixture=await context.addInitScript(({url,storage,gameKey,gameSentinel,seed})=>{
    if(location.href!==url)return;
-   if(!sessionStorage.getItem('__designerSeeded')){localStorage.setItem(gameKey,gameSentinel);if(seed!==undefined)localStorage.setItem(storage,seed);sessionStorage.setItem('__designerSeeded','1');}
+   window.__qaDesignerSeedWriterPresent=true;
+   if(performance.getEntriesByType('navigation')[0]?.type!=='navigate'||localStorage.getItem(storage)!==null||localStorage.getItem(gameKey)!==null||sessionStorage.getItem('__designerSeeded'))return;
+   window.__qaDesignerWritingFixture=true;
+   try{localStorage.setItem(gameKey,gameSentinel);if(seed!==undefined)localStorage.setItem(storage,seed);sessionStorage.setItem('__designerSeeded','1');}
+   finally{window.__qaDesignerWritingFixture=false;}
+  },{url,storage,gameKey,gameSentinel,seed});
+  // Keep the write observer (and optional denial) alive for every navigation.
+  await context.addInitScript(({url,storage,denied})=>{
+   if(location.href!==url)return;
    window.__designerWrites=[];const write=Storage.prototype.setItem;
-   Storage.prototype.setItem=function(k,v){if(k===storage){__designerWrites.push(String(v));if(denied)throw new DOMException('QA quota denied','QuotaExceededError');}return write.call(this,k,v);};
-  },{url,storage,gameKey,gameSentinel,seed,denied});
+   Storage.prototype.setItem=function(k,v){if(k===storage&&!window.__qaDesignerWritingFixture){__designerWrites.push(String(v));if(denied)throw new DOMException('QA quota denied','QuotaExceededError');}return write.call(this,k,v);};
+  },{url,storage,denied});
   if(offline)await context.setOffline(true);
   const attach=p=>{p.setDefaultTimeout(30000);p.on('pageerror',e=>errors.push(String(e)));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});};
   context.on('page',attach);context.on('request',()=>requests++);context.on('requestfailed',q=>errors.push(q.failure()?.errorText));context.on('response',r=>{if(r.status()>=400)errors.push('HTTP '+r.status());});
   await context.route('**/*',r=>{const u=new URL(r.request().url());if(u.href===url||['data:','blob:'].includes(u.protocol))return r.continue();external.push(u.href);return r.abort();});
-  page=await context.newPage();await page.goto(url);await id(page,'catalog').locator('button').first().waitFor({state:'visible'});
+  page=await context.newPage();await page.goto(url);await fixture.dispose();await id(page,'catalog').locator('button').first().waitFor({state:'visible'});
   const result=await exercise({page,context,url,touch});assert.deepEqual(errors,[]);assert.deepEqual(external,[]);report.scenarios.push({name,offline,touch,requests,errors:0,external:0,...result});
   console.log(name+': PASS '+JSON.stringify(result));
  }catch(err){await failure.capture(page,{scenario:name,browser:browser.version(),backend:'SVG DOM',bundleSha256:sha,counts:{external:external.length,errors:errors.length}},err);console.error(name,errors,external);throw err;}finally{await context.close();}
@@ -138,7 +152,7 @@ async function scenario(name,{url,offline=false,touch=false,seed,denied=false},e
    await selectFile(page,JSON.stringify(project));await page.waitForFunction(()=>typeof __finishDesignerImport==='function');await id(page,'catalog').locator('button').first().click();const edited=await snapshot(page);await page.evaluate(()=>__finishDesignerImport());await status(page,/Projekt zmienił się od wyboru pliku/);assert.deepEqual(await snapshot(page),edited);await durable(page,edited);return {actualMaxIdCopyWrappedAndReload:true,actualInvalidInputs:5,syntheticDeferredReadActualEditPreserved:true};
   });
   await scenario('designer-conflict-http',{url:httpURL},async({page,context,url})=>{
-   const other=await context.newPage();await other.goto(url);await id(other,'catalog').locator('button').first().waitFor({state:'visible'});
+   const other=await context.newPage();await other.goto(url);assert.equal(await other.evaluate(()=>typeof window.__qaDesignerSeedWriterPresent),'undefined','No fixture writer may run in a second tab');await id(other,'catalog').locator('button').first().waitFor({state:'visible'});
    await id(page,'catalog').locator('button').first().click();const a=await snapshot(page);assert.equal(a.persistence,'saved');await id(other,'catalog').locator('button').nth(1).click();const b=await snapshot(other);assert.equal(b.persistence,'conflict');assert.equal(b.raw,a.raw);assert.notDeepEqual(b.state,a.state);assert.match(await id(other,'savemsg').innerText(),/innej karcie/);await scan(other,'conflict');
    const exported=await download(other,'export');assert.deepEqual(JSON.parse(exported.text),b.state);await durable(other,a);await other.close();return {actualTwoTabsStaleWriteBlocked:true,actualSessionExport:true,exactReload:true};
   });

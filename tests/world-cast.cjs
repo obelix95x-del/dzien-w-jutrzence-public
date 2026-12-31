@@ -34,8 +34,8 @@ for(const id of ['canteen-worker','cleaner-one','cleaner-two','student-k','stude
  assert(first.adult===!student&&first.fictional);
  if(student){
   const station=SchoolWorld.interactables.find(s=>s.id===id);
-  assert(station?.npcId===id&&station.dialogue?.[0]?.choices.length===3);
-  assert.equal(first.build,id==='student-k'?1.38:.86);
+  assert(station?.npcId===id&&station.dialogue?.[0]?.choices.length===(id==='student-k'?3:5));
+  assert.equal(first.build,id==='student-k'?1.62:.84);
   let prev=0;
   for(const detail of [.52,.83,1.34]){
    const m=SchoolRenderer.inspectCharacterMesh(p,detail,0);
