@@ -2,6 +2,13 @@
 
 Numeracja w pierwszej części dotyczy gałęzi reworku. Historyczne wpisy z gałęzi `main` zachowują własne numery wersji.
 
+## v29 — wspólny fundament zespołu, 31 grudnia 2026
+
+- Prawdziwy merge rework/v24 (`10f70d6`) oraz zespołowego v28 (`c5fb298`, obejmuje v27 `da18b05`), bez przepisywania historii żadnej gałęzi.
+- Zachowane moduły ruchu, renderowania, postępu i interfejsu reworku; dołączone trening bez ocen, szlak nauki, nowe kontrolki galerii, fikcyjne animacje i postać Bolek oraz rozbudowany projektant.
+- Strona katalogowa nadal ma działający odsyłacz do projektanta. Przenośny HTML informuje o osobnym pliku projektanta zamiast zawierać martwy link; pakowanie pozostaje powtarzalne, z kontrolą sum i źródłową wersją.
+- Wspólny świat: 34 fikcyjne postacie, 61 stacji, 46 lekcji i 16 przedmiotów. Bieżące stany i postępy pozostają lokalne.
+
 ## v24 — następna integracja wyglądu i stabilności
 
 - Równoległe zmiany `main` do `f5570d9…` (w tym v25 materiał/anatomia, v26 dwie pełniejsze postacie) scalamy z istniejącą historią reworku, z zachowaniem wcześniejszych autorskich strojów i limitu 30 tys. wierzchołków.
@@ -162,3 +169,15 @@ Poniższe oryginalne numery nie oznaczają wersji pakietu reworku.
 
 ## v26 — 30 grudnia 2026
 - Dwie fikcyjne postacie uzyskały pełniejsze, naturalne proporcje: większa objętość tułowia, bioder i talii oraz dopasowanie ubrań. Pozostałe profile, twarze, lekcje i zapis bez zmian.
+
+## v27 — 30 grudnia 2026
+- Dodano katalog treningowy: wszystkie 46 tematów dostępne bez ocen, zmiany XP i upływu dnia, z wyszukiwaniem oraz filtrem przedmiotu. Osobne 46 ćwiczeń z podpowiedziami i rozwiązaniami.
+- Cztery cele Szlaku nauki, rekomendacja kolejnego działania i odzyskiwanie poprzedniej lokalnej kopii przy uszkodzeniu zapisu.
+- Dopracowane oświetlenie, niebo, materiały oraz obniżenie kosztu grafiki; płynny obrót i regulacja przybliżenia galerii, detale odzieży fikcyjnych awatarów w ujęciach bliskich.
+- Projektant fikcyjnej sali: trzy autorskie aranżacje, materiały podłogi, wygodniejsze sterowanie dotykowe, cofanie i bezpieczniejszy import. Dostępny bezpośrednio ze strony startowej.
+- Poprawione mobilne przyciski, układ interfejsu i nawigacja klawiaturą. Zachowana fikcyjna geografia, anonimowość postaci oraz kompatybilność poprzednich zapisów.
+
+## v28 — 30 grudnia 2026
+- Fikcyjne awatary mogą trzymać trzy autorskie modele przekąsek (chipsy, frytki, burger) podczas przerw; ruch ręki i łokcia płynnie podnosi rekwizyt, a ograniczenie ruchu zatrzymuje animację. Galeria umożliwia neutralny podgląd u każdej postaci.
+- Dwa fikcyjne awatary uczniów: Kacper (zachowany stabilny identyfikator) i nowy Bolek z elegancką garderobą. Dane osobowe, autentyczne wizerunki i plany rzeczywistej szkoły nie są częścią gry. Bolek otrzymał również dekoracyjny efekt opadających fikcyjnych banknotów; podgląd w galerii jest opcjonalny.
+- Przerwy na przekąskę nie zmieniają ocen, XP, zapisu ani zachowania pozostałych postaci.

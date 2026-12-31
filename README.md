@@ -1,6 +1,6 @@
 # Dzień w Jutrzence — fikcyjny symulator szkoły 3D
 
-Samodzielna gra edukacyjna: **33 fikcyjne awatary, 46 lekcji, 16 przedmiotów**, dziennik, ćwiczenia, plan dnia, warsztaty i galeria postaci. Wszystkie osoby, miejsca i plany są wymyślone. Projekt nie reprezentuje prawdziwej szkoły.
+Samodzielna gra edukacyjna: **34 fikcyjne awatary, 46 lekcji, 16 przedmiotów**, dziennik, ćwiczenia, plan dnia, warsztaty i galeria postaci. Wszystkie osoby, miejsca i plany są wymyślone. Projekt nie reprezentuje prawdziwej szkoły.
 
 ## Uruchomienie
 
@@ -10,15 +10,15 @@ Otwórz `dist/index.html` w nowoczesnej przeglądarce. Możesz też uruchomić l
 python -m http.server 8000 --directory dist
 ```
 
-Otwórz [http://localhost:8000](http://localhost:8000).
+Otwórz [http://localhost:8000](http://localhost:8000). Wersja opublikowana: [GitHub Pages](https://obelix95x-del.github.io/dzien-w-jutrzence-public/).
 
 Gra działa również bez sieci w samodzielnym pliku HTML:
 
 ```bash
-python build_offline.py --version v24
+python build_offline.py --version v29
 ```
 
-Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v24.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
+Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v29.html`. Zapisy są lokalne dla instancji przeglądarki; nie są automatycznie przenoszone między adresami, profilami ani urządzeniami. Dziennik umożliwia eksport i import kopii.
 
 ## Sterowanie
 
@@ -27,6 +27,10 @@ Otwórz wygenerowany plik `Jutrzenka-Dzien-w-Jutrzence-3D-v24.html`. Zapisy są 
 - Ekran dotykowy: joystick ruchu, obszar rozglądania oraz przyciski interakcji. Gra obsługuje też standardowy kontroler.
 
 W ustawieniach można zmieniać jakość renderowania, wrażliwość sterowania, dźwięk i tempo lekcji.
+
+- Trening bez ocen: wybór tematu, podpowiedzi i sprawdzenie rozwiązania bez wpływu na XP, oceny i plan.
+- Szlak nauki: cele i rekomendacje kolejnych działań.
+- Galeria: przybliżenie, jakość, obrót i opcjonalne animacje przekąsek oraz fikcyjnych banknotów.
 
 ## Testy i rozwój
 
@@ -45,9 +49,9 @@ npm run test:designer
 
 Opcjonalnie `CHROME_PATH` wskaże lokalną przeglądarkę Chromium. Szczegóły: [procedura QA](tests/QA.md), [architektura i kompatybilność](docs/ARCHITECTURE.md).
 
-## Wersja 24 (modele fikcyjnych postaci i dopracowanie interakcji)
+## Wersja 29 – wspólny fundament zespołu
 
-Kolejna iteracja reworku: spójniejsze oświetlenie i oryginalna geometria wnętrz, ograniczanie zaległych klatek WebGL, udoskonalone wskaźniki i dostępność, z zachowaniem modułowych fundamentów v16 i równoległych zmian z main. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md).
+Scalenie historii rework/v24 oraz dot/jutrzenka-v28 (w tym v27): spójniejsze oświetlenie i oryginalna geometria wnętrz, ograniczanie zaległych klatek WebGL, udoskonalone wskaźniki i dostępność, z zachowaniem modułowych fundamentów v16 i równoległych zmian z main. Testy obejmują konkretny błąd skrótu M wykryty w GitHub Actions oraz stopniowo wprowadzane ścisłe typowanie katalogu. Zobacz [historię zmian](CHANGELOG.md) i [plan kolejnych etapów](docs/REWORK_ROADMAP.md) oraz [zasady wspólnej integracji i publikacji](docs/INTEGRATION_V29.md).
 
 Integracja równoległych zmian z gałęzi głównej zachowuje większy skok, cztery dodatkowe fikcyjne osoby i możliwość wybrania wirtualnego posiłku w stołówce.
 
@@ -61,13 +65,13 @@ W dzienniku można pobrać oddzielną kopię bieżącej sesji i, gdy jest dostę
 
 Siatka nawigacji statycznej jest powtarzalnie generowana z fikcyjnego świata. `npm run check:navigation` porównuje gotowe dane z bieżącą geometrią; na niezgodność w czasie gry planista odpowiada bezpiecznym obliczeniem od początku. Zwykłe wyznaczenie trasy nie przenosi gracza, a opcjonalne szybkie przejście wymaga osobnego przycisku w atlasie.
 
-Po pomyślnych testach CI przygotowujemy przenośny HTML i manifest źródeł z sumami SHA-256 jako artefakt workflow (bez automatycznej publikacji gry). Lokalnie z czystego commita: `python3 scripts/release-package.py --output preview-artifact`.
+Po pomyślnych testach CI przygotowujemy przenośny HTML i manifest źródeł z sumami SHA-256 jako artefakt workflow. Publikowana strona GitHub Pages korzysta z dokładnych plików katalogu dist zweryfikowanego commita. Lokalnie z czystego commita: `python3 scripts/release-package.py --output preview-artifact`.
 
 Wersja 22 rozwija wyposażenie pierwszego odcinka korytarza i pracowni naukowej bez zmiany kolizji lub identyfikatorów; układ ustawień grafiki dostosowuje małe ekrany oraz większy rozmiar tekstu.
 
 ## Projektant fikcyjnej sali
 
-`dist/projektant.html` to niezależny, samodzielny edytor wyposażenia wymyślonej sali. Można go otworzyć bez serwera albo pod `http://localhost:8000/projektant.html`. Umożliwia ustawianie, obracanie, kolorowanie, cofanie oraz eksport/import własnego projektu JSON. Plik jest lokalną propozycją, nie automatycznym importem do świata gry ani planem rzeczywistej szkoły. W pakiecie wydania projektant ma osobny samodzielny HTML i sumę SHA-256; dziennik postępu gry jest odrębnym zapisem.
+`dist/projektant.html` to niezależny, samodzielny edytor wyposażenia wymyślonej sali. Można go otworzyć bez serwera albo pod `http://localhost:8000/projektant.html`. Umożliwia ustawianie, obracanie, kolorowanie, cofanie oraz eksport/import własnego projektu JSON. Dostępne są trzy przykładowe aranżacje, materiały podłogi i ustawienia siatki. Plik jest lokalną propozycją, nie automatycznym importem do świata gry ani planem rzeczywistej szkoły. W pakiecie wydania projektant ma osobny samodzielny HTML i sumę SHA-256; dziennik postępu gry jest odrębnym zapisem.
 
 ## Piętra
 

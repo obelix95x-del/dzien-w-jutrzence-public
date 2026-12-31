@@ -35,6 +35,8 @@ jobs:
           else
             ./node_modules/.bin/playwright-core install --with-deps --only-shell chromium
           fi
+      - name: Check the published project subpath, game and room designer
+        run: node scripts/qa-pages.cjs
       - name: Play a lesson on desktop and in the offline touch build
         env:
           QA_FAILURE_ARTIFACTS: ${{ runner.temp }}/jutrzenka-qa-failure
@@ -122,6 +124,15 @@ jobs:
                   with image.open('rb') as f:
                       if f.read(8) != bytes([137,80,78,71,13,10,26,10]):
                           raise SystemExit('Invalid failure image')
+          # Surface only validated enum/label fields on the commit checks page.
+          # Full logs, screenshots, player data and the browser profile stay out.
+          for kind in ('browser', 'a11y'):
+              report = root / (kind + '-failure.json')
+              if report.is_file():
+                  value = json.loads(report.read_text(encoding='utf-8'))
+                  scenario = value['scenario'] or 'unknown scenario'
+                  category = value['errorClass']
+                  print(f'::error title=Game QA {kind}::Scenario: {scenario}; class: {category}. See the failure-only diagnostic artifact for details.')
           PY
       - name: Upload failure-only synthetic QA diagnostics
         if: ${{ failure() && steps.qa_failure_check.outcome == 'success' }}

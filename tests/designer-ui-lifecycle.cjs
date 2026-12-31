@@ -18,10 +18,11 @@ function rig(){
   scrollIntoView(){}
   contains(node){for(let n=node;n;n=n.parent)if(n===this)return true;return false}
   closest(selector){return selector==='[data-key]'&&this.dataset.key?this:null}
+  querySelectorAll(selector){return selector==='[data-key]'?this.children.filter(n=>n.dataset?.key):[]}
   querySelector(selector){const key=selector.match(/^\[data-key="(\d+)"\]$/)?.[1];return this.children.find(n=>n.dataset?.key===key)||null}
   set innerHTML(html){this._html=html;if(this.id!=='stage')return;draws++;const groups=[];for(const m of html.matchAll(/<g data-key="(\d+)" transform="([^"]+)"/g)){const g=new Node();g.dataset.key=m[1];g.setAttribute('transform',m[2]);groups.push(g)}this.replaceChildren(...groups)}
   get innerHTML(){return this._html||''}
-  createSVGPoint(){return {x:0,y:0,matrixTransform(){return {x:this.x,y:this.y}}}}
+  createSVGPoint(){return {x:0,y:0,matrixTransform(){return {x:this.x/100,y:this.y/100}}}}
   getScreenCTM(){return ctm?{inverse(){return {}}}:null}
   setPointerCapture(id){captured=id}
   hasPointerCapture(id){return captured===id}
@@ -30,7 +31,7 @@ function rig(){
   click(){this.onclick?.()}
  }
  const node=id=>{if(!nodes.has(id))nodes.set(id,new Node(id));return nodes.get(id)};
- document={getElementById:node,createElement:tag=>new Node(tag),createTextNode:text=>({textContent:text}),addEventListener:(name,fn)=>listeners.set(name,fn),body:new Node('body'),activeElement:null,hidden:false};
+ document={getElementById:node,createElement:tag=>new Node(tag),createElementNS:(_,tag)=>new Node(tag),querySelectorAll:()=>[],createTextNode:text=>({textContent:text}),addEventListener:(name,fn)=>listeners.set(name,fn),body:new Node('body'),activeElement:null,hidden:false};
  for(const id of ['partname','edit-plan','px','py','colors','rotate','copy','del'])node('props').append(node(id));
  const context=vm.createContext({document,localStorage:{getItem:key=>storage.get(key)??null,setItem(key,value){storage.set(key,String(value));writes.push(value);}},structuredClone,console,setTimeout:()=>0,
  Option:class{constructor(text,value){this.text=text;this.value=value}},window:{print(){prints++},confirm:()=>true,addEventListener:(name,fn)=>windowListeners.set(name,fn)},
@@ -40,11 +41,11 @@ function rig(){
  return {node,document,windowListeners,listeners,storage,writes,run,state,stage,draws:()=>draws,ctm:value=>{ctm=value},captured:()=>captured,downloads:()=>downloads,prints:()=>prints};
 }
 const r=rig(),stage=r.stage,desk=r.state().furniture.find(o=>o.type==='desk'),find=()=>r.state().furniture.find(o=>o.id===desk.id),g=()=>stage.querySelector(`[data-key="${desk.id}"]`);
-function event(x,y,id=7,target=g(),pointerType='mouse'){return {clientX:x,clientY:y,pointerId:id,target,button:0,pointerType,isPrimary:true,preventDefault(){this.prevented=true}}}
+function event(x,y,id=7,target=g(),pointerType='mouse'){return {clientX:x*100,clientY:y*100,pointerId:id,target,button:0,pointerType,isPrimary:true,preventDefault(){this.prevented=true}}}
 function snapshot(){return {state:r.state(),raw:r.storage.get(KEY),writes:r.writes.length,revision:r.run('editRevision'),before:r.run('before.length'),after:r.run('after.length'),sequence:r.run('seql')}}
-function drag(dx=.75,dy=.5){const p=find();stage.onpointerdown(event(p.x,p.y));assert(r.run('!!move'));const group=g(),started=r.draws();stage.onpointermove(event(p.x+dx,p.y+dy));assert.equal(r.draws(),started,'drag may update transform but never rebuild full scene');assert.equal(g(),group,'dragged SVG group retains identity');assert.notEqual(find().x,p.x);return {p,group}}
+function drag(dx=.75,dy=.5){const p=find(),hit=g();stage.onpointerdown(event(p.x,p.y));assert(r.run('!!move'));assert.equal(g(),hit,'hit target must stay connected through pointerdown');const group=g(),started=r.draws();stage.onpointermove(event(p.x+dx,p.y+dy));assert.equal(r.draws(),started,'drag may update transform but never rebuild full scene');assert.equal(g(),group,'dragged SVG group retains identity');assert.notEqual(find().x,p.x);return {p,group}}
 const first=snapshot(),gesture=drag();assert.equal(r.writes.length,first.writes);assert.equal(r.run('before.length'),first.before);assert.match(gesture.group.getAttribute('transform'),/translate\(/);
-stage.onpointerup(event(gesture.p.x+.75,gesture.p.y+.5));assert.equal(r.writes.length,first.writes+1);assert.equal(r.run('editRevision'),first.revision+1);assert.equal(r.run('before.length'),first.before+1);assert.equal(r.run('move'),null);assert.equal(r.captured(),null);
+stage.onpointerup(event(gesture.p.x+.75,gesture.p.y+.5));assert.equal(g(),gesture.group,'commit must not detach the original touch target');assert.equal(r.writes.length,first.writes+1);assert.equal(r.run('editRevision'),first.revision+1);assert.equal(r.run('before.length'),first.before+1);assert.equal(r.run('move'),null);assert.equal(r.captured(),null);
 stage.onlostpointercapture({pointerId:7});assert.equal(r.writes.length,first.writes+1);
 // Cancel/lost capture/pagehide/blur/Escape roll back a provisional move; no
 // history or durable writes, including the bounded ID allocator cursor.

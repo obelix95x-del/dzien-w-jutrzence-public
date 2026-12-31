@@ -52,4 +52,4 @@ assert.deepEqual(authored.filter(q=>!q.interior).map(q=>q.id).sort(),['aleja-wsc
 assert.deepEqual(authored.find(q=>q.id==='pietro-fizyka'),{floor:1,id:'pietro-fizyka',interior:true,lamps:2,windows:9});
 assert.deepEqual(authored.find(q=>q.id==='schody-chodzone'),{floor:2,id:'schody-chodzone',interior:true,lamps:1,windows:0});
 assert.deepEqual(authored.find(q=>q.id==='mechanika'),{floor:0,id:'mechanika',interior:true,lamps:2,windows:8});
-console.log('33/60 stacked actual world light classification: 25 interior, 4 exterior, 46 luminous fixtures, 43 floor-local windows; exact physical projection parity.');
+console.log('34/61 stacked actual world light classification: 25 interior, 4 exterior, 46 luminous fixtures, 43 floor-local windows; exact physical projection parity.');

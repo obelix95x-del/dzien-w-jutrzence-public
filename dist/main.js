@@ -107,7 +107,7 @@ function savePose(){
   }
  }catch{/* Session progress still works without a durable camera pose. */}
 }
-function saveProgress(){if(!screen.running)return;if(sim.save())savePose();updateSaveStatus();}
+function saveProgress(){if(!screen.running||learning.isUngradedPractice())return;if(sim.save())savePose();updateSaveStatus();}
 
 function phase(){return sim.state.phase;}
 function current(){return sim.current();}
@@ -176,13 +176,23 @@ function closeModal(restoreOpener=false){
  if(!screen.modal)return;
  if(restoreOpener===true&&learning.hasUnsaved()&&!window.confirm("Przerwać trwającą lekcję? Nieukończone odpowiedzi i notatki w tej sesji przepadną."))return;
  const returnTab=screen.modal==="lesson"&&restoreOpener===true?learning.returnTab():null;
+ if(returnTab==="home"&&learning.isUngradedPractice()){
+  learning.clear();screen.change("home");stopFrame();showScreen();syncPlayerInput();
+  $("study-start-btn").focus({preventScroll:true});return;
+ }
  if(returnTab){showMenu(returnTab);return;}
  learning.disposeClassroom();disposeWorkshop();player.clearInput?.();
  screen.change("close");learning.clear();showScreen();
  screen.focusWorld(restoreOpener);syncPlayerInput();last=performance.now();
  requestFrame();updateHUD();
 }
-function go(mode){activateSound();screen.change("start");sim.setMode(mode);showScreen();screen.focusWorld();syncPlayerInput();last=performance.now();requestFrame();updateHUD();toast(mode==="free"?"Swobodna eksploracja. Wybierz zajęcia w dowolnej sali.":phase()==="break"?"Witaj ponownie, Gracz! Trwa przerwa.":phase()==="done"?"Dzień zakończony. Możesz rozpocząć kolejny w dzienniku.":"Witaj, Gracz! Kieruj się na kolejną lekcję.");chime("bell");}
+function go(mode){
+ activateSound();screen.change("start");sim.setMode(mode);showScreen();screen.focusWorld();syncPlayerInput();last=performance.now();requestFrame();updateHUD();
+ const recovered=sim.getOverview?.(0)?.recoveredFromBackup;
+ const message=recovered?(sim.persistence==="protected"?"Wczytano poprzednią lokalną kopię do tej sesji. Oryginał pozostaje chroniony; sprawdź zapis w dzienniku.":"Wczytano poprzednią lokalną kopię postępów. Sprawdź stan zapisu w dzienniku."):
+  mode==="free"?"Swobodna eksploracja. Wybierz zajęcia w dowolnej sali.":phase()==="break"?"Witaj ponownie, Gracz! Trwa przerwa.":phase()==="done"?"Dzień zakończony. Możesz rozpocząć kolejny w dzienniku.":"Witaj, Gracz! Kieruj się na kolejną lekcję.";
+ toast(message);chime("bell");
+}
 function enterSchool(){go("school");}
 function showFacade(){if(screen.modal)closeModal();if(!screen.running)go(sim.state.mode||"school");const restored=player.restorePose?.({x:0,z:-10.65,yaw:0,pitch:.25});if(!restored?.restored)player.setRoom(0,-10.65,0);selectedTarget=null;invalidateScene();updateHUD();saveProgress();toast("Autorska fikcyjna elewacja.");}
 function leaveGame(){
@@ -208,7 +218,7 @@ const journal=SchoolJournal.create({
  setTarget:target=>{selectedTarget=target;},
  saveProgress,savePose,updateSaveStatus,saveWarnings:SAVE_WARNINGS,
  toast,chime,readLessonText,soundPanel,showMenu,closeModal,showFacade,leaveGame,
- openHomework,openReview,openDirectLesson,updateHUD,invalidateScene
+ openHomework,openReview,openDirectLesson,showStudyCatalog,openStudyTopic,updateHUD,invalidateScene
 });
 function showMenu(initial="today"){
  if(!screen.running)return;
@@ -222,7 +232,7 @@ function readLessonText(str){
  try{const synth=window.speechSynthesis,voice=synth?.getVoices().find(v=>v.localService&&String(v.lang).toLowerCase().startsWith("pl"));if(!synth||!voice){toast("Brak lokalnego polskiego głosu. Możesz przeczytać tekst na ekranie.");return;}synth.cancel();const msg=new SpeechSynthesisUtterance(String(str).slice(0,3500));msg.voice=voice;msg.lang="pl-PL";msg.volume=soundVolume;msg.rate=.95;synth.speak(msg);}catch{toast("Nie udało się uruchomić czytania.");}
 }
 const learning=SchoolLearning.create({
- document,sim,world,player,subj,label,teacherAttribution,mountTeacherHelp,
+ document,sim,world,player,lessons,subj,label,teacherAttribution,mountTeacherHelp,
  classroomClock:window.SchoolClassroomClock,classroomData:window.SchoolClassroom,
  quizPresentation:window.SchoolQuizPresentation,random:()=>Math.random(),
  onDirectStart:()=>{selectedTarget=null;player.setNavigationTarget?.(null);player.clearInput?.();},
@@ -230,6 +240,8 @@ const learning=SchoolLearning.create({
  announcements:()=>voiceAnnouncements,isLessonOpen:()=>screen.modal==="lesson",
  showModal,closeModal,showMenu,updateSaveStatus,updateHUD,toast,chime,readLessonText,stopReading,invalidateScene,phase
 });
+function showStudyCatalog(...args){return learning.showStudyCatalog(...args);}
+function openStudyTopic(...args){return learning.openStudyTopic(...args);}
 function openLesson(...args){return learning.openLesson(...args);}
 function openDirectLesson(...args){return learning.openDirectLesson(...args);}
 function beginQuiz(...args){return learning.beginQuiz(...args);}
@@ -280,6 +292,10 @@ function interact(item){
  toast(item.description||item.label);
 }
 $("start-btn").addEventListener("click",enterSchool);
+$("study-start-btn").addEventListener("click",()=>{
+ // Open the catalogue without go(): selecting an ungraded exercise must not change mode or save.
+ activateSound();screen.change("start");showStudyCatalog("home");updateHUD();
+});
 $("free-btn").addEventListener("click",()=>go("free"));
 $("facade-btn").addEventListener("click",showFacade);
 $("continue-btn").addEventListener("click",()=>go(sim.state.mode||"school"));
@@ -371,5 +387,5 @@ function loop(now){
  requestFrame();
 }
 showScreen();renderer.resize();
-window.SchoolGame={world,lessons,sim,player,renderer,debug:{openLesson,beginQuiz,chooseAnswer,finishLesson,showMenu,closeModal,openHomework,openPractical},get running(){return screen.running},get modal(){return screen.modal}};
+window.SchoolGame={world,lessons,sim,player,renderer,debug:{openLesson,beginQuiz,chooseAnswer,finishLesson,showMenu,closeModal,openHomework,openPractical,showStudyCatalog,openStudyTopic},get running(){return screen.running},get modal(){return screen.modal}};
 })();

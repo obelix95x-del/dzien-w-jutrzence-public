@@ -47,3 +47,7 @@ Raport podaje SHA źródeł, wersję przeglądarki, sterownik (jeżeli dostępny
 ## Przed publicznym wydaniem
 
 Na sprzętowej przeglądarce oraz realnym telefonie ręcznie sprawdź płynność przejść, sterowanie dwoma kciukami, wznowienie po zablokowaniu ekranu, czytelność galerii i jakość dźwięku. Obsługa pada i odczytu ekranowego wymagają również prób na docelowych urządzeniach. Zachowanie `localStorage` dla `file://` zależy od przeglądarki; kopia postępu w dzienniku służy do przenoszenia między profilami i urządzeniami.
+
+W zdalnym GitHub Actions nieudana kontrola dopisuje do adnotacji commita tylko nazwę zwalidowanego syntetycznego scenariusza i kategorię błędu. Nie ujawnia logów, treści zapisu ani screenshotu. Paczka diagnostyczna błędu jest przechowywana 7 dni.
+
+`node scripts/qa-pages.cjs` uruchamia grę w Chromium pod ścieżką projektu `/dzien-w-jutrzence-public/`, klika odnośnik do projektanta i wraca do zapisanej gry. Przycisk edycji mebla nie może zmienić stanu gry, a wznowienie gry nie może zmienić projektu. Wszystkie żądania muszą pozostać w tym samym katalogu. Opcjonalne `QA_PAGES_PREVIOUS=/sciezka/do/poprzedniego/gh-pages` tworzy zapisy na poprzedniej stronie i powtarza próbę po zmianie zawartości pod tym samym adresem. To lokalna symulacja publikacji, nie dowód wdrożenia na produkcji.

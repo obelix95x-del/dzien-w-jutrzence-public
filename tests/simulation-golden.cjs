@@ -30,7 +30,12 @@ function run(seed){
     }
     record('subject-progress',sim.getSubjectProgress());if(day<5)record('next-day',sim.startDay());
   }
-  record('stats',sim.getStats());return crypto.createHash('sha256').update(JSON.stringify(trace)).digest('hex');
+  // v28 adds four named trail milestones and an out-of-band recovery flag.
+  // Compare *every* original field/badge to the unchanged v15 golden hashes.
+  // The added API is tested independently in progression-expansion.cjs.
+  const snapshot=sim.getStats();delete snapshot.recoveredFromBackup;
+  snapshot.achievements=snapshot.achievements.filter(row=>!['trail-topics','trail-work','trail-practice','trail-spaced'].includes(row.id));
+  record('stats',snapshot);return crypto.createHash('sha256').update(JSON.stringify(trace)).digest('hex');
 }
 const expected={32:"b88b884045acd61484cac6aafb017d9e02aca1b3231cd80617a4ea506922fc29",1001:"d3383abe48e059dbd71f2b0c1ead4780e86ea0bd56658707c6467c212164a7be",19971:"8c442c2e7254e04b32e6f71aac5a10fa83e499175234754737c82c758b42c20c"};
 const observed=Object.fromEntries([32,1001,19971].map(seed=>[seed,run(seed)]));

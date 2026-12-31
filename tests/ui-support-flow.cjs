@@ -93,12 +93,23 @@ module.exports = async function supportFlow({page}) {
   await tap(button('W czym mogę pomóc?'));
   assert.match(await id('dialogue-lines').innerText(),/kosza|porządek/i);
   await tap(button('Zakończ rozmowę'));
-  // The next upstream fictional student uses exactly the same live NPC path.
-  await quickMove('Kuba','Porozmawiaj: Kuba');
+  // Team v28 intentionally renamed the pupil while keeping the stable ID.
+  // Exercise the new snack reply as well as the pre-existing goodbye, and
+  // the genuinely separate Bolek station using the same actual Atlas controls.
+  await quickMove('Kacper','Porozmawiaj: Kacper');
   assert.equal(await page.evaluate(()=>SchoolGame.player.getNear()?.id),'student-k');
-  await interact();assert.equal(await id('dialogue-choices').locator('button').count(),2);
-  await tap(button('Idę na lekcję'));
+  await interact();assert.equal(await id('dialogue-choices').locator('button').count(),3);
+  await tap(button('Co masz na przekąskę?'));
+  assert.match(await id('dialogue-lines').innerText(),/chipsy, frytki albo burgera/);
+  await tap(button('Zakończ rozmowę'));
+  await interact();await tap(button('Idę na lekcję'));
   assert.match(await id('dialogue-lines').innerText(),/Powodzenia na zajęciach/);
+  await tap(button('Zakończ rozmowę'));
+  await quickMove('Bolek','Porozmawiaj: Bolek');
+  assert.equal(await page.evaluate(()=>SchoolGame.player.getNear()?.id),'student-bolek');
+  await interact();assert.equal(await id('dialogue-choices').locator('button').count(),3);
+  await tap(button('Co robicie na kole?'));
+  assert.match(await id('dialogue-lines').innerText(),/planować budżet/);
   await tap(button('Zakończ rozmowę'));
   const postDialogue=await stats();assert.equal(postDialogue.grades,1);assert.equal(postDialogue.breaks,1);
   await page.reload();await id('continue-btn').waitFor({state:'visible'});await tap(id('continue-btn'));

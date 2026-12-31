@@ -52,8 +52,23 @@ const golden={
 // the existing stair room. Preserve the prior exact semantic room hash;
 // require the new tag independently, and normalize only that one property.
 assert.equal(SchoolWorld.rooms.find(r=>r.id==='schody-chodzone')?.lighting,'interior');
-for(const [key,expected] of Object.entries(golden)){
- const value=key==='rooms'?SchoolWorld.rooms.map(r=>{if(r.id!=='schody-chodzone')return r;const {lighting,...room}=r;return room;}):SchoolWorld[key];
- assert.equal(createHash('sha256').update(JSON.stringify(value)).digest('hex'),expected,key+' changed in art-only checkpoint');
+// v29 accepts exactly the v28 additions to these four authored records.
+// These hashes were independently compared against the team's c5fb298 tree;
+// the old golden values below still bind every other field and record.
+const sha=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const v28={npcs:{'student-k':'e00c3760400fa7859a0c3b2b9b4841c99946a1786d9196fa2d94ea0e84fd314c','student-bolek':'1366a2764afdd177bb819f56ad60c4515ce2966a26d72566203c1e1c49cfc050'},interactables:{'student-k':'364b3ef0ac1c663e1206e261fec1c3a66d101c98dcd445892046fcbe9ce3b7c1','student-bolek':'a9403a068900561440f48b0a79ced3e7fc110fc26aa89a6e6518273b274d51f6'}};
+for(const [key,actors] of Object.entries(v28))for(const [id,digest] of Object.entries(actors)){
+ const records=SchoolWorld[key].filter(x=>x.id===id);assert.equal(records.length,1);assert.equal(sha(records[0]),digest,`${key}/${id}: exact team addition`);
 }
-console.log('98 authored shapes; 4428 triangles; approved incoming 33-actor/60-station semantic baseline preserved.');
+function prior(key){
+ if(key==='rooms')return SchoolWorld.rooms.map(r=>{if(r.id!=='schody-chodzone')return r;const {lighting,...room}=r;return room;});
+ if(key==='npcs')return SchoolWorld.npcs.filter(x=>x.id!=='student-bolek').map(n=>{
+  if(n.id!=='student-k')return n;const {snackBreaks,...old}=n;return {...old,name:'Kuba'};
+ });
+ if(key==='interactables')return SchoolWorld.interactables.filter(x=>x.id!=='student-bolek').map(i=>{
+  if(i.id!=='student-k')return i;return {...i,label:'Porozmawiaj: Kuba',dialogue:i.dialogue.map(d=>({...d,choices:d.choices.filter(c=>c.label!=='Co masz na przekąskę?')}))};
+ });
+ return SchoolWorld[key];
+}
+for(const [key,expected] of Object.entries(golden))assert.equal(sha(prior(key)),expected,key+' changed outside intentional approved integration');
+console.log('98 authored shapes; 4428 triangles; exact prior world semantics and four v28 record hashes; 34 actors/61 stations.');

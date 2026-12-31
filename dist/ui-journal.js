@@ -7,7 +7,7 @@ function createJournal({
  isJournalOpen,saveCodec,confirmSaveReplacement,downloadSave,
  settings,updateSettings,setTarget,saveProgress,savePose,updateSaveStatus,saveWarnings,
  toast,chime,readLessonText,soundPanel,showMenu,closeModal,showFacade,leaveGame,
- openHomework,openReview,openDirectLesson,updateHUD,invalidateScene
+ openHomework,openReview,openDirectLesson,showStudyCatalog,openStudyTopic,updateHUD,invalidateScene
 }){
 const {$,button}=UI.dom(document),{safe,formatGrade}=UI;
 let recoveryUI=null,pendingSaveNotice="",journalGeneration=0;
@@ -39,6 +39,13 @@ function subjectProgressHTML(){
   const best=q.bestCorrect==null||!q.totalQuestions?"—":safe(q.bestCorrect)+" / "+safe(q.totalQuestions);
   return '<article class="subject-progress-card"><strong>'+safe(q.label||label(q.subject))+'</strong><div class="subject-progress-meter">'+(total?'<progress max="'+total+'" value="'+Math.min(count,total)+'" aria-label="Przerobione tematy: '+safe(q.label||label(q.subject))+'"></progress>':'')+'<span>'+count+' / '+(total||"—")+'</span></div><small>Oceny w grze: '+average+' · najlepsza lekcja: '+best+'</small><small>'+safe(q.needsReview||0)+' do powtórki · '+safe(q.homeworkPending||0)+' prac domowych</small></article>';
  }).join("")+'</div>';
+}
+function learningTrailHTML(trail){
+ if(!trail?.milestones.length)return "";
+ return '<section class="panel learning-trail" aria-labelledby="journal-trail"><h3 id="journal-trail" tabindex="-1">Szlak nauki</h3><div class="subject-progress-grid">'+trail.milestones.map(m=>{
+  const target=Math.max(1,Number(m.target)||1),value=Math.max(0,Math.min(Number(m.progress)||0,target));
+  return '<article class="subject-progress-card"><strong>'+safe(m.earned?"✓ "+m.title:m.title)+'</strong><p>'+safe(m.description)+'</p><progress max="'+target+'" value="'+value+'" aria-label="'+safe(m.title)+'"></progress><small>'+value+' / '+target+'</small></article>';
+ }).join("")+'</div>'+(trail.next?'<p><strong>Co dalej? </strong>'+safe(trail.next.label)+'</p><p class="inline-note">'+safe(trail.next.reason)+'</p>':'')+'<div id="trail-actions" class="action-row"></div></section>';
 }
 const JOURNAL_SECTIONS=[
  ["today","Dziś"],["study","Nauka"],["atlas","Atlas"],["faculty","Kadra"],["settings","Opcje"]
@@ -73,7 +80,7 @@ function mount(initial="today"){
  recoveryUI?.invalidate();recoveryUI=null;const generation=++journalGeneration;
  const stats=sim.getOverview?.(16)||sim.getStats(),s=sim.state,m=$("menu-content"),c=current(),guide=sim.getDayGuide?.();
  const grades=(stats.grades||s.grades||[]);let rows=grades.length?grades.slice(-16).reverse().map(g=>`<li><strong>${safe(label(g.subject))}</strong><span>Ocena ${safe(formatGrade(g.grade??g.value))}</span><small>${safe(g.correct??"")} / ${safe(g.total??"")}</small></li>`).join(""):"<li>Nie ma jeszcze ocen. Ukończ pierwszą lekcję.</li>";
- const week=sim.getWeekReport?.();
+ const trail=sim.getLearningTrail?.(),week=sim.getWeekReport?.();
  const weekHTML=week?`<h3>Tydzień szkolny</h3><div class="panel"><div class="action-row"><span class="pill">Powtórki: ${safe(week.homeworkCompleted??0)}</span><span class="pill">Lekcje z planu: ${safe(week.lessonsAttended)} / ${safe(week.plannedLessons)}</span><span class="pill">Cele: ${safe(week.completedGoals)} / ${safe(week.totalGoals)}</span></div><ul class="schedule-list">${(week.days||[]).map(d=>`<li><strong>${safe(d.dayName)}</strong><span>${d.started?safe(d.lessonsAttended)+" lekcji":"Jeszcze przed Tobą"}</span><small>${d.started?safe(d.goalsDone)+(d.goalsDone===1?" cel":d.goalsDone===0?" celów":" cele"):""}</small></li>`).join("")}</ul></div>`:"";
  const avg=stats.average!==null&&stats.average!==undefined?Number(stats.average).toFixed(2).replace(".",","):"—";
  m.innerHTML=`<p class="save-status" id="journal-save-status" role="status" hidden></p>
@@ -85,10 +92,11 @@ function mount(initial="today"){
   </div>
   <h3 id="journal-plan" tabindex="-1">Plan lekcji</h3><ol class="schedule-list compact-schedule">${schedule()}</ol><section id="guide-optional" class="guide-optional" hidden aria-labelledby="guide-optional-title"><h3 id="guide-optional-title">Dobrowolne propozycje</h3><div id="guide-options"></div></section>
   <h3>Dzisiejsze cele</h3><div class="daily-goals">${(sim.getDailyGoals?.()||[]).map(g=>`<div class="goal-row ${g.done?"good":""}"><span>${g.done?"✓":"○"}</span><div><strong>${safe(g.label)}</strong><small>${safe(g.description)}</small></div></div>`).join("")}</div>
+  ${learningTrailHTML(trail)}
   ${dayTimelineHTML()}<p class="journal-caption">Oceny i plan dotyczą wyłącznie fikcyjnej gry.</p>
  </section>
  <section role="tabpanel" class="journal-sheet" id="sheet-study" aria-labelledby="tab-study" tabindex="0">
-  <h3 id="journal-homework" tabindex="-1">Praca domowa</h3><div id="homework-list" class="homework-list"></div>
+  <div id="study-launch-actions" class="action-row"></div><h3 id="journal-homework" tabindex="-1">Praca domowa</h3><div id="homework-list" class="homework-list"></div>
   <h3 id="journal-review" tabindex="-1">Co warto powtórzyć?</h3><div id="review-list" class="study-review"></div>${subjectProgressHTML()}<h3>Ostatnie oceny</h3><ul class="schedule-list">${rows}</ul>${weekHTML}<h3>Osiągnięcia</h3><div class="action-row">${(stats.achievements||[]).map(a=>`<span class="pill" title="${safe(a.description)}">${a.earned?"★":"○"} ${safe(a.title)}</span>`).join("")}</div></section>
  <section role="tabpanel" class="journal-sheet" id="sheet-settings" aria-labelledby="tab-settings" tabindex="0">
   <h3 id="journal-options" tabindex="-1">Ustawienia gry</h3>
@@ -105,6 +113,28 @@ function mount(initial="today"){
  <section role="tabpanel" class="journal-sheet" id="sheet-atlas" aria-labelledby="tab-atlas" tabindex="0"><div id="room-list"></div></section>`;
  const activateTab=setupJournalTabs(initial,key=>{if(key!=="settings")recoveryUI?.invalidate();});updateSaveStatus();
  const teacherShortcuts=$("teacher-shortcuts");if(teacherShortcuts)button("Znajdź chodzącego nauczyciela",()=>{const el=$("room-filter");if(el){activateTab("atlas");el.value="awatar kadry";el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"start"});el.focus({preventScroll:true});}},"primary",teacherShortcuts);
+ // The suggested task is advisory. Recheck the live selector before changing screens;
+ // a detached or hidden journal button must never reopen an old assignment.
+ const live=(node,tab)=>generation===journalGeneration&&node.isConnected&&isJournalOpen()&&!$("sheet-"+tab).hidden;
+ const training=button("Trening bez ocen",()=>{if(live(training,"study"))showStudyCatalog("study");},"secondary",$("study-launch-actions"));
+ const trailActions=$("trail-actions");
+ if(trailActions){
+  const next=trail.next;
+  const labels={homework:"Wykonaj polecaną powtórkę",review:"Powtórz polecany temat",lesson:"Przećwicz polecany temat"};
+  if(next&&Object.hasOwn(labels,next.kind)&&next.subject&&next.lessonId){
+   const launch=button(labels[next.kind],()=>{
+    if(!live(launch,"today"))return;
+    const fresh=sim.getLearningTrail()?.next;
+    const stale=()=>{showMenu("today");toast("Polecany temat się zmienił. Sprawdź bieżący szlak nauki.");};
+    if(!fresh||["kind","subject","lessonId","homeworkId"].some(k=>fresh[k]!==next[k])){stale();return;}
+    if(fresh.kind==="lesson"){openStudyTopic(fresh.subject,fresh.lessonId,"today");return;}
+    if(fresh.kind==="review"){openReview(fresh,{returnTab:"today"});return;}
+    const task=homeworkForRequest({id:fresh.homeworkId,subject:fresh.subject,lessonId:fresh.lessonId});if(!task){stale();return;}
+    openHomework(task,{returnTab:"today"});
+   },"primary",trailActions);
+  }
+  const browse=button("Katalog tematów",()=>{if(live(browse,"today"))showStudyCatalog("today");},"secondary",trailActions);
+ }
  const actions=$("day-actions");
  $("next-stop-title").textContent=s.mode==="free"?"Wybierz miejsce do odkrycia":phase()==="break"?"Przerwa między lekcjami":phase()==="done"?"Do zobaczenia jutro":((c?.time?c.time+" · ":"")+label(c?.subject));
  const planned=guide?.primary?.kind==="lesson"&&guide.mode==="school"&&guide.phase==="lesson"&&guide.day===s.day&&guide.period===s.period&&guide.primary.subject===c?.subject&&guide.primary.lessonId?Object.freeze({
@@ -118,10 +148,14 @@ function mount(initial="today"){
  const hList=$("homework-list"),homework=sim.getHomeworkOverview();
  const summary=document.createElement("section");summary.className="homework-overview-summary";summary.setAttribute("aria-label","Stan pracy domowej");
  summary.innerHTML='<p class="homework-summary-copy" id="homework-overview-counts">Dobrowolne powtórki po lekcjach. Nie wpływają na oceny. Oczekujące (łącznie): '+safe(homework.pendingCount)+' · dostępne: '+safe(homework.playablePendingCount)+' · zakończone: '+safe(homework.completedCount)+'.</p>';hList.replaceChildren(summary);
- function homeworkNote(text){const p=document.createElement("p");p.className="homework-summary-copy";p.textContent=text;summary.append(p);}
+ // Historical/capacity context belongs after the playable cards, not above
+ // their first action. Keep blocking/empty-state notices with the counts.
+ const homeworkDetails=document.createElement("section");homeworkDetails.className="homework-overview-summary";homeworkDetails.setAttribute("aria-label","Archiwum i kolejne powtórki");
+ const detailsHost=homework.pending.length?homeworkDetails:summary;
+ function homeworkNote(text,host=summary){const p=document.createElement("p");p.className="homework-summary-copy";p.textContent=text;host.append(p);}
  if(!homework.catalogAvailable){homeworkNote("Materiały do pracy domowej są teraz niedostępne."+(homework.pendingCount?" Oczekujące zadania pozostają w historii; nie można ich otworzyć.":""));}
- else if(homework.retiredPendingCount){homeworkNote("Zadania archiwalne: "+homework.retiredPendingCount+". Brak ich tematów w tej wersji. Są w historii i nie blokują dostępnych powtórek.");}
- if(homework.playablePendingCount>homework.pending.length)homeworkNote("Wyświetlam najstarsze "+homework.pending.length+" dostępnych powtórek. Kolejne po ukończeniu poprzednich.");
+ else if(homework.retiredPendingCount){homeworkNote("Zadania archiwalne: "+homework.retiredPendingCount+". Brak ich tematów w tej wersji. Są w historii i nie blokują dostępnych powtórek.",detailsHost);}
+ if(homework.playablePendingCount>homework.pending.length)homeworkNote("Wyświetlam najstarsze "+homework.pending.length+" dostępnych powtórek. Kolejne po ukończeniu poprzednich.",detailsHost);
  if(homework.catalogAvailable&&!homework.pendingCount)homeworkNote("Nowa praca domowa pojawi się po lekcji z planu.");
  else if(homework.catalogAvailable&&!homework.playablePendingCount)homeworkNote("Nie ma teraz dostępnych powtórek.");
  // A journal button is a request to open current material, not permission to
@@ -146,6 +180,7 @@ function mount(initial="today"){
    openHomework(fresh,{returnTab:"study"});
   },"secondary",card);hList.append(card);
  }
+ if(homeworkDetails.hasChildNodes())hList.append(homeworkDetails);
  for(const task of homework.recentCompleted){
   const card=document.createElement("div");card.className="homework-card done";card.dataset.homeworkId=task.id;card.dataset.homeworkState="done";
   const tag=document.createElement("strong");tag.textContent="✓ "+label(task.subject);

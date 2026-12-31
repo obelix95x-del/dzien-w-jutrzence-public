@@ -1,7 +1,7 @@
 /* All authored stations, real walkable inter-chart seams, continuous projected motion. */
 'use strict';
 const assert=require('node:assert/strict');global.window=global;for(const f of ['faculty','world','player'])require('../dist/'+f+'.js');
-const w=SchoolWorld,st=w.stair,keys=new Map();assert(st?.stacked);assert.equal(w.interactables.length,60);assert.equal(w.npcs.length,33);assert.equal(w.floorZones.length,3);
+const w=SchoolWorld,st=w.stair,keys=new Map();assert(st?.stacked);assert.equal(w.interactables.length,61);assert.equal(w.npcs.length,34);assert.equal(w.floorZones.length,3);
 const events={addEventListener(k,f){(keys.get(k)||keys.set(k,[]).get(k)).push(f);},removeEventListener(){}};
 const doc={...events,defaultView:{...events,navigator:{getGamepads:()=>[]},performance},getElementById:()=>null};const p=SchoolPlayer.create({...events,ownerDocument:doc},w,{reducedMotion:true});
 function guide(){for(const f of keys.get('keydown'))f({code:'KeyG',target:{tagName:'CANVAS'},preventDefault(){}});}

@@ -47,7 +47,7 @@
     }
     return {sorted,byDay,bySubject,completionDay,completed};
   }
-  function bind(readState,readCatalog=()=>null,readPersistence=()=> 'empty'){
+  function bind(readState,readCatalog=()=>null,readPersistence=()=> 'empty',readRecovered=()=>false){
     const gradesFor=memoBranch(gradeIndex),activitiesFor=memoBranch(activityIndex),npcFor=memoBranch(npcIndex),homeworkFor=memoBranch(homeworkIndex);
     let goalRefs=null,goalAchievement=false,lastEvidence=null,lastCatalog=null,reviewIndex=null,guideHomeworkMap=null,guideCatalog=null,guideHomework=null;
     let homeworkOverviewMap=null,homeworkOverviewCatalog=null,homeworkOverview=null;
@@ -139,13 +139,65 @@
         xpEarned:rows.reduce((a,r)=>a+r.xpEarned,0),subjectsCovered:subjects.size,perfectLessons:perfect,
         activitiesCount:activityCount,npcVisitsCount:npcCount,homeworkAssigned,homeworkCompleted,homeworkPending,reviewCount};
     }
+    // Optional lifetime goals. Their evidence already exists in old v2 saves,
+    // so migration never grants artificial points and a repeat cannot farm XP.
+    let milestoneRefs=null,milestoneRows=null;
+    function getMilestones(){
+      const s=readState(),refs=[s.grades,s.homework,s.activities,s.reviewEvidence];
+      if(milestoneRefs&&refs.every((r,i)=>r===milestoneRefs[i]))return milestoneRows.map(row=>({...row}));
+      const topics=new Set(),first=new Map(),last=new Map();
+      for(const g of s.grades){
+        const key=reviewKey(g.subject,g.lessonId);topics.add(key);
+        first.set(key,Math.min(first.get(key)??Infinity,g.day));
+        last.set(key,Math.max(last.get(key)??0,g.day));
+      }
+      let worked=0;
+      for(const h of homeworkFor(s.homework).sorted)if(h.done){
+        worked++;const key=reviewKey(h.subject,h.lessonId);
+        last.set(key,Math.max(last.get(key)??0,h.completedDay));
+      }
+      for(const [key,e] of Object.entries(s.reviewEvidence))last.set(key,Math.max(last.get(key)??0,e.day));
+      const spaced=Array.from(first).filter(([id,start])=>last.get(id)>start).length;
+      const applied=new Set([...activitiesFor(s.activities).kinds].filter(x=>['circuit','library-practical','english-practical','canteen-practical'].includes(x))).size;
+      milestoneRows=[
+        ['trail-topics','Odkrywca tematów','Ukończ trzy różne tematy. Mogą pochodzić z tego samego przedmiotu.',topics.size,3],
+        ['trail-work','Trening samodzielny','Wykonaj dwa dobrowolne zadania domowe. Liczy się próba, nie ocena.',worked,2],
+        ['trail-practice','Od teorii do praktyki','Wypróbuj dwie różne pracownie: obwód, bibliotekę, angielski lub stołówkę.',applied,2],
+        ['trail-spaced','Powrót po przerwie','W innym dniu gry wróć do ukończonego tematu: wykonaj powtórkę, ukończ lekcję ponownie albo zrób jej zadanie domowe.',spaced,1]
+      ].map(([id,title,description,n,target])=>({id,title,description,progress:Math.min(n,target),target,earned:n>=target}));
+      milestoneRefs=refs;return milestoneRows.map(row=>({...row}));
+    }
+    function getLearningTrail(){
+      const s=readState(),milestones=getMilestones(),catalog=readCatalog();
+      const findSubject=id=>catalog?.find(sub=>sub.id===id);
+      const review=getReviewList(1)[0],nextHomework=catalog?getHomeworkOverview().pending[0]:homeworkFor(s.homework).sorted.find(h=>!h.done);
+      let next;
+      if(review){
+        next={kind:'review',subject:review.subject,lessonId:review.lessonId,label:'Wróć do tematu: '+(findSubject(review.subject)?.lessons.find(l=>l.id===review.lessonId)?.title||labels[review.subject]),
+          reason:'Ostatnia próba: '+review.correct+' z '+review.total+' poprawnych odpowiedzi. Powtórka nie wystawia oceny.'};
+      }else if(nextHomework){
+        next={kind:'homework',subject:nextHomework.subject,lessonId:nextHomework.lessonId,homeworkId:nextHomework.id,label:'Spróbuj zadania: '+labels[nextHomework.subject],
+          reason:'Zadanie nawiązuje do ukończonej lekcji. Możesz je wykonać bez terminu i bez dodatkowej oceny.'};
+      }else{
+        const active=current(),subject=s.mode==='school'&&active?.phase==='lesson'?active.subject:null;
+        const unseen=sub=>sub?.lessons?.find(l=>!own(s.reviewEvidence,reviewKey(sub.id,l.id)));
+        const chosen=subject?findSubject(subject):catalog?.find(sub=>unseen(sub));
+        const lesson=unseen(chosen);
+        if(s.phase!=='done'||s.mode==='free'){
+          if(lesson||subject&&!catalog)next={kind:'lesson',subject:chosen?.id||subject,...(lesson?{lessonId:lesson.id}:{}),label:'Zacznij: '+(lesson?.title||labels[subject]),
+            reason:subject?'To temat z przedmiotu w bieżącym planie gry.':'To temat, którego jeszcze nie było w Twoim dzienniku.'};
+        }
+        if(!next)next={kind:'explore',subject:null,label:s.phase==='done'&&s.mode==='school'?'Zacznij kolejny dzień':'Wypróbuj pracownię',reason:s.phase==='done'&&s.mode==='school'?'Plan na dziś się zakończył. Kolejny dzień rozpoczynasz w dzienniku.':'Wybierz doświadczenie praktyczne lub wróć do poznanej lekcji we własnym tempie.'};
+      }
+      return {milestones,next};
+    }
     function getAchievements(){const s=readState(),g=gradesFor(s.grades),a=activitiesFor(s.activities);
       const refs=[s.attendance,s.activities,s.breakActivities];
       if(!goalRefs||goalRefs.some((before,i)=>before!==refs[i])){
         goalRefs=refs;goalAchievement=Object.keys(s.attendance).some(k=>getDailyGoals(dayOf(k)).every(goal=>goal.done));
       }
       const flags=[s.grades.length>0,g.perfect>0,g.bySubject.size>=5,g.byDay.size>=5,a.kinds.size>=3,goalAchievement];
-      return badges.map(([id,title,description],i)=>({id,title,description,earned:flags[i]}));
+      return badges.map(([id,title,description],i)=>({id,title,description,earned:flags[i]})).concat(getMilestones());
     }
     function getHomework(day){
       const h=homeworkFor(readState().homework),rows=day===undefined?h.sorted:h.byDay.get(day)?.rows||[];
@@ -243,7 +295,7 @@
       return {day:s.day,dayName:days[(s.day-1)%5],period:s.period,phase:s.phase,xp:s.xp,grades:rows.map(g=>({...g})),completedCount:n,
         average:n?Math.round(g.totalSum*100/n)/100:null,
         achievements:getAchievements(),dailyGoals:getDailyGoals(),activitiesCount:a.count,homeworkPending:h.sorted.length-h.completed,homeworkCompleted:h.completed,
-        reviewCount:r.candidates.length,persistence:readPersistence()};
+        reviewCount:r.candidates.length,persistence:readPersistence(),recoveredFromBackup:readRecovered()};
     }
     function getStats(){return stats(readState().grades);}
     function getOverview(recentLimit=8){
@@ -314,7 +366,7 @@
       return {day:s.day,period:s.period,mode:s.mode,phase:s.phase,primary,optional,lessonsAttended:summary.lessonsAttended,breaksWithActivity:summary.breaksWithActivity,completedGoals:summary.completedGoals};
     }
     return Object.freeze({getSchedule,current,getDayEvents,getDaySummary,getTeacherActivity,getDailyGoals,getWeekReport,
-      getAchievements,getHomework,getHomeworkTask,getHomeworkOverview,getReviewList,getSubjectProgress,getStats,getOverview,getDayGuide});
+      getAchievements,getLearningTrail,getHomework,getHomeworkTask,getHomeworkOverview,getReviewList,getSubjectProgress,getStats,getOverview,getDayGuide});
   }
   const api=Object.freeze({bind});
   if(common)module.exports=api;else root.SchoolSimSelectors=api;

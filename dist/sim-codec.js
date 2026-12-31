@@ -182,7 +182,10 @@
     if(typeof text!=='string')return null;
     let raw;try{raw=JSON.parse(text);}catch(_){return null;}
     const decoded=envelope(raw,false);
-    if(!decoded.ok||!validTimeline(decoded.r,false,decoded.version)||!validProgressShape(decoded.r,false))return null;
+    if(!decoded.ok||!validTimeline(decoded.r,decoded.version===VERSION,decoded.version)||!validProgressShape(decoded.r,false))return null;
+    // Keep sparse legacy saves, but do not promote a truncated version-2
+    // header in place of its actual journal or prior checkpoint.
+    if(decoded.version===VERSION&&!Array.isArray(decoded.r.grades))return null;
     const n=clean(raw);
     return n&&preservesEvidence(decoded.r,n,false)?n:null;
   }

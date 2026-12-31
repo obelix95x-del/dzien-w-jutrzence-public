@@ -5,7 +5,7 @@
 const assert=require('node:assert/strict');global.window=global;
 for(const m of ['faculty','world','character-profiles','character-body'])require('../dist/'+m+'.js');
 const profiles=SchoolWorld.npcs.map(n=>SchoolCharacterProfiles.get(n));
-assert.deepEqual(profiles.filter(p=>p.build>1.18).map(p=>[p.id,p.build]).sort(),[['student-k',1.36],['teacher-alfa',1.38]]);
+assert.deepEqual(profiles.filter(p=>p.build>1.18).map(p=>[p.id,p.build]).sort(),[['student-k',1.38],['teacher-alfa',1.38]]);
 function segment(rows){const skin=rows.findIndex(v=>v[3]===24&&v[5]===0),start=rows.slice(0,skin).findLastIndex(v=>v[5]===2)+1;assert(start>0&&skin>start);const t=rows.slice(start,skin);assert(t.length%3===0&&t.every(v=>v[3]===27&&v[5]===0));return t;}
 function zInterval(rows,x,y){const z=[];for(let i=0;i<rows.length;i+=3){const A=rows[i][0],B=rows[i+1][0],C=rows[i+2][0],u=B[0]-A[0],v=B[1]-A[1],w=C[0]-A[0],q=C[1]-A[1],det=u*q-v*w;if(Math.abs(det)<1e-10)continue;const j=((x-A[0])*q-(y-A[1])*w)/det,k=(u*(y-A[1])-v*(x-A[0]))/det;if(j>=-1e-6&&k>=-1e-6&&j+k<=1.000001)z.push(A[2]+j*(B[2]-A[2])+k*(C[2]-A[2]));}return z.length?[Math.min(...z),Math.max(...z)]:null;}
 const inside=(t,p)=>{const d=zInterval(t,p[0],p[1]);return d&&p[2]>d[0]+.001&&p[2]<d[1]-.001;};

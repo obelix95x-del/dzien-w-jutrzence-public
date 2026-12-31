@@ -66,7 +66,8 @@ async function checkScreens(browser,url,width,height,touch){
     const scan=state=>{currentState=state;return scanScreen(p,width,height,state);};
     await scan('home');
     await click(id('character-gallery-btn'));await id('gallery-stage').locator('canvas').waitFor({state:'visible'});
-    assert.equal(await id('gallery-person').locator('option').count(),33);
+    assert.equal(await id('gallery-person').locator('option').count(),34,'Merged cast: all 33 previous actors plus Bolek');
+    assert.equal(await id('gallery-person').getByRole('option',{name:'Bolek',exact:true}).count(),1);
     await scan('gallery');await click(id('gallery-close'));
     await click(id('start-btn'));await id('hud').waitFor({state:'visible'});await scan('world');
     await click(id('menu-btn'));await id('sheet-today').waitFor({state:'visible'});await scan('journal-today');

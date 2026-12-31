@@ -6,11 +6,12 @@
 const assert=require('node:assert/strict');
 module.exports=async function galleryAccessibilityFlow({page,touch=false,onEvidence=()=>{},requireRealContextLoss=false}){
  const id=n=>page.locator('#'+n),click=l=>touch?l.tap():l.click(),dialog=id('character-gallery'),stage=id('gallery-stage'),range=id('gallery-angle'),error=id('gallery-error');
+ const wasReduced=await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
  const viewport=page.viewportSize(),font=await page.evaluate(()=>document.documentElement.style.fontSize);
  const before=await page.evaluate(()=>({state:JSON.stringify(SchoolGame.sim.state),pose:SchoolGame.player.getPose()}));
  // Read-only observation of the actual renderer's accepted submissions.
  await page.evaluate(()=>{const factory=window.SchoolRenderer;window.__galleryA11yQA={factory,attempted:0,drawn:0,latest:null,loss:null};
-  window.SchoolRenderer=Object.freeze({...factory,create(canvas,...args){const r=factory.create(canvas,...args);if(canvas.parentElement?.id==='gallery-stage'&&typeof r.renderFrame==='function'){const original=r.renderFrame;r.renderFrame=function(camera,actors,time){const wall=performance.now(),q=window.__galleryA11yQA;q.attempted++;const result=original.call(this,camera,actors,time);if(result==='drawn'){q.drawn++;const p=actors[0];q.latest={camera:{...camera},id:p?.id,yaw:p?.yaw,phase:p?.walkPhase,blend:p?.walkBlend,time,wall,mode:r.mode,light:r.getDaylight?.(),reduced:r.getReducedMotion?.()};if(q.loss?.restoredAt!==undefined&&!q.loss.after)q.loss.after=q.latest;}return result;};}return r;}});
+  window.SchoolRenderer=Object.freeze({...factory,create(canvas,...args){const r=factory.create(canvas,...args);if(canvas.parentElement?.id==='gallery-stage'&&typeof r.renderFrame==='function'){const original=r.renderFrame;r.renderFrame=function(camera,actors,time){const wall=performance.now(),q=window.__galleryA11yQA;q.attempted++;const result=original.call(this,camera,actors,time);if(result==='drawn'){q.drawn++;const p=actors[0];q.latest={camera:{...camera},id:p?.id,yaw:p?.yaw,phase:p?.walkPhase,blend:p?.walkBlend,time,wall,mode:r.mode,snack:p?.snackDemo,kind:p?.snackKind,snackTime:p?.snackTime,cash:p?.cashDemo,cashTime:p?.cashTime,light:r.getDaylight?.(),reduced:r.getReducedMotion?.()};if(q.loss?.restoredAt!==undefined&&!q.loss.after)q.loss.after=q.latest;}return result;};}return r;}});
  });
  const sequence=()=>page.evaluate(()=>__galleryA11yQA.drawn);
  const accepted=async(expected={})=>page.waitForFunction(({shot,blend,angle,after,light,reduced})=>{const q=window.__galleryA11yQA,f=q?.latest;if(!f||(after!==undefined&&q.drawn<=after))return false;
@@ -21,12 +22,14 @@ module.exports=async function galleryAccessibilityFlow({page,touch=false,onEvide
  const settle=()=>page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
  const expectAngle=async n=>{assert.equal(Number(await range.inputValue()),n);assert.equal(await id('gallery-angle-value').innerText(),n+'°');assert.equal(await range.getAttribute('aria-valuetext'),n+' stopni');};
  const hit=async n=>{const el=id(n);await el.scrollIntoViewIfNeeded();const row=await el.evaluate(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {w:r.width,h:r.height,hit:e===hit||e.contains(hit)};});assert(row.w>=43.5&&row.h>=43.5&&row.hit,`${n} actual target ${JSON.stringify(row)}`);};
- const native=['gallery-close','gallery-person','gallery-angle','gallery-zoom','gallery-light','gallery-reset','gallery-walk'];let contextKind=null,layoutCount=0;
+ const native=['gallery-close','gallery-person','gallery-angle','gallery-zoom','gallery-light','gallery-reset','gallery-walk','gallery-precision','gallery-quality','gallery-snack-kind','gallery-snack','gallery-reset-view'];let contextKind=null,layoutCount=0;
  try{
   await click(id('character-gallery-btn'));await dialog.waitFor({state:'visible'});await stage.locator('canvas').waitFor({state:'visible'});await accepted({blend:'still',reduced:true});assert(await error.isHidden());assert(await id('gallery-close').evaluate(e=>e===document.activeElement),'Opening gallery must focus its visible close control');
   assert.equal(await id('gallery-person').locator('option').count(),await page.evaluate(()=>SchoolWorld.npcs.length));await expectAngle(Number(await range.inputValue()));
   // Native Tab order and actual keyboard operation of the degree slider.
-  await id('gallery-close').focus();await page.keyboard.press('Tab');assert(await id('gallery-person').evaluate(e=>e===document.activeElement));await page.keyboard.press('Tab');assert(await range.evaluate(e=>e===document.activeElement));
+  await id('gallery-close').focus();for(const n of ['gallery-stage','gallery-person','gallery-snack-kind','gallery-snack','gallery-angle']){
+   await page.keyboard.press('Tab');assert(await id(n).evaluate(e=>e===document.activeElement),'Expected keyboard focus on '+n);
+  }
   await page.keyboard.press('Home');await expectAngle(-180);await page.keyboard.press('ArrowRight');await expectAngle(-175);await page.keyboard.press('End');await expectAngle(180);await click(id('gallery-reset'));await expectAngle(0);
   await id('gallery-person').selectOption({index:4});let seq=await sequence();await id('gallery-zoom').selectOption('portrait');await accepted({shot:'portrait',angle:0,after:seq});
   seq=await sequence();await id('gallery-zoom').selectOption('full');await accepted({shot:'full',angle:0,after:seq});
@@ -51,6 +54,16 @@ module.exports=async function galleryAccessibilityFlow({page,touch=false,onEvide
   else{const b=await stage.boundingBox();assert(b);const x=b.x+b.width*.4,y=b.y+b.height*.55;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+50,y,{steps:5});await page.mouse.up();await expectAngle(40);}
   // Explicit walk, context loss while walking, controls remain usable while
   // render pump sleeps, restore applies latest angle/shot without catch-up.
+  // Reduced-motion users get a still prop, not a secretly ticking animation.
+  // Switch only this explicit walking proof to no-preference, then restore.
+  await page.emulateMedia({reducedMotion:'reduce'});seq=await sequence();
+  await id('gallery-snack-kind').selectOption('fries');await click(id('gallery-snack'));
+  await page.waitForFunction(n=>{const q=__galleryA11yQA,f=q.latest;return q.drawn>n&&f.snack&&f.kind==='fries'&&f.snackTime===0&&f.blend===0&&f.reduced===true;},seq);
+  await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForFunction(()=>__galleryA11yQA.latest.snackTime>0);
+  const bolek=await page.evaluate(()=>SchoolWorld.npcs.findIndex(p=>p.id==='student-bolek'&&p.fictionalCash===true));assert(bolek>=0);
+  await id('gallery-person').selectOption({index:bolek});await hit('gallery-cash');await click(id('gallery-cash'));
+  await page.waitForFunction(()=>{const f=__galleryA11yQA.latest;return f.id==='student-bolek'&&f.cash&&f.cashTime>0&&!f.snack&&f.blend===0;});
+  await id('gallery-person').selectOption({index:4});await accepted({blend:'still',reduced:true});assert(await id('gallery-cash').isHidden());assert(!await page.evaluate(()=>__galleryA11yQA.latest.cash));
   seq=await sequence();await click(id('gallery-walk'));assert.equal(await id('gallery-walk').getAttribute('aria-pressed'),'true');await accepted({blend:'walk',angle:40,reduced:false,after:seq});
   contextKind=await page.evaluate(()=>{const q=__galleryA11yQA,canvas=document.querySelector('#gallery-stage canvas'),mode=q.latest.mode;let gl=null,extension=null;
    if(/^WebGL/.test(mode)){gl=canvas.getContext(mode.includes('2')?'webgl2':'webgl');extension=gl?.getExtension('WEBGL_lose_context');if(!extension)return 'webgl-extension-unavailable';}
@@ -83,6 +96,7 @@ module.exports=async function galleryAccessibilityFlow({page,touch=false,onEvide
   console.log(`Gallery actual ${touch?'touch':'keyboard/mouse'}: ${layoutCount} reachable/nonoverlap layout states, native angle keys/drag, accepted camera/light/walk, ${contextKind}, close/reopen and unchanged progress/pose PASS.`);
   return {layoutCount,contextKind};
  }finally{
+  await page.emulateMedia({reducedMotion:wasReduced?'reduce':'no-preference'}).catch(()=>{});
   await page.evaluate(font=>{document.documentElement.style.fontSize=font;const d=document.getElementById('character-gallery');if(d.open)d.close();if(window.__galleryA11yQA){window.SchoolRenderer=__galleryA11yQA.factory;delete window.__galleryA11yQA;}},font).catch(()=>{});
   if(viewport)await page.setViewportSize(viewport).catch(()=>{});
  }

@@ -133,7 +133,7 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
             __qaGallery.attempted++;
             if(status==='drawn'){
               __qaGallery.drawn++;
-              __qaGallery.latest={id:actors[0]?.id,z:camera.z,y:camera.y,yaw:actors[0]?.yaw,walkBlend:actors[0]?.walkBlend,mode:instance.mode,stats:instance.getRenderStats?.()?.actors??null};
+              __qaGallery.latest={id:actors[0]?.id,z:camera.z,y:camera.y,yaw:actors[0]?.yaw,walkBlend:actors[0]?.walkBlend,walkPressed:document.querySelector('#gallery-walk')?.getAttribute('aria-pressed'),mode:instance.mode,stats:instance.getRenderStats?.()?.actors??null};
             }
             return status;
           };
@@ -143,12 +143,17 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
     });
     await click(id('character-gallery-btn'));
     await id('gallery-stage').locator('canvas').waitFor({state:'visible'});
-    assert.equal(await id('gallery-person').locator('option').count(), 33);
+    assert.equal(await id('gallery-person').locator('option').count(),34,'Merged cast: all 33 previous actors plus Bolek');
+    assert.equal(await id('gallery-person').getByRole('option',{name:'Bolek',exact:true}).count(),1);
     await id('gallery-person').selectOption({index: 4}); await id('gallery-zoom').selectOption('portrait');
+    // A reduced-motion user gets a static pose, even with walk selected. Verify
+    // both real accepted paths rather than requiring continuous motion for everyone.
     await click(id('gallery-walk')); assert.equal(await id('gallery-walk').getAttribute('aria-pressed'),'true');
     // The requested selected actor/portrait/walk must really reach the
     // renderer. Submission is not a measurement of physically displayed FPS.
     const expectedActor=await page.evaluate(()=>SchoolWorld.npcs[4].id);
+    await page.waitForFunction(actor=>{const f=window.__qaGallery?.latest;return f?.id===actor&&Math.abs(f.z+.68)<1e-6&&f.walkPressed==='true'&&f.walkBlend===0;},expectedActor,{timeout:45000});
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await page.waitForFunction(actor=>{
       const g=window.__qaGallery,frame=g?.latest;
       return g?.drawn>0&&frame?.id===actor&&Math.abs(frame.z-(-.68))<1e-6&&frame.walkBlend>.5;
@@ -161,6 +166,7 @@ async function testEntry(browser, name, url, touch, deep, requestedBackend='webg
     assert(await id('gallery-error').isHidden()); await assertFit();
     await snapshot(page, name+'-gallery');
     await click(id('gallery-close')); await id('character-gallery').waitFor({state:'hidden'});
+    await page.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await page.evaluate(()=>document.activeElement?.id),'character-gallery-btn');
     // Observe the actual shell-to-renderer standing metadata and counters
     // only after accepted live submissions (deferred attempts are not draws).

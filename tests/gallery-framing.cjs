@@ -24,7 +24,8 @@ function envelope(mesh,scale,cam,angle,shot){
  }
  assert(vertices>0);return {x,y,depth,shoulderVisible,shoulderCandidates,vertices};
 }
-assert.equal(SchoolWorld.npcs.length,33);
+assert.equal(SchoolWorld.npcs.length,34);
+assert(SchoolWorld.npcs.some(p=>p.id==="student-bolek"),"The new cast member must participate in every frame-envelope check.");
 let ordinary=0,checks=0,worst={full:0,portrait:0};const wider=[];
 for(const [index,npc] of SchoolWorld.npcs.entries()){
  const p=SchoolCharacterProfiles.get(npc),m=SchoolRenderer.inspectCharacterMesh(npc,1.34,index);assert(!m.fallback&&m.mesh.length>0&&Number.isFinite(m.scale));
@@ -41,5 +42,5 @@ for(const [index,npc] of SchoolWorld.npcs.entries()){
   if(shot==='portrait'&&p.build>1.18){assert(shoulderTotal&&shoulderOldTotal);assert(shoulderNow/shoulderTotal>=shoulderOld/shoulderOldTotal,`${npc.id} worsened narrow portrait shoulder projection`);console.log(`${npc.id}: portrait ${old.z}→${current.z}, visible-row shoulder vertices horizontally inside .8 aspect ${shoulderOld}/${shoulderOldTotal}→${shoulderNow}/${shoulderTotal}`);}
  }
 }
-assert.equal(ordinary,31);assert.deepEqual(wider.sort(),['student-k','teacher-alfa']);assert.equal(checks,33*2*angles.length*aspects.length);
-console.log(`Gallery actual static mesh: ${checks} frame envelopes, 31 unchanged cameras, 2 adaptive, no full-body/head clipping, worst normalized ${JSON.stringify(worst)} PASS (no animated/raster claim).`);
+assert.equal(ordinary,32);assert.deepEqual(wider.sort(),['student-k','teacher-alfa']);assert.equal(checks,34*2*angles.length*aspects.length);
+console.log(`Gallery actual static mesh: ${checks} frame envelopes, 32 unchanged cameras, 2 adaptive, no full-body/head clipping, worst normalized ${JSON.stringify(worst)} PASS (no animated/raster claim).`);

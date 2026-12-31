@@ -23,6 +23,8 @@ interface CatalogSubject {
 }
 interface SchoolLessonCatalog {
  readonly subjects: readonly CatalogSubject[];
+ getPractice(id: string): Readonly<LessonPractice> | null;
+ mountPractice(host: HTMLElement | null, id: string): HTMLElement | null;
  getSubject(id: string): CatalogSubject | null;
  getById(id: string): CatalogLesson | null;
  getQuestion(id: string): CatalogQuestion | null;

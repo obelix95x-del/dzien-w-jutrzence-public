@@ -2,12 +2,63 @@
 (function(global){
 "use strict";
 function createLearning({
- document,sim,world,player,subj,label,teacherAttribution,mountTeacherHelp,classroomClock,classroomData,quizPresentation,random,onDirectStart,
+ document,sim,world,player,lessons,subj,label,teacherAttribution,mountTeacherHelp,classroomClock,classroomData,quizPresentation,random,onDirectStart,
  getRate,setRate,announcements,isLessonOpen,showModal,closeModal,showMenu,updateSaveStatus,updateHUD,
  toast,chime,readLessonText,stopReading,invalidateScene,phase
 }){
 const {$,button,focusStage}=SchoolUI.dom(document),{safe,formatGrade}=SchoolUI;
 let activeLesson=null,quest=null,classroomSession=null,classroomTimer=null;
+// A catalogue attempt is transient: it has no classroom seat, timeline command or ledger action.
+// Keep a session token on every navigation button: a stale detached node must not start another quiz.
+function isUngradedPractice(){return activeLesson?.quickPractice===true;}
+function showStudyCatalog(returnTab="study"){
+ activeLesson={quickPractice:true,returnTab};quest=null;const session=activeLesson;
+ showModal("lesson");
+ const el=$("lesson-content");el.innerHTML='<div class="eyebrow">SAMODZIELNA NAUKA</div><h2>Wybierz temat do ćwiczeń</h2><p>Otwórz dowolny temat bez spaceru po szkole. Trening jest bez ocen, XP i zmiany planu dnia.</p><div class="study-filters"><label class="control-field">Przedmiot <select id="study-subject"></select></label><label class="control-field">Szukaj tematu <input id="study-search" type="search" autocomplete="off" placeholder="np. równania"></label></div><p id="study-count" role="status" class="inline-note"></p><div class="action-row" id="study-actions"></div><div id="study-results" class="choices"></div>';
+ const select=$("study-subject"),search=$("study-search"),results=$("study-results");
+ function option(value,title){const o=document.createElement("option");o.value=value;o.textContent=title;select.append(o);}
+ option("","Wszystkie przedmioty");for(const sub of lessons.subjects)option(sub.id,sub.label);
+ const norm=x=>String(x).toLocaleLowerCase("pl").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l");
+ function render(){
+  if(activeLesson!==session)return;
+  results.replaceChildren();let n=0;const key=norm(search.value.trim());
+  for(const sub of lessons.subjects){
+   if(select.value&&select.value!==sub.id)continue;
+   for(const topic of sub.lessons){
+    if(!norm(sub.label+" "+topic.title).includes(key))continue;
+    n++;const choice=button(sub.label+" · "+topic.title,()=>{if(activeLesson===session&&choice.isConnected)openStudyTopic(sub.id,topic.id,returnTab);},"choice",results);
+   }
+  }
+  $("study-count").textContent=n?"Liczba tematów: "+n:"Nie znaleziono tematów.";
+ }
+ select.addEventListener("change",render);search.addEventListener("input",render);
+ button("Wyczyść filtry",()=>{if(activeLesson!==session)return;select.value="";search.value="";render();search.focus();},"secondary",$("study-actions"));
+ button("Dziennik",()=>{if(activeLesson===session)showMenu(returnTab);},"secondary",$("study-actions"));
+ render();focusStage(el);
+}
+function mountPracticeCard(after,lesson){
+ if(!after||typeof lessons?.mountPractice!=="function")return;
+ const host=document.createElement("div");after.after(host);lessons.mountPractice(host,lesson.id);
+}
+function openStudyTopic(subjectId,lessonId,returnTab="study"){
+ const subject=subj(subjectId),lesson=subject?.lessons.find(topic=>topic.id===lessonId);if(!lesson)return false;
+ activeLesson={quickPractice:true,subject,lesson,item:null,returnTab};quest={q:0,correct:0,answered:false,done:false,stage:"intro"};const attempt=quest;
+ showModal("lesson");const el=$("lesson-content");
+ el.innerHTML='<div class="eyebrow">TRENING • '+safe(subject.label)+'</div><h2>'+safe(lesson.title)+'</h2><p class="inline-note">Trening bez zapisania oceny lub zmiany dnia.</p><div class="action-row" id="study-topic-actions"></div><div class="teacher-board"><p style="white-space:pre-line">'+safe(lesson.explanation)+'</p></div><div class="lesson-example"><strong>Przykład</strong><p style="white-space:pre-line">'+safe(lesson.example)+'</p></div>';
+ mountPracticeCard(el.querySelector(".lesson-example"),lesson);
+ button("Zacznij trening",()=>startQuiz(attempt),"primary",$("study-topic-actions"));
+ button("Wybierz inny temat",()=>{if(quest===attempt)showStudyCatalog(returnTab);},"secondary",$("study-topic-actions"));
+ focusStage(el);return true;
+}
+function finishStudyTopic(){
+ const {lesson,subject,returnTab}=activeLesson,attempt=quest,el=$("lesson-content");
+ el.innerHTML='<div class="eyebrow">TRENING • ZAKOŃCZONY</div><h2>'+safe(lesson.title)+'</h2><div class="panel"><strong>'+attempt.correct+' / '+lesson.questions.length+'</strong><p>Trening zakończony. Oceny, XP i plan dnia pozostają niezmienione.</p></div><div class="action-row" id="study-finish-actions"></div>';
+ const host=$("study-finish-actions");
+ button("Spróbuj ponownie",()=>{if(quest===attempt)openStudyTopic(subject.id,lesson.id,returnTab);},"secondary",host);
+ button("Inny temat",()=>{if(quest===attempt)showStudyCatalog(returnTab);},"primary",host);
+ button("Wróć do gry",()=>{if(quest===attempt)closeModal();},"secondary",host);
+ focusStage(el);
+}
 function openDirectLesson(request){
  const state=sim.state,current=sim.current(),fresh=sim.getDayGuide?.();
  const valid=request&&state.mode==="school"&&state.phase==="lesson"&&state.day===request.day&&state.period===request.period&&current?.subject===request.subject&&
@@ -38,6 +89,7 @@ function beginQuiz(index){
  const attempt=quest;
  $("lesson-content").innerHTML=`<div class="eyebrow">${safe(subject.label)} • TEORIA</div><h2>${safe(lesson.title)}</h2>${direct?'<p class="direct-lesson-note">Lekcja bez chodzenia · pozycja w grze się nie zmieni.</p>':""}<section class="lesson-mode-choice"><p class="eyebrow">JAK CHCESZ SIĘ UCZYĆ?</p><div class="action-row" id="theory-actions"></div></section>${teacherAttribution(subject.id,item.teacherKey)}<div class="teacher-board"><div class="eyebrow">DZIŚ NA TABLICY • ${safe(subject.label)}</div><p style="white-space:pre-line">${safe(lesson.explanation)}</p></div><div class="lesson-example"><strong>Przykład</strong><p style="white-space:pre-line">${safe(lesson.example)}</p></div><details class="teacher-help-card"><summary>Zapytaj nauczyciela o metodę</summary><div id="theory-help"></div></details>`;
  mountTeacherHelp($("theory-help"),subject.id,{credit:false});
+ mountPracticeCard($("lesson-content").querySelector(".lesson-example"),lesson);
  const rateBox=document.createElement("label");rateBox.className="control-field lesson-rate";rateBox.textContent="Tempo pełnej lekcji";
  const rateSelect=document.createElement("select");rateSelect.setAttribute("aria-label","Tempo lekcji");for(const [v,t] of [[9,"Przyspieszone – 5 min naprawdę"],[3,"Umiarkowane – 15 min naprawdę"],[1,"Rzeczywiste – 45 min naprawdę"]]){const opt=document.createElement("option");opt.value=v;opt.textContent=t;rateSelect.append(opt);}rateSelect.value=String(getRate());rateSelect.addEventListener("change",()=>{const v=Number(rateSelect.value);if([1,3,9].includes(v)){setRate(v);}});rateBox.append(rateSelect);$("theory-actions").before(rateBox);
  button("Pełna lekcja • 45 min w grze",()=>{if(quest===attempt&&attempt.stage==="theory")beginFullClassroom();},"primary",$("theory-actions"));button("Szybki test",()=>startQuiz(attempt),"secondary",$("theory-actions"));button("Inny temat",()=>{if(quest===attempt&&attempt.stage==="theory")openLesson(item,undefined,{direct,returnTab});},"secondary",$("theory-actions"));focusStage($("lesson-content"));
@@ -119,7 +171,7 @@ function renderQuestion(){
  if(!q){finishLesson();return;}
  quest.answered=false;
  const el=$("lesson-content");
- el.innerHTML=`<div class="eyebrow">${safe(subject.label)} • ${activeLesson.homework?"PRACA DOMOWA":activeLesson.review?"POWTÓRKA":"ZADANIE"} ${index+1}/${total}</div><h2>${safe(lesson.title)}</h2><div class="lesson-progress"><progress value="${index+1}" max="${total}" aria-label="Numer zadania"></progress><span>${index+1}/${total}</span></div><p class="panel" style="white-space:pre-line">${safe(q.prompt)}</p><div class="choices" id="answers"></div><p class="inline-note">Możesz nacisnąć A, B, C lub D na klawiaturze.</p><div id="feedback" aria-live="polite"></div><div class="action-row" id="answer-actions"></div>`;
+ el.innerHTML=`<div class="eyebrow">${safe(subject.label)} • ${activeLesson.homework?"PRACA DOMOWA":activeLesson.review?"POWTÓRKA":activeLesson.quickPractice?"TRENING":"ZADANIE"} ${index+1}/${total}</div><h2>${safe(lesson.title)}</h2><div class="lesson-progress"><progress value="${index+1}" max="${total}" aria-label="Numer zadania"></progress><span>${index+1}/${total}</span></div><p class="panel" style="white-space:pre-line">${safe(q.prompt)}</p><div class="choices" id="answers"></div><p class="inline-note">Możesz nacisnąć A, B, C lub D na klawiaturze.</p><div id="feedback" aria-live="polite"></div><div class="action-row" id="answer-actions"></div>`;
  q.choices.forEach((value,i)=>button(String.fromCharCode(65+i)+". "+value,()=>{
   if(quest===attempt&&quest.q===index)chooseAnswer(i);
  },"choice",$("answers")));focusStage(el);
@@ -172,6 +224,7 @@ function finishHomework(){const h=activeLesson.homework,correct=quest.correct,to
 }
 function finishLesson(){
  if(!quest||quest.done||quest.stage!=="quiz"||!activeLesson||quest.q!==activeLesson.lesson.questions.length)return;quest.done=true;quest.stage="done";
+ if(activeLesson.quickPractice){finishStudyTopic();return;}
  if(activeLesson.homework){finishHomework();return;}
  if(activeLesson.review){finishReview();return;}
  const {subject,lesson,direct,returnTab}=activeLesson,correct=quest.correct,total=lesson.questions.length;
@@ -197,7 +250,7 @@ function clear(){activeLesson=null;quest=null;}
 function returnTab(){return activeLesson?.returnTab||null;}
 function hasUnsaved(){return !!classroomSession||!!(quest&&!quest.done&&(quest.answered||quest.q>0));}
 function pause(){classroomSession?.clock.pause();updateClassroomClock();}
-return Object.freeze({openLesson,openDirectLesson,beginQuiz,chooseAnswer,finishLesson,openHomework,openReview,disposeClassroom,clear,hasUnsaved,returnTab,pause,handleKey});
+return Object.freeze({showStudyCatalog,openStudyTopic,isUngradedPractice,openLesson,openDirectLesson,beginQuiz,chooseAnswer,finishLesson,openHomework,openReview,disposeClassroom,clear,hasUnsaved,returnTab,pause,handleKey});
 }
 global.SchoolLearning=Object.freeze({create:createLearning});
 })(window);

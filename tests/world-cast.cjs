@@ -22,20 +22,20 @@ for(const id of ['maks','tamara','kalina']){
  }
  assert(Math.abs(handDepths[0]-handDepths[1])<.018,'switching LOD must not change the pose');
 }
-// Three support actors and one student came from upstream. Stable profiles
+// Three support actors and two students came from upstream. Stable profiles
 // must classify each fictional actor correctly before a first world visit.
-assert.equal(SchoolWorld.npcs.length,33);
-assert.equal(SchoolWorld.interactables.length,60);
+assert.equal(SchoolWorld.npcs.length,34);
+assert.equal(SchoolWorld.interactables.length,61);
 let supportRouteSamples=0;
-for(const id of ['canteen-worker','cleaner-one','cleaner-two','student-k']){
+for(const id of ['canteen-worker','cleaner-one','cleaner-two','student-k','student-bolek']){
  const first=SchoolCharacterProfiles.get({id}),p=SchoolWorld.npcs.find(a=>a.id===id);
- const student=id==='student-k';
+ const student=id.startsWith('student-');
  assert(p&&p.fictional&&p.kind===(student?'student':'adult'));
  assert(first.adult===!student&&first.fictional);
  if(student){
   const station=SchoolWorld.interactables.find(s=>s.id===id);
-  assert(station?.npcId===id&&station.dialogue?.[0]?.choices.length===2);
-  assert.equal(first.build,1.36);
+  assert(station?.npcId===id&&station.dialogue?.[0]?.choices.length===3);
+  assert.equal(first.build,id==='student-k'?1.38:.86);
   let prev=0;
   for(const detail of [.52,.83,1.34]){
    const m=SchoolRenderer.inspectCharacterMesh(p,detail,0);

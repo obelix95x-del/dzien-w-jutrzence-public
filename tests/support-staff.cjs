@@ -44,6 +44,10 @@ const student=W.npcs.find(n=>n.id==='student-k'),station=W.interactables.find(n=
 assert(student?.fictional&&student.kind==='student'&&station?.npcId===student.id);
 const profile=SchoolCharacterProfiles.get(student);assert(!profile.adult&&profile.build>1.10);
 approach(station);
+const bolek=W.npcs.find(n=>n.id==='student-bolek'),bolekStation=W.interactables.find(n=>n.npcId==='student-bolek');
+assert(bolek?.fictional&&bolek.name==='Bolek'&&bolek.kind==='student'&&bolekStation&&bolek.fictionalCash===true);
+assert(p.npcs.find(n=>n.id==='student-bolek').fictionalCash===true);assert(p.npcs.filter(n=>n.id!=='student-bolek').every(n=>!n.fictionalCash));
+approach(bolekStation);
 assert(sameFloor>0,'Same-floor instant interaction shortcut must remain tested');if(W.stair?.stacked)assert(crossFloor>0,'Actual cross-floor walking must remain tested');
-assert.deepEqual(opened,[...cleaners.map(n=>W.interactables.find(i=>i.npcId===n.id).id),counter.id,station.id]);
-p.dispose();console.log('33 actors; cook, two walking cleaners, fictional student, interactions and meal credit verified', {sameFloor,crossFloor});
+assert.deepEqual(opened,[...cleaners.map(n=>W.interactables.find(i=>i.npcId===n.id).id),counter.id,station.id,bolekStation.id]);
+p.dispose();console.log('34 actors; cook, two walking cleaners, fictional student, interactions and meal credit verified', {sameFloor,crossFloor});

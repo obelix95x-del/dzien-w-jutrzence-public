@@ -22,6 +22,8 @@ class Bundler(HTMLParser):
         self.assets = set()
         self.script_start = None
         self.body_end = None
+        self.designer_start = None
+        self.designer_seen = False
 
     def source_offset(self):
         line, column = self.getpos()
@@ -40,7 +42,12 @@ class Bundler(HTMLParser):
         a = dict(attrs)
         offset = self.source_offset()
         end = offset + len(self.get_starttag_text())
-        if tag == 'script':
+        if tag == 'a' and a.get('id') == 'designer-link':
+            if self.designer_seen or a.get('href') != 'projektant.html':
+                raise ValueError('Unexpected designer companion link')
+            self.designer_seen = True
+            self.designer_start = offset
+        elif tag == 'script':
             if set(a) != {'defer', 'src'} or self.script_start is not None:
                 raise ValueError("Offline entry requires classic local <script defer src=...> tags")
             self.script_start = (offset, end)
@@ -62,7 +69,11 @@ class Bundler(HTMLParser):
 
     def handle_endtag(self, tag):
         at = self.source_offset()
-        if tag == 'script':
+        if tag == 'a' and self.designer_start is not None:
+            self.edits.append((self.designer_start, self.source.index('>', at) + 1,
+                '<p class="controls-note">Projektant fikcyjnej sali jest dostępny jako osobny plik HTML.</p>'))
+            self.designer_start = None
+        elif tag == 'script':
             if self.script_start is None:
                 raise ValueError('Unexpected closing script tag')
             start, end = self.script_start
@@ -78,7 +89,7 @@ class Bundler(HTMLParser):
     def bundle(self):
         self.feed(self.source)
         self.close()
-        if self.body_end is None or self.script_start is not None or not self.scripts:
+        if self.body_end is None or self.script_start is not None or self.designer_start is not None or not self.scripts:
             raise ValueError('Invalid entry: missing </body> or deferred scripts')
         parts = []
         pos = 0
@@ -92,7 +103,7 @@ class Bundler(HTMLParser):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version', default='v24')
+    parser.add_argument('--version', default='v29')
     parser.add_argument('--output', type=Path, help='Output HTML file (outside dist/)')
     args = parser.parse_args()
     if not re.fullmatch(r'v[0-9]+(?:[.-][0-9]+)?', args.version):

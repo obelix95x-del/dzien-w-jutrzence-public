@@ -1697,3 +1697,55 @@ form.teacher-help-card input[type=search]:focus-visible{outline:2px solid #09789
    properties on these discrete touch targets (even a tiny transition can
    leave the old horizontal position with the new vertical position). */
 #touch-pad,#touch-pad>*,#touch-pad button,#touch-pad .school-thumbstick>span,#interact-hint,#interact-hint>button{transition:none!important}
+
+/* One layout owns every touch action. Absolute offsets from older builds
+   must not overlap the sprint, jump, crouch or guide hit targets. */
+#touch-pad:not([hidden]):has(>.school-thumbstick){
+ --stick:90px;--action:66px;display:grid;grid-template:"guide crouch" auto "stick jump" 45px "stick sprint" 45px / var(--stick) var(--action);
+ align-items:stretch;gap:6px;width:max-content;height:max-content;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))
+}
+#touch-pad:has(>.school-thumbstick)>*{position:static!important;inset:auto!important;min-width:0}
+#touch-pad>.school-thumbstick{grid-area:stick;align-self:end;width:var(--stick,90px)!important;height:var(--stick,90px)!important}
+#touch-pad>.school-sprint-btn{grid-area:sprint}
+#touch-pad>.school-jump-btn{grid-area:jump}
+#touch-pad>.school-guide-wrap{grid-area:guide;align-self:end}
+#touch-pad>.school-crouch-wrap{grid-area:crouch;align-self:end}
+#touch-pad:has(>.school-thumbstick)>.school-sprint-btn,#touch-pad:has(>.school-thumbstick)>.school-jump-btn,
+#touch-pad>.school-guide-wrap button,#touch-pad>.school-crouch-wrap button{width:100%!important;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+@media(pointer:coarse){
+ #interact-hint{left:auto;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:min(280px,calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right)) - 174px))}
+}
+@media(pointer:coarse) and (max-height:420px) and (min-width:520px){
+ #touch-pad:not([hidden]):has(>.school-thumbstick){grid-template:"stick guide crouch" 45px "stick sprint jump" 45px / var(--stick) var(--action) var(--action)}
+ #interact-hint{max-width:min(280px,calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right)) - 246px))}
+}
+/* Project shortcuts share the contrast and wrapping of the notebook cover. */
+.launch-actions > #designer-link{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;
+ min-height:48px;padding:8px 12px;border:1px solid #839b8a;border-radius:9px;
+ text-decoration:none;text-align:center;line-height:1.25;font-size:.91rem;font-weight:680;overflow-wrap:anywhere
+}
+.welcome .launch-actions #designer-link:hover{background:#315447}
+.welcome .launch-actions #designer-link:focus-visible{outline:3px solid #fff4bc;outline-offset:3px}
+#game:focus-visible{outline:3px solid #ffdc84;outline-offset:-3px}
+@media(max-width:650px){.launch-actions>#designer-link{padding:8px 6px;font-size:.84rem}}
+.gallery-controls button{min-height:44px}
+/* Keep Close pinned in a dedicated rail, not over the scrollable controls.
+   A sticky full-width header covered snack/angle/zoom targets after resizing. */
+@media(max-width:600px),(max-height:480px){
+ .character-gallery[open]{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:0 10px;align-items:start;scroll-padding-block-start:12px}
+ .character-gallery .gallery-head{display:contents}
+ .character-gallery .gallery-head>div{grid-column:1;grid-row:1;min-width:0}
+ .character-gallery #gallery-close{grid-column:2;grid-row:1;align-self:start;position:sticky;top:0;z-index:2;min-width:44px;background:#f8faf8}
+ .character-gallery>.gallery-note,.character-gallery>.gallery-layout{grid-column:1;min-width:0}
+}
+@media(forced-colors:active){
+ #game:focus-visible,.welcome .launch-actions #designer-link:focus-visible{outline-color:Highlight}
+}
+/* At 200% text a second full-size cover column must wrap, not clip a label.
+   rem-relative tracks preserve the compact two-column layout at normal text. */
+@media(max-width:650px){
+ .welcome .masthead,.welcome .plate-meta{flex-wrap:wrap;row-gap:6px}
+ .welcome .launch-actions,.welcome .plate-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.2rem),1fr))}
+ .welcome :is(.launch-actions,.plate-actions)>:is(button,a){min-width:0;white-space:normal;overflow-wrap:anywhere}
+}

@@ -9,6 +9,8 @@
   const {profile,clamp,num,wrap}=core;
   const TAU=2*Math.PI,R=profile.capsuleRadius,EYE=profile.eyeHeight,
     SEAT_EYE=profile.seatHeight,walkingSpeed=profile.walkSpeed;
+  // Already canonical saved orientations must survive reload bit-for-bit.
+  const canonicalYaw=a=>a>=-Math.PI&&a<=Math.PI?a:wrap(a);
   const dynamicInteraction=p=>p?.kind==='teacher'||!!p?.npcId;
   const movement = new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
   function create(canvas,world,options={}) {
@@ -279,7 +281,7 @@
 
     function interact(){if(!allow())return null;const item=getNear();if(item?.kind==='stand')return leaveFreeSeat()?item:null;if(item?.kind==='seat')return sitOnSeat(item)?item:null;if(item&&options.onInteract){clear();unlock();options.onInteract(item);}return item;}
     function reset(){const p=world.spawn||{};if(!setRoom(num(p.x),num(p.z),num(p.yaw)))setRoom(0,0,0);}
-    function setRoom(x,z,yaw){if(!place(x,z))return false;lessonSeat=freeSeat=null;planner.resetRoute();clear();syncHeight();camera.pitch=targetPitch=0;targetYaw=camera.yaw=wrap(num(yaw,camera.yaw));return true;}
+    function setRoom(x,z,yaw){if(!place(x,z))return false;lessonSeat=freeSeat=null;planner.resetRoute();clear();syncHeight();camera.pitch=targetPitch=0;targetYaw=camera.yaw=canonicalYaw(num(yaw,camera.yaw));return true;}
     function getStandingPose(){return {x:camera.x,z:camera.z,yaw:camera.yaw,pitch:camera.pitch};}
     // Save the upright position, never a temporary seated lesson camera.
     function getPose(){return lessonSeat?{...lessonSeat.previous}:freeSeat?{...freeSeat.previous}:getStandingPose();}
@@ -336,7 +338,7 @@
       }
       let px=x,pz=z,kind='exact';
       if(!safe(px,pz)){let found=false;for(let ring=1;ring<=20&&!found;ring++){const d=ring*.12,steps=Math.max(8,Math.ceil(TAU*d/.16));for(let j=0;j<steps;j++){const a=j*TAU/steps,xx=x+Math.sin(a)*d,zz=z+Math.cos(a)*d;if(safe(xx,zz)){px=xx;pz=zz;found=true;break;}}}if(!found)return fallback();kind='nearby';}
-      clearInput();planner.resetRoute();camera.x=px;camera.z=pz;syncHeight();camera.yaw=targetYaw=wrap(num(pose.yaw,sy));camera.pitch=targetPitch=clamp(num(pose.pitch,0),-1.03,1.08);
+      clearInput();planner.resetRoute();camera.x=px;camera.z=pz;syncHeight();camera.yaw=targetYaw=canonicalYaw(num(pose.yaw,sy));camera.pitch=targetPitch=clamp(num(pose.pitch,0),-1.03,1.08);
       return {restored:true,kind,pose:getPose()};
     }
     const writable=t=>t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -424,9 +426,9 @@
       listen(guideButton,'blur',()=>{if(touchGuideKey!==null)stopAssist();});
       listen(guideButton,'click',swallow);listen(guideButton,'contextmenu',e=>{swallow(e);if(assistSource==='touch')stopAssist();});
     }
-    const npcs=(world.npcs||[]).map((p,i)=>({id:p.id,name:p.name,role:p.role,color:p.color,kind:p.kind,staffName:p.staffName,teacherKey:p.teacherKey,subjects:Array.isArray(p.subjects)?p.subjects.slice():undefined,appearance:p.appearance,x:num(p.x),z:num(p.z),y:floorZones.length?baseY(num(p.x),num(p.z)):num(p.y),floor:zoneAt(num(p.x),num(p.z))?.id??num(p.floor,0),yaw:num(p.yaw),stride:i*.87,moving:false,walkPhase:(i*.87)%TAU,walkBlend:0,moveSpeed:0,turning:0}));
+    const npcs=(world.npcs||[]).map((p,i)=>({id:p.id,name:p.name,role:p.role,color:p.color,kind:p.kind,staffName:p.staffName,teacherKey:p.teacherKey,subjects:Array.isArray(p.subjects)?p.subjects.slice():undefined,appearance:p.appearance,fictionalCash:p.fictionalCash===true,snackKind:p.snackBreaks===true?'chips':null,snackTime:0,x:num(p.x),z:num(p.z),y:floorZones.length?baseY(num(p.x),num(p.z)):num(p.y),floor:zoneAt(num(p.x),num(p.z))?.id??num(p.floor,0),yaw:num(p.yaw),stride:i*.87,moving:false,walkPhase:(i*.87)%TAU,walkBlend:0,moveSpeed:0,turning:0}));
     const npcById=new Map(npcs.map(p=>[p.id,p]));
-    const walkers=(world.npcs||[]).map((p,i)=>{const route=[{x:num(p.x),z:num(p.z)},...(p.waypoints||[]).filter(q=>Number.isFinite(q.x)&&Number.isFinite(q.z))];return {route,defaultRoute:route,routeKey:'default',index:route.length>1?1:0,dir:1,speed:clamp(num(p.speed,.58+(i%4)*.105),.35,1.2),wait:.35+(i%5)*.49,speedNow:0,legDistance:0};});
+    const walkers=(world.npcs||[]).map((p,i)=>{const route=[{x:num(p.x),z:num(p.z)},...(p.waypoints||[]).filter(q=>Number.isFinite(q.x)&&Number.isFinite(q.z))];return {route,defaultRoute:route,routeKey:'default',index:route.length>1?1:0,dir:1,speed:clamp(num(p.speed,.58+(i%4)*.105),.35,1.2),wait:p.snackBreaks===true?5:.35+(i%5)*.49,snackBreaks:p.snackBreaks===true,snackIndex:0,speedNow:0,legDistance:0};});
     let teachingSubject=null;
     function setTeachingSubject(subject){
       subject=typeof subject==='string'&&subject.length>0&&subject.length<80?subject:null;if(dead||subject===teachingSubject)return 0;teachingSubject=subject;
@@ -468,12 +470,13 @@
       if((isTarget||p.kind==='teacher')&&sameZone(p.x,p.z,camera.x,camera.z)&&Math.hypot(p.x-camera.x,p.z-camera.z)<pauseRadius&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
         w.speedNow=0;if(Math.hypot(p.x-camera.x,p.z-camera.z)>.14)turn(Math.atan2(camera.x-p.x,camera.z-p.z),2.6);gait(0);continue;
       }
-      if(w.wait>0){w.wait=Math.max(0,w.wait-dt);w.speedNow=0;gait(0);continue;}
+      if(w.wait>0){w.wait=Math.max(0,w.wait-dt);w.speedNow=0;gait(0);if(w.snackBreaks&&p.snackKind){p.snackTime+=dt;if(w.wait===0){p.snackKind=null;p.snackTime=0;}}continue;}
+      p.snackKind=null;p.snackTime=0;
       const t=w.route[w.index],dx=t.x-p.x,dz=t.z-p.z,dist=Math.hypot(dx,dz);
       if(dist<.012){
         // Both ends pause briefly, but a straight intermediate segment can be
         // traversed continuously. Duplicate start waypoints are harmless.
-        if(w.index===w.route.length-1||w.index===0){w.dir=w.index===0?1:-1;w.wait=.8+((i+w.index)%3)*.51;w.speedNow=0;}
+        if(w.index===w.route.length-1||w.index===0){w.dir=w.index===0?1:-1;w.wait=.8+((i+w.index)%3)*.51;w.speedNow=0;if(w.snackBreaks){w.snackIndex=(w.snackIndex+1)%3;p.snackKind=['chips','fries','burger'][w.snackIndex];p.snackTime=0;w.wait=5;}}
         else if(w.legDistance>.02&&((i+w.index)%5===0)){w.wait=.28+(i%3)*.10;w.speedNow=0;}
         w.index+=w.dir;w.legDistance=0;gait(0);continue;
       }

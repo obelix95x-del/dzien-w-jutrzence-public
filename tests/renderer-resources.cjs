@@ -134,7 +134,7 @@ for(const mode of ['webgl2','oes','manual']) {
   global.window=global;
   for(const name of ['faculty','world','character-profiles','face-material','character-head','character-body'])require('../dist/'+name+'.js');
   const staff=SchoolWorld.npcs.filter(p=>p.staffName),support=staff.filter(p=>p.kind==='adult'),newStudent=SchoolWorld.npcs.find(p=>p.id==='student-k');
-  assert.equal(SchoolWorld.npcs.length,33);assert.equal(staff.length,16);assert.equal(support.length,3);
+  assert.equal(SchoolWorld.npcs.length,34);assert.equal(staff.length,16);assert.equal(support.length,3);
   assert(newStudent?.fictional&&newStudent.kind==='student'&&!SchoolCharacterProfiles.get(newStudent).adult&&!newStudent.staffName);
   const names=new Map();let atlasCanvas;
   global.document={createElement(type){

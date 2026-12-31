@@ -37,7 +37,7 @@ function realm(hasMaterial){
  return r;
 }
 const current=realm(true),fallback=realm(false),W=current.SchoolWorld,P=current.SchoolCharacterProfiles,M=current.SchoolFaceMaterial;
-assert.equal(W.npcs.length,33);assert.equal(new Set(W.npcs.map(n=>n.id)).size,33);
+assert.equal(W.npcs.length,34);assert.equal(new Set(W.npcs.map(n=>n.id)).size,34);
 assert.equal(M.count,16);assert.equal(typeof M.sample,'function');assert(Object.isFrozen(M));assert.equal(fallback.SchoolFaceMaterial,undefined);
 assert.deepEqual([...P.knownIds].sort(),[...W.npcs].map(n=>n.id).sort());
 const npcBytes=JSON.stringify(W.npcs),stationBytes=JSON.stringify(W.interactables);
@@ -64,7 +64,7 @@ for(const [i,p] of profiles.entries()){
  assert.equal(JSON.stringify(old),JSON.stringify(p));
 }
 assert(variants.size>1&&indices.size>1);assert(min<1&&max>1);
-// The stable 33-actor cast need not select every tile. Cover the remaining
+// The stable 34-actor cast need not select every tile. Cover the remaining
 // atlas indices with deterministic synthetic seeds, not imagined actors.
 const allTileIndices=new Set();
 for(let seed=1;seed<=M.count;seed++){
@@ -120,7 +120,7 @@ const gameRaw=current.SchoolSimCodec.encodeRawBackup({current:fixture,legacy:nul
 for(const foreign of [fixture,gameRaw.text])assert.throws(()=>vm.runInContext('parseProject('+JSON.stringify(foreign)+')',proposalRealm));
 const visitSession=S.create(null),baseKeys=Object.keys(visitSession.state).sort();
 for(let i=0;i<profiles.length;i++){const p=profiles[i],r=visitSession.markActivity('npc',{id:p.id,profile:p,faceMaterial:M.sample(p,.03,1.59,1,p.headWidth)});assert(r.newlyVisited);}
-assert.equal(visitSession.state.xp,2);assert.equal(Object.keys(visitSession.state.npcVisits).length,33);
+assert.equal(visitSession.state.xp,2);assert.equal(Object.keys(visitSession.state.npcVisits).length,34);
 assert(Object.values(visitSession.state.npcVisits).every(x=>x===true));
 const exported=JSON.parse(visitSession.exportSave());
 assert(!Object.hasOwn(exported,'profile')&&!Object.hasOwn(exported,'faceMaterial'));

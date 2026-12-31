@@ -37,6 +37,6 @@ for(const [i,s] of seats.entries()){
 assert.equal(atelier,12);
 assert.equal(upper,37);
 assert.equal(W.colliders.length,300);
-assert.equal(W.npcs.length,33);
-assert.equal(W.interactables.length,60);
-console.log(JSON.stringify({seats:seats.length,chairs:62,benches:27,atelier,upper,colliders:300,actors:33,interactions:60}));
+assert.equal(W.npcs.length,34);
+assert.equal(W.interactables.length,61);
+console.log(JSON.stringify({seats:seats.length,chairs:62,benches:27,atelier,upper,colliders:300,actors:34,interactions:61}));

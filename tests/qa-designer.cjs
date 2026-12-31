@@ -98,6 +98,27 @@ async function scenario(name,{url,offline=false,touch=false,seed,denied=false},e
    }
    await page.evaluate(()=>document.documentElement.style.fontSize='');const snap=await id(page,'snap').isChecked();await page.locator('label.snap-option').tap();assert.equal(await id(page,'snap').isChecked(),!snap);await page.locator('label.snap-option').tap();assert.equal(await id(page,'snap').isChecked(),snap);await id(page,'colors').getByRole('button',{name:'Kolor: zielony'}).tap();assert.equal(await id(page,'colors').getByRole('button',{name:'Kolor: zielony'}).getAttribute('aria-pressed'),'true');const saved=await snapshot(page);await durable(page,saved);return {actualMobileControls:true,geometry100And200:true,exactReload:true};
   });
+  await scenario('designer-preset-touch-undo-offline',{url:fileURL,offline:true,touch:true},async({page,context})=>{
+   // Rework and team interaction: keep the original touch target alive through
+   // a real SVG drag; the first following tap on Undo must be delivered once.
+   await page.locator('[data-theme=books]').tap();const themed=await snapshot(page);
+   assert.equal(themed.state.room.floor,'cork');assert.equal(themed.state.furniture.length,9);
+   await id(page,'grid').uncheck();assert.equal(await id(page,'stage').locator('[fill="url(#grid2)"]').count(),0);
+   assert.equal((await snapshot(page)).raw,themed.raw,'A view preference must not write furniture');
+   await id(page,'catalog').getByRole('button',{name:'Krzesło',exact:true}).tap();
+   await page.locator('[data-dir=right]').tap();const initial=await snapshot(page),chair=active(initial);
+   const shape=id(page,'stage').locator('[data-key="'+chair.id+'"]');await shape.scrollIntoViewIfNeeded();
+   const box=await shape.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2,cdp=await context.newCDPSession(page);
+   try{await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+48,y}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   }finally{await cdp.detach()}
+   const dragged=await snapshot(page);assert.notEqual(active(dragged).x,chair.x);assert.equal(dragged.revision,initial.revision+1);
+   await sleepFrame(page);await id(page,'undo').tap();
+   const undone=await snapshot(page);assert.deepEqual(undone.state,initial.state);assert.equal(undone.selected,chair.id);
+   assert.equal(undone.revision,dragged.revision+1);assert.equal(undone.game,gameSentinel);await durable(page,undone);
+   return {actualPresetAndFloor:true,viewOnlyGrid:true,actualTapNudge:true,realTouchDragThenFirstUndo:true,exactReload:true};
+  });
   await scenario('designer-protected-offline',{url:fileURL,offline:true,seed:malformed},async({page})=>{
    const start=await snapshot(page);assert.equal(start.raw,malformed);assert.equal(start.persistence,'protected');assert.deepEqual(start.writes,[]);await scan(page,'protected-raw');
    await id(page,'catalog').locator('button').first().click();const changed=await snapshot(page);assert.equal(changed.raw,malformed);assert.notDeepEqual(changed.state,start.state);assert.deepEqual(changed.writes,[]);
@@ -106,7 +127,7 @@ async function scenario(name,{url,offline=false,touch=false,seed,denied=false},e
    page.once('dialog',d=>d.accept());await id(page,'replace-protected').click();const saved=await snapshot(page);assert.equal(saved.persistence,'saved');assert.equal(saved.writes.length,1);assert.equal(saved.raw,JSON.stringify(changed.state));await durable(page,saved);return {syntheticProtectedRaw:true,actualExactRawExportAndExplicitReplace:true,exactReload:true};
   });
   await scenario('designer-import-boundary-http',{url:httpURL},async({page})=>{
-   await selectFile(page,JSON.stringify(project));await status(page,/Wczytano i zapisano/);const imported=await snapshot(page);assert.deepEqual(imported.state,project);
+   await selectFile(page,JSON.stringify(project));await status(page,/Wczytano i zapisano/);const imported=await snapshot(page);assert.deepEqual(imported.state,{...project,room:{...project.room,floor:'oak'}});
    await id(page,'objects').selectOption('10000000');await id(page,'copy').click();const copied=await snapshot(page);assert.equal(copied.state.furniture.length,2);assert.equal(active(copied).id,1);await durable(page,copied);
    await page.evaluate(()=>{window.__statusRevisions=0;new MutationObserver(()=>__statusRevisions++).observe(document.querySelector('#status'),{childList:true,characterData:true,subtree:true});});
    for(const malformed of ['{broken',JSON.stringify({...project,furniture:[{...project.furniture[0],color:'#xyz'}]}),JSON.stringify({...project,furniture:[project.furniture[0],project.furniture[0]]}),JSON.stringify({...project,furniture:[{...project.furniture[0],x:999}]}),'x'.repeat(150001)]){

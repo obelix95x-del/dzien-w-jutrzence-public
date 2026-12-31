@@ -56,7 +56,7 @@ test('all fictional NPC poses and gait states are bit-identical after 30 seconds
     for(const dt of partition(30,parts))r.tick(dt);
     const snapshots=JSON.parse(JSON.stringify(r.p.npcs));r.p.dispose();return snapshots;
   }
-  const baseline=run([2]);assert.equal(baseline.length,33);
+  const baseline=run([2]);assert.equal(baseline.length,34);
   for(const parts of partitions)assert.deepEqual(run(parts),baseline,'partition '+parts);
 });
 test('pad is sampled once per frame; jump edge does not fire twelve times in catch-up',()=>{
@@ -123,6 +123,12 @@ test('new fictional pupil has a moving live target and an exactly restorable saf
   const actor=SchoolWorld.npcs.find(n=>n.id===station?.npcId);
   assert(actor?.fictional&&actor.kind==='student'&&station.kind==='npc'&&actor.waypoints.length>=3);
   const r=rig();const start=r.p.getInteractionPosition(station);
+  // v28 deliberately starts this fictional pupil on a five-second snack pause.
+  const live=r.p.npcs.find(n=>n.id===actor.id);
+  assert.equal(live.snackKind,'chips');
+  for(let i=0;i<240;i++)r.tick(1/60);
+  assert.deepEqual(r.p.getInteractionPosition(station),start);
+  assert.equal(live.snackKind,'chips');
   for(let i=0;i<360;i++)r.tick(1/60);
   const moved=r.p.getInteractionPosition(station);
   assert(Math.hypot(moved.x-start.x,moved.z-start.z)>2,'pupil must leave the authored station');

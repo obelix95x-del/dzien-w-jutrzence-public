@@ -24,7 +24,7 @@ function store(initial=null){
 }
 function rig(file,storage,{confirm=()=>true}={}){
  const html=fs.readFileSync(file,'utf8'),nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,new Node(id));return nodes.get(id);},downloads=[];
- const doc={getElementById:node,createElement:tag=>new Node(tag),createTextNode:text=>({textContent:text}),addEventListener(){},body:new Node('body')};
+ const doc={getElementById:node,createElement:tag=>new Node(tag),createElementNS:(_,tag)=>new Node(tag),querySelectorAll:()=>[],createTextNode:text=>({textContent:text}),addEventListener(){},body:new Node('body')};
  const context=vm.createContext({document:doc,localStorage:storage,structuredClone,console,setTimeout:()=>0,
  Option:class{constructor(text,value){this.text=text;this.value=value;}},
  window:{print(){},confirm},confirm,

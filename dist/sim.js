@@ -8,10 +8,13 @@
   const Q=common?require('./sim-selectors.js'):root.SchoolSimSelectors;
   const {fresh,immutableState,transition,VERSION}=D,{readLocal,decodeImport,encodeRawBackup,inspectRawBackup,prepareRawBackup,inspectPortableSave,inspectSaveFile,limits,compact,pretty}=C,{localSlot}=S,{bind}=Q;
   const KEY='szkola-jutrzenka.sim.v2',PREV='szkola-jutrzenka.sim.v1';
-  function create(storage){
+  function create(storage,options={}){
+    // By default a browser owns three named Web Storage keys. Explicitly
+    // injected minimal two-slot ports keep their existing storage contract.
+    const rolling=options?.rollingBackup??(storage===undefined);
     if(storage===undefined){try{storage=root.localStorage;}catch(_){storage=null;}}
-    const store=localSlot(storage,KEY,PREV);
-    let s=immutableState(fresh()),cachedState=null,cachedText='';
+    const store=localSlot(storage,KEY,PREV,rolling?KEY+'.previous':null);
+    let s=immutableState(fresh()),cachedState=null,cachedText='',recovered=false;
     const importGuards=new WeakMap();
     // State identity is the revision. Polling save() still reads the slot
     // but no longer serializes the whole growing journal when nothing changed.
@@ -25,16 +28,31 @@
       if(changed.changed||ensurePersist)save();
       return changed.receipt;
     }
-    const selectors=bind(()=>s,()=>Array.isArray(root.SchoolLessons?.subjects)?root.SchoolLessons.subjects:null,()=>store.status);
+    const selectors=bind(()=>s,()=>Array.isArray(root.SchoolLessons?.subjects)?root.SchoolLessons.subjects:null,()=>store.status,()=>recovered);
     const {current}=selectors;
     function save(){return store.write(compactSnapshot);}
     function load(){
       const fetched=store.read();if(!fetched.ok)return false;
-      if(fetched.text===null){s=immutableState(fresh());return false;}
+      // Sidecars were introduced with complete versioned journals, never
+      // sparse historical v1 records. Use the stricter portable validator.
+      const previous=store.observePrevious(text=>{const candidate=decodeImport(text);return candidate.ok?candidate.state:null;});
+      recovered=false;
+      if(fetched.text===null){
+        // A v28 installation can have just a rolling backup left. Unlike a
+        // damaged primary, an empty primary has no protected bytes to erase.
+        if(previous){s=immutableState(previous);recovered=true;save();return true;}
+        s=immutableState(fresh());return false;
+      }
       // Preserve the original raw string instead of silently falling through to
       // an older key and replacing unreadable progress on the next pagehide.
       let n=null;try{n=readLocal(fetched.text);}catch(_){}
-      if(!n){store.protect();return false;}
+      if(!n){
+        // Use the team's last readable local checkpoint in memory only. Do
+        // not overwrite corrupt/future progress upon opening or pagehide:
+        // the v24 protected/raw export and confirmation continue to apply.
+        if(previous){s=immutableState(previous);recovered=true;}
+        store.protect();return false;
+      }
       s=immutableState(n);
       // Keep existing v1 backup during migration; never destroy on failure.
       if(fetched.legacy)save();
@@ -85,6 +103,7 @@
       // If the provider may already have written the recovery candidate,
       // keep that exact candidate in memory for safe export/read-back.
       // Never pretend that an unverified write was durable.
+      if(!recovery||persisted)recovered=false;
       return {ok:true,persisted,day:s.day,period:s.period,phase:s.phase,...(recovery&&!persisted?{reason:store.status}:{})};
     }
     function completeHomework(input){return dispatch({type:"complete-homework",input});}
@@ -97,7 +116,7 @@
     function startDay(){dispatch({type:'start-day'},true);return current();}
     function setMode(mode){return dispatch({type:'set-mode',mode},mode==='school'||mode==='free');}
     function markActivity(kind,npcId){return dispatch({type:'mark-activity',kind,npcId});}
-    function reset(){if(store.clear())s=immutableState(fresh());return current();}
+    function reset(){if(store.clear()){s=immutableState(fresh());recovered=false;}return current();}
     load();
     return {get state(){return s;},get persistence(){return store.status;},...selectors,
       save,load,exportSave,exportRawBackup,captureImportGuard,checkImportGuard,importSave,reset,startDay,nextPeriod,setMode,recordLesson,finishLesson,completeHomework,recordReview,answer:recordLesson,markActivity};

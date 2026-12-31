@@ -57,7 +57,8 @@ async function flow(browser,name,url,offline){
     assert.match(renderer,/^(WebGL [12]|Canvas 3D)$/,'No working renderer');
     if(forcedCanvas)assert.equal(renderer,'Canvas 3D');
     await id('character-gallery-btn').click();await id('gallery-stage').locator('canvas').waitFor({state:'visible'});
-    assert.equal(await id('gallery-person').locator('option').count(),33);
+    assert.equal(await id('gallery-person').locator('option').count(),34,'Merged cast: all 33 previous actors plus Bolek');
+    assert.equal(await id('gallery-person').getByRole('option',{name:'Bolek',exact:true}).count(),1);
     await id('gallery-person').selectOption({index:1});
     assert(await id('gallery-error').isHidden(),'Gallery renderer failed');
     await id('gallery-close').click();await id('character-gallery').waitFor({state:'hidden'});

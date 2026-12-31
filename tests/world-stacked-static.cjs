@@ -3,7 +3,7 @@
 // floor cues. Navigation behavior and generated grid proofs are separate.
 const assert=require('node:assert/strict'),crypto=require('node:crypto');global.window=global;
 for(const m of ['faculty','world'])require('../dist/'+m+'.js');const w=SchoolWorld,{stair:st}=w,eps=.002,sha=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
-assert.equal(w.rooms.length,29);assert.equal(w.floorZones.length,3);assert.equal(w.colliders.length,300);assert.equal(w.seats.length,89);assert.equal(w.interactables.length,60);assert.equal(w.npcs.length,33);
+assert.equal(w.rooms.length,29);assert.equal(w.floorZones.length,3);assert.equal(w.colliders.length,300);assert.equal(w.seats.length,89);assert.equal(w.interactables.length,61);assert.equal(w.npcs.length,34);
 assert.equal(sha(w.stair),'2e783adb2653f48348ecd7d45f7a15d68b3fe49483e49cbf27bfe10bcb2371af');
 assert.deepEqual([0,1].map(f=>w.rooms.filter(q=>q.floor===f&&q.subject).length),[5,5]);
 for(const id of ['history','civics','religion','art','music','it','technology'])assert.equal(w.interactables.find(q=>q.id===id).floor,1);

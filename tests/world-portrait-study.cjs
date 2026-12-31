@@ -6,7 +6,7 @@ global.window=global;
 for(const m of ['faculty','world','character-profiles','face-material','character-head','character-body','renderer'])require('../dist/'+m+'.js');
 const studyIds=['student-k','tamara','teacher-kappa'];
 const actors=SchoolWorld.npcs, details=[.52,.83,1.34];
-assert.equal(actors.length,33);
+assert.equal(actors.length,34);
 assert.deepEqual(actors.filter(a=>SchoolCharacterProfiles.get(a).portraitStudy).map(a=>a.id).sort(),studyIds.slice().sort());
 const shade=(c,k)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(c.slice(i,i+2),16)*k))).toString(16).padStart(2,'0')).join('');
 const key=v=>v.map(q=>Math.round(q*1e8)).join(',');

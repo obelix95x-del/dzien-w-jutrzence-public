@@ -36,3 +36,11 @@
 .teacher-suggestions .choice{white-space:normal;overflow-wrap:anywhere;min-height:44px;width:100%}
 .teacher-suggestions h4:focus-visible,.teacher-response:focus-visible,#dialogue-lines:focus-visible,#playground-count:focus-visible{outline:2px solid #09789a;outline-offset:3px}
 @media(forced-colors:active){.teacher-bank-heading,.teacher-suggestions h4{color:CanvasText}.teacher-suggestions{border-inline-start-color:Highlight}}
+
+/* Searchable catalogue of ungraded exercises. Keep filters and long Polish labels usable. */
+.study-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(14rem,100%),1fr));gap:10px}
+.study-filters .control-field{display:grid;gap:4px;min-width:0;font-weight:700}
+#study-subject,#study-search{width:100%;min-width:0;min-height:44px;font-size:1rem}
+#study-results{grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr))}
+#study-results .choice{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+#study-count{font-variant-numeric:tabular-nums}

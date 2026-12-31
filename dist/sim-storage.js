@@ -3,7 +3,7 @@
   'use strict';
   const common=typeof module==='object'&&!!module.exports;
   /* Exact raw string storage port. No JSON or game rules enter this layer. */
-  function localSlot(storage,key,legacyKey){
+  function localSlot(storage,key,legacyKey,previousKey=null){
     if(typeof key!=='string'||!key||typeof legacyKey!=='string'||!legacyKey||key===legacyKey)throw Error('Distinct slot keys required');
     // The local slot is shared by tabs. Never replace a newer-format save, or
     // a snapshot changed since this instance read it. This is optimistic (the
@@ -14,11 +14,38 @@
       if(typeof raw!=='string')throw Error('Storage port must return a raw string');
       return raw;
     };
+    // Optional rotating sidecar for native Web Storage (or an explicitly
+    // opted-in port). Its failure cannot make a verified primary write fail.
+    // Unknown, unreadable, externally changed and future-format copies are
+    // never implicitly replaced. No sidecar is written on protected recovery.
+    let previousRaw=null,previousWritable=false;
+    function observePrevious(validate){
+      previousWritable=false;previousRaw=null;
+      if(!previousKey)return null;
+      try{
+        previousRaw=readSlot(previousKey);
+        const previous=previousRaw===null?null:validate(previousRaw);
+        previousWritable=previousRaw===null||!!previous;return previous;
+      }catch(_){return null;}
+    }
+    function rotatePrevious(prior,current){
+      if(!previousWritable||!previousKey||prior===previousRaw)return;
+      try{
+        // Recheck, after the primary read-back, before touching the sidecar.
+        if(readSlot(previousKey)!==previousRaw||readSlot(key)!==current){previousWritable=false;return;}
+        storage.setItem(previousKey,prior);
+        if(readSlot(previousKey)===prior)previousRaw=prior;else previousWritable=false;
+      }catch(_){previousWritable=false;}
+    }
     function remember(){return {current:readSlot(key),legacy:readSlot(legacyKey)};}
     function discardPending(){pendingText=null;pendingRecovery=false;}
     function unchanged(compareLegacy=false){
       if(!observed||!storage)return false;
       const snapshot=remember();
+      // When both historical slots were empty, the sidecar may be the only
+      // source of truth for a migration. Compare all three before promotion.
+      if(observed.current===null&&observed.legacy===null&&previousWritable&&previousRaw!==null&&
+         readSlot(previousKey)!==previousRaw)return false;
       // A store may commit before reporting an exception, or a read-back
       // may temporarily fail. Adopt ONLY the exact candidate we last wrote.
       // An uncertain protected replacement still depends on the legacy
@@ -57,7 +84,9 @@
             // was verified and never roll back/delete either shared slot.
             discardPending();persistence='conflict';return false;
           }
+          const prior=observed.current;
           observed.current=text;discardPending();
+          if(!recovery)rotatePrevious(prior??text,text);
         }
         protectedSave=false;persistence='saved';return true;
       }catch(_){persistence='unavailable';return false;}
@@ -68,6 +97,17 @@
         // Remove the known legacy copy first, so a failed deletion can never
         // resurrect older progress on the next launch.
         if(readSlot(legacyKey)!==observed.legacy){persistence='conflict';return false;}
+        // This is an explicit reset, not automatic recovery. If another tab
+        // changed its known checkpoint, refuse to erase that tab's newer copy.
+        if(previousKey&&previousWritable){
+          const live=readSlot(previousKey);
+          if(live!==previousRaw){persistence='conflict';return false;}
+          if(previousRaw!==null){
+            storage.removeItem(previousKey);
+            if(readSlot(previousKey)!==null){persistence='conflict';return false;}
+            previousRaw=null;
+          }
+        }
         if(observed.legacy!==null){
           storage.removeItem(legacyKey);
           if(readSlot(legacyKey)!==null){persistence='conflict';return false;}
@@ -125,7 +165,7 @@
         const current=snapshotRaw();return current.ok?{ok:true}:current;
       }};
     }
-    return {get status(){return persistence;},get isProtected(){return protectedSave;},get attemptedWrite(){return attemptedWrite;},read,protect,write,clear,checkImport,snapshotRaw,captureProtectedGuard};
+    return {get status(){return persistence;},get isProtected(){return protectedSave;},get attemptedWrite(){return attemptedWrite;},read,observePrevious,protect,write,clear,checkImport,snapshotRaw,captureProtectedGuard};
   }
   const api=Object.freeze({localSlot});
   if(common)module.exports=api;else root.SchoolSimStorage=api;

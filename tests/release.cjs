@@ -24,14 +24,14 @@ assert.deepEqual(SchoolFaculty.forSubject("english").map(x=>x.name),["Kadra Lamb
 assert.equal(SchoolFaculty.forSubject("biology")[0].name,"Kadra Kappa");
 assert.equal(SchoolFaculty.staff.find(x=>x.role.startsWith("Dyrektor")).name,"Dyrektor Alfa");
 const teacherNPCs=W.npcs.filter(x=>x.kind==="teacher"),teacherStations=W.interactables.filter(x=>x.kind==="teacher");
-assert.equal(teacherNPCs.length,13);assert.equal(teacherStations.length,13);assert.equal(W.interactables.length,60);assert(W.interactables.some(x=>x.kind==="playground"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="assembly"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="toilet"&&x.floor===1));assert(W.interactables.some(x=>x.kind==="washroom"&&x.floor===1));
+assert.equal(teacherNPCs.length,13);assert.equal(teacherStations.length,13);assert.equal(W.interactables.length,61);assert(W.interactables.some(x=>x.kind==="playground"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="assembly"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="toilet"&&x.floor===1));assert(W.interactables.some(x=>x.kind==="washroom"&&x.floor===1));
 assert.equal(new Set(teacherNPCs.map(x=>x.staffName)).size,13);
 for(const npc of teacherNPCs){const staff=SchoolFaculty.staff.find(p=>p.name===npc.staffName);assert(staff&&npc.fictional&&npc.waypoints.length>=2);assert.deepEqual(npc.subjects,[...staff.subjects]);assert(teacherStations.some(t=>t.id===npc.id&&t.npcId===npc.id));}
 assert.deepEqual(teacherNPCs.find(x=>x.staffName==="Kadra Kappa").subjects,["biology","geography","music","art"]);
 for(const subj of L.subjects){let q=SchoolTeacherHelp.get(subj.id);assert.equal(q.length,7);assert(q.every(t=>t.prompt&&t.answer));}
 
-assert.equal(W.npcs.length,33);
-assert.equal(new Set(W.npcs.map(p=>p.id)).size,33);
+assert.equal(W.npcs.length,34);
+assert.equal(new Set(W.npcs.map(p=>p.id)).size,34);
 const r=.27,step=.25;
 const blocked=(x,z)=>W.colliders.some(b=>{const dx=Math.max(0,Math.abs(x-b.x)-b.w/2),dz=Math.max(0,Math.abs(z-b.z)-b.d/2);return dx*dx+dz*dz<r*r-1e-8});
 const floors=W.floorZones||[{id:0,minX:-17,maxX:17,minZ:-11,maxZ:42,y:0}];
