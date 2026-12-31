@@ -35,7 +35,7 @@
      ring.push({p,n:null});}rings.push(ring);}
    for(let j=0;j<N;j++)for(let i=0;i<n;i++){const p=rings[j][i],lo=rings[Math.max(0,j-1)][i],hi=rings[Math.min(N-1,j+1)][i];
     p.n=bilinearNormal(rings[j][(i+n-1)%n].p,rings[j][(i+1)%n].p,lo.p,hi.p);}
-   function v(e,col=hex,ao=.96){put(e.p,e.n,col,kind,ao,bone);}
+   function v(e,col=hex,ao=.96){if(shape?.tone)col=shape.tone(e.p,e.n);put(e.p,e.n,col,kind,ao,bone);}
    for(let j=1;j<N;j++)for(let i=0;i<n;i++){const k=(i+1)%n;const quad=[rings[j-1][i],rings[j-1][k],rings[j][k],rings[j][i]];for(let t of [0,1,2,0,2,3])v(quad[t],hex,j===1?.92:.98);}
    if(cap)for(const e of [0,N-1]){const r=rows[e],normal=[0,e===0?-1:1,0],center=[x+(r[3]||0),r[0],z+(r[4]||0)];for(let i=0;i<n;i++){const k=(i+1)%n;for(let p of e===0?[center,rings[e][k].p,rings[e][i].p]:[center,rings[e][i].p,rings[e][k].p])put(p,normal,shade(hex,.94),kind,.94,bone);}}
   }
@@ -89,9 +89,30 @@
   // rather than simply scaling the shoulders or stretching the head.
   for(const row of torsoRows){const y=row[0],mid=Math.exp(-Math.pow((y-1.005)/.185,2));row[1]*=1+.22*fullness*mid;row[2]*=1+.38*fullness*mid;row[4]+=.025*fullness*mid;if(profile.special==='snacks'){row[1]*=.91+.13*mid;row[2]*=1+.11*mid;}}
   const tq=outfit==='blazer'?.84:hood?.93:.89;
+  // Gentle trapezius slope and rounded deltoid transitions in full close-ups.
+  const crafted=!!profile.design&&fine;
+  if(crafted){
+   for(const row of torsoRows){const y=row[0];
+    const t=Math.max(0,1-Math.abs(y-1.383)/.089);
+    row[1]*=1-.045*t;row[2]*=1+.025*t;
+    if(y>=1.36)row[0]-=.004*Math.exp(-(((y-1.36)/.018)**2));
+   }
+  }
   tube(0,0,torsoRows,outer,C.cloth,0,high?22:18,true,{q:tq});
-  const neckWidth=profile.director?1.03:profile.special==='snacks'?Math.min(width,1.23):width;
-  tube(0,.002,[[1.403,.044*neckWidth,.040],[1.435,.057*neckWidth,.056],[1.46,.06*neckWidth,.060],[1.489,.067*neckWidth,.069],[1.50,.068*neckWidth,.067]],skin,C.skin,0,14);
+  const neckWidth=profile.special==='snacks'?Math.min(width,1.23):width;
+  if(crafted){
+   // The nape runs back into the skull; the chin extends in front of it. The
+   // original top ring flared wider than the jaw and resembled a cylinder cap.
+   const nw=(Number(profile.headWidth)||1)*.52+neckWidth*.48,dy=(1-(Number(profile.faceLength)||1))*.051;
+   const neckRows=[[1.394,.067*nw,.059,0,-.016],[1.432,.054*nw,.051,0,-.012],
+    [1.459+dy*.3,.050*nw,.047,0,-.011],[1.481+dy*.74,.052*nw,.050,0,-.016],
+    [1.509+dy,.057*nw,.052,0,-.023]];
+   tube(0,.002,neckRows,skin,C.skin,0,14,true,{q:.92,tone:(v,n)=>{
+    const y=v[1]-dy*.7,under=Math.exp(-(((y-1.484)/.027)**2)),
+     tendon=Math.exp(-(((Math.abs(v[0])-.029*nw)/.010)**2))*Math.max(0,n[2]);
+    return shade(skin,1-.115*under*Math.max(.2,n[2])-.046*tendon);
+   }});
+  }else tube(0,.002,[[1.403,.044*neckWidth,.040],[1.435,.057*neckWidth,.056],[1.46,.06*neckWidth,.060],[1.489,.067*neckWidth,.069],[1.50,.068*neckWidth,.067]],skin,C.skin,0,14);
   // Conform front details to the torso curvature instead of floating rectangles.
   function front(x,y,off=.003){let i=1;while(i<torsoRows.length-1&&torsoRows[i][0]<y)i++;let a=torsoRows[i-1],b=torsoRows[i],t=clamp((y-a[0])/(b[0]-a[0]),0,1),rx=a[1]+(b[1]-a[1])*t,rz=a[2]+(b[2]-a[2])*t,center=(a[4]||0)+((b[4]||0)-(a[4]||0))*t;return [x,y,center+rz*Math.pow(Math.max(.008,1-Math.pow(Math.abs(x/rx),2/tq)),tq/2)+off];}
   function line(points,col,kind,bone=0,r=.004){let last=null;for(let i=0;i<points.length-1;i++){const A=points[i],B=points[i+1],dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,ox=-dy/l*r*.50,oy=dx/l*r*.50,steps=Math.max(1,Math.ceil(l/.024));for(let j=0;j<=steps;j++){let t=j/steps,x=A[0]+t*dx,y=A[1]+t*dy,edge=[front(w(x-ox),y-oy,.004),front(w(x+ox),y+oy,.004)];if(j&&last){let vs=[last[0],edge[0],edge[1],last[1]];if(dx*oy-dy*ox<0)vs.reverse();quad(...vs,col,kind,bone);}last=edge;}}}
@@ -101,31 +122,26 @@
    const n=Math.max(2,Math.ceil(Math.max(Math.hypot(b[0]-a[0],b[1]-a[1]),Math.hypot(c[0]-a[0],c[1]-a[1]),Math.hypot(c[0]-b[0],c[1]-b[1]))/((high?.035:fine?.043:.052))));
    const reverse=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0;
    function at(i,j){const u=i/n,v=j/n;return front(w(a[0]+u*(b[0]-a[0])+v*(c[0]-a[0])),a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]),Math.max(.009,off+.004));}
-   for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){const p=[at(i,j),at(i+1,j),at(i,j+1)];face(reverse?p.reverse():p,col);if(i+j<n-1){const q=[at(i+1,j),at(i+1,j+1),at(i,j+1)];face(reverse?q.reverse():q,col);}}
+   function patch(points){
+    if(!crafted){face(points,col);return;}
+    // Blend the analytic garment curvature instead of flat shading each overlay
+    // triangle; reduce highlights across invisible tessellation edges.
+    for(const v of points){const x=v[0],y=v[1],e=.0018;
+     const a=front(x-e,y),b=front(x+e,y),c=front(x,y-e),d=front(x,y+e);
+     const nx=-(b[2]-a[2])/(2*e),ny=-(d[2]-c[2])/(2*e);
+     const N=norm(clamp(nx,-4,4),clamp(ny,-4,4),1);put(v,N,col,C.cloth,.97,0);
+    }
+   }
+   for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){const p=[at(i,j),at(i+1,j),at(i,j+1)];patch(reverse?p.reverse():p);if(i+j<n-1){const q=[at(i+1,j),at(i+1,j+1),at(i,j+1)];patch(reverse?q.reverse():q);}}
   }
   function frontQuad(a,b,c,d,col,off=.004){frontTri(a,b,c,col,off);frontTri(a,c,d,col,off);}
   if(open){
    // Visible blouse/shirt, cut edge, lapels and lower pockets.
-   if(profile.director){
-    for(let s of [-1,1]){
-     frontTri([0,1.055],[s*.066,1.428],[0,1.428],shirt,.013);
-     frontTri([s*.066,1.428],[s*.119,1.355],[0,1.055],shade(jacket,1.23),.019);
-     frontTri([s*.120,1.339],[s*.073,1.345],[0,1.055],shade(jacket,1.34),.023);
-     frontTri([0,1.432],[s*.055,1.431],[s*.035,1.368],shade(shirt,.96),.023);
-     frontTri([s*.055,1.431],[s*.064,1.421],[s*.035,1.368],shirt,.022);
-    }
-    const silk=color(profile.formalTie,'#822139');
-    frontQuad([-.021,1.426],[.021,1.426],[.012,1.388],[-.012,1.388],shade(silk,.84),.030);
-    frontQuad([-.012,1.39],[.012,1.39],[.020,1.176],[-.020,1.176],silk,.026);
-    frontTri([-.020,1.178],[.020,1.178],[0,1.055],silk,.026);
-   }else{
    for(let yy of [.87,.97,1.07,1.17,1.27,1.37]){const y2=Math.min(1.425,yy+.10),x1=yy<1.17?.032:.048+(yy-1.17)*.20,x2=y2<1.17?.032:.048+(y2-1.17)*.20;frontQuad([-x1,yy],[x1,yy],[x2,y2],[-x2,y2],shirt);}
    for(let s of [-1,1]){const lap=shade(jacket,outfit==='blazer'?.87:.91);frontTri([s*.055,1.424],[s*.131,1.37],[s*.088,1.28],lap,.012);frontTri([s*.055,1.424],[s*.088,1.28],[s*.036,1.15],lap,.012);
     if(fine){line([[s*.04,.875],[s*.04,1.11],[s*.036,1.15]],shade(jacket,.76),C.cloth,0,.005);line([[s*.084,.95],[s*.142,.95]],shade(jacket,.78),C.cloth,0,.009);}
    }
-   }
-   if(profile.director)tube(0,.002,[[1.418,.085,.081],[1.439,.075,.075],[1.457,.067,.067]],shirt,C.cloth,0,20);
-   if(!profile.director&&profile.formalTie&&outfit==='blazer'){
+   if(profile.formalTie&&outfit==='blazer'){
     // Generic formal necktie over a light collared shirt, independent of the fictional head mesh.
     const tie=color(profile.formalTie,'#71303e');
     for(const side of [-1,1])frontTri([side*.057,1.426],[side*.071,1.366],[side*.020,1.377],shade(shirt,1.08),.018);
@@ -184,6 +200,56 @@
    }
    tube(wx,wz,[[.847,.009,.008,-s*.017,.042],[.861,.012,.013,-s*.019,.041],[.887,.014,.014,-s*.012,.029],[.896,.008,.010,-s*.007,.023]],skin,C.skin,b,8,true);
    if(accessory==='watch'&&s===-1){tube(wx,wz,[[.915,.034,.038],[.928,.036,.04]],shade(shoes,.74),C.shoe,b,10);prism(wx+s*.034,.921,wz,.008,.027,.030,'#aebbbb',C.metal,b);prism(wx+s*.039,.921,wz,.004,.021,.022,'#33414b',C.metal,b);}
+  }
+  // A signature piece must read across a classroom, not only in a portrait.
+  // Panels are bent around the existing garment in bind pose; they share the
+  // torso/armature, use opaque materials, and create no per-frame draw calls.
+  if(profile.design){
+   const cut=profile.design.cut,peek=profile.design.sweep,hi=shade(accent,1.12),lo=shade(accent,.70);
+   // Ruled cloth strip following the body, with a round fold across its width.
+   function band(path,base,welt=false){
+    let prev=null;const frac=[-1,-.48,.13,.61,1];
+    const dyes=welt?[shade(base,.70),base,shade(base,1.12),shade(base,.70)]:
+     [shade(base,.86),shade(base,1.025),base,shade(base,.93)];
+    for(const [x,y,half,depth,tilt=0] of path){const row=frac.map(u=>front(w(x+u*half),y+tilt*u,depth+.0038*(1-u*u)));
+     if(prev)for(let k=0;k<4;k++)quad(prev[k],row[k],row[k+1],prev[k+1],dyes[k]);
+     prev=row;
+    }
+   }
+   function tape(points,thickness,dye,depth=.014){for(let j=1;j<points.length;j++){
+    const [xa,ya]=points[j-1],[xb,yb]=points[j],dx=xb-xa,dy=yb-ya,d=Math.hypot(dx,dy)||1,
+    ex=-dy/d*thickness*.5,ey=dx/d*thickness*.5, div=Math.ceil(d/.042);
+    let last=null;for(let i=0;i<=div;i++){const f=i/div,x=xa+f*dx,y=ya+f*dy,r=[front(w(x-ex),y-ey,depth),front(w(x+ex),y+ey,depth)];
+     if(last)quad(last[0],r[0],r[1],last[1],dye);last=r;}
+   }}
+   if(cut==='cross-scarf'){
+    const s=peek;
+    band([[s*.048,1.42,.022,.021],[s*.036,1.382,.025,.024],[-s*.010,1.33,.029,.026],[-s*.028,1.274,.025,.030],[-s*.041,1.19,.022,.027],[-s*.036,1.125,.025,.020,-s*.008]],accent);
+    band([[-s*.050,1.421,.023,.020],[-s*.046,1.39,.029,.023],[-s*.025,1.348,.027,.039],[s*.018,1.327,.024,.044],[s*.045,1.29,.018,.030],[s*.050,1.245,.019,.019,s*.009]],lining);
+    if(fine)tape([[-s*.061,1.143],[-s*.010,1.128]],.006,lo,.034);
+   }else if(cut==='shawl'){
+    for(const side of [-1,1])band([[side*.060,1.418,.015,.022],[side*.082,1.382,.025,.030],[side*.071,1.335,.025,.029],[side*.049,1.267,.023,.028],[side*.033,1.17,.019,.025],[side*.033,.998,.012,.021],[side*.040,.857,.010,.018]],shade(outer,1.11),true);
+   }else if(cut==='welt'){
+    // A folded pocket with an inset slit and a fabric roll (no logos).
+    band([[.116,1.260,.038,.019,-.005],[.116,1.251,.038,.023,-.005],[.114,1.242,.038,.016,-.005]],accent);
+    for(const side of [-1,1])tape([[side*.139,.982],[side*.086,.965]],.009,shade(outer,.74),.017);
+   }else if(cut==='rib-yoke'||cut==='polo-pipe'){
+    const h=cut==='rib-yoke'?1.269:1.280;
+    for(const side of [-1,1]){const path=[[side*.188,h+.044],[side*.146,h+.020],[side*.085,h+.009],[0,h]];
+     tape(path,cut==='rib-yoke'?.020:.007,cut==='rib-yoke'?shade(outer,.78):accent,.013);
+     if(cut==='rib-yoke')tape(path.map(([x,y])=>[x,y-.027]),.007,accent,.014);}
+   }else if(cut==='track-panel'){
+    // Flat piping on a wider, curved coloured insert along the shoulder/rib cage.
+    for(const side of [-1,1])band([[side*.120,1.385,.016,.012],[side*.155,1.332,.023,.015],[side*.167,1.251,.021,.015],[side*.148,1.188,.013,.012],[side*.142,1.112,.008,.010]],accent,true);
+   }else if(cut==='band-collar'){
+    tube(0,0,[[1.411,.068,.071],[1.428,.069,.070],[1.441,.061,.063]],shade(shirt,.90),C.cloth,0,12,false);
+    band([[-.012,1.417,.014,.026],[0,1.388,.014,.029],[.004,1.355,.012,.022],[0,1.319,.008,.015]],accent);
+   }else if(cut==='overshirt'){
+    for(const side of [-1,1]){
+     band([[side*.110,1.274,.046,.017],[side*.110,1.254,.046,.020],[side*.110,1.193,.044,.017],[side*.110,1.176,.030,.016]],shade(shirt,.94));
+     band([[side*.110,1.281,.048,.025],[side*.110,1.261,.047,.030],[side*.110,1.250,.032,.029]],shade(shirt,1.09));
+    }
+   }
   }
   if(profile.special==='snacks'){
    // Compact illustrated snack props. They follow the ordinary wrist bones;

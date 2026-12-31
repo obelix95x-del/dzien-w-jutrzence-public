@@ -1,6 +1,6 @@
 # Dzień w Jutrzence — fikcyjny symulator szkoły 3D
 
-Publiczna, samodzielna wersja edukacyjna: 29 postaci, 46 lekcji, 16 przedmiotów, dziennik, ćwiczenia, plan dnia i galeria postaci. Dyrektor Radosław Młynarski ma portret opracowany na podstawie zdjęcia. Nazwiska oraz zakres zajęć 26 osób pochodzą z [wykazu szkoły](https://www.psp3rns.pl/nauczyciele/). 13 osób prowadzących przedmioty dostępne w grze występuje jako postacie 3D. Pozostałe modele są umowne. Miejsca, dialogi i plany są fikcyjne. Wybierz „Galeria postaci 3D”, by zobaczyć dyrektora. Tekstura twarzy wymaga WebGL. Projekt nie reprezentuje prawdziwej szkoły.
+Gra edukacyjna z fikcyjnymi wnętrzami, postaciami oraz zadaniami. Nie przedstawia prawdziwej placówki ani jej pracowników.
 
 ## Publikacja
 [Zagraj bez logowania](https://obelix95x-del.github.io/dzien-w-jutrzence-public/)
@@ -17,7 +17,7 @@ Sterowanie WASD, mysz, E, Shift, G. Zapisy są wyłącznie lokalne.
 - node tests/gallery.cjs
 - node tests/characters.cjs
 - node tests/v13-materials.cjs
-- python build_offline.py --version v13
+- python build_offline.py --version v34
 
 ## Wersja 14
 Plac zabaw, fikcyjne alejki wokół budynku, ogród i skok (Spacja / B / przycisk dotykowy).

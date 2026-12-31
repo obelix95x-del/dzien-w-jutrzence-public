@@ -82,3 +82,10 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 ## v32 — 31 grudnia 2026
 - Banknoty fikcyjnego ucznia spadają z kieszeni jako osobne rekwizyty. Po uderzeniu płasko w podłogę pozostają w stałym położeniu przez około 3 sekundy i znikają stopniowo; maksymalnie 8 naraz, bez zbierania, waluty i zapisu. Działa ograniczony ruch i galeria. Dialog odpowiada animacji.
 - Testy trwałości położenia, opadania, usuwania, limitu obiektów i renderowania CPU przeszły.
+
+## v34
+
+- Fikcyjne studio kadry: 26 neutralnych postaci, w tym 13 chodzących awatarów, bez dodawania ruchu do świata.
+- Ulepszone modele i animacje, ograniczony koszt renderowania, jakość Eco / Zrównoważona / Wysoka, adaptacyjna rozdzielczość i licznik FPS.
+- Zachowane funkcje v33: katalog kadry, wyszukiwanie, karta i skrót do dyrekcji, pierwszeństwo rozmowy z nauczycielem.
+- Publiczna wersja pozostaje fikcyjna i nie zawiera portretów prawdziwych osób.

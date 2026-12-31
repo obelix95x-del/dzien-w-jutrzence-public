@@ -5,7 +5,7 @@
   const walkingSpeed = 3.45, runningSpeed = 5.55, crouchingSpeed=1.65;
   const clamp = (x,l,h) => Math.min(h,Math.max(l,x));
   const num = (x,d=0) => Number.isFinite(x) ? x : d;
-  const wrap = a => Math.atan2(Math.sin(a),Math.cos(a));
+  const wrap = a => a>=-PI&&a<=PI?a:Math.atan2(Math.sin(a),Math.cos(a));
   const movement = new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']);
   function create(canvas,world,options={}) {
     const doc = canvas.ownerDocument || document, win = doc.defaultView || global;
@@ -79,11 +79,14 @@
     const colliders=(world.colliders||[]).filter(b=>Number.isFinite(b.x+b.z+b.w+b.d)&&b.w>0&&b.d>0)
       .map(b=>({l:b.x-b.w*.5,r:b.x+b.w*.5,n:b.z-b.d*.5,f:b.z+b.d*.5}));
     const spatial=new Map(),cell=4;
+    // Signed integer cells: no string construction per movement sample or route-grid edge.
+    function addToCells(map,i,j,value){let row=map.get(i);if(!row)map.set(i,row=new Map());let bucket=row.get(j);if(!bucket)row.set(j,bucket=[]);bucket.push(value);}
+    function nearby(map,x,z){return map.get(Math.floor(x/cell))?.get(Math.floor(z/cell));}
     for (const b of colliders) for(let i=Math.floor((b.l-NAV_R)/cell);i<=Math.floor((b.r+NAV_R)/cell);i++) for(let j=Math.floor((b.n-NAV_R)/cell);j<=Math.floor((b.f+NAV_R)/cell);j++){
-      const k=i+';'+j;let list=spatial.get(k);if(!list)spatial.set(k,list=[]);list.push(b);
+      addToCells(spatial,i,j,b);
     }
     function blocked(x,z,r=R) {
-      const bs=spatial.get(Math.floor(x/cell)+';'+Math.floor(z/cell));if(!bs)return false;
+      const bs=nearby(spatial,x,z);if(!bs)return false;
       for(const b of bs){const dx=x-clamp(x,b.l,b.r), dz=z-clamp(z,b.n,b.f);if(dx*dx+dz*dz<r*r-1e-10)return true;} return false;
     }
     function place(x,z){
@@ -122,7 +125,7 @@
       };
       const ix0=Math.floor(Math.min(x,tx)/cell),ix1=Math.floor(Math.max(x,tx)/cell),iz0=Math.floor(Math.min(z,tz)/cell),iz1=Math.floor(Math.max(z,tz)/cell);
       if((ix1-ix0+1)*(iz1-iz0+1)>20){for(const b of colliders)if(test(b))return false;}
-      else for(let ix=ix0;ix<=ix1;ix++)for(let iz=iz0;iz<=iz1;iz++){const bs=spatial.get(ix+';'+iz);if(bs)for(const b of bs)if(test(b))return false;}
+      else for(let ix=ix0;ix<=ix1;ix++){const row=spatial.get(ix);if(row)for(let iz=iz0;iz<=iz1;iz++){const bs=row.get(iz);if(bs)for(const b of bs)if(test(b))return false;}}
       return true;
     }
     // Teachers are symbolic mobile avatars: only their position in this fictional game
@@ -146,7 +149,26 @@
       }return false;
     }
     function canInteractAt(p,x,z){const pos=getInteractionPosition(p);return !!pos&&sameZone(x,z,pos.x,pos.z)&&Math.hypot(pos.x-x,pos.z-z)<=pos.radius&&lineClear(x,z,pos.x,pos.z,.028);}
-    function getNearAt(x,z){let item=null,dist=Infinity;for(const p of world.interactables||[]){const pos=getInteractionPosition(p);if(!pos||!sameZone(x,z,pos.x,pos.z))continue;const distance=Math.hypot(pos.x-x,pos.z-z);if(distance<=pos.radius&&distance<dist&&lineClear(x,z,pos.x,pos.z,.028)){dist=distance;item=p;}}return item;}
+    const allStations=world.interactables||[],fixedStations=new Map(),mobileStations=[],empty=[];
+    function bucketRadius(map,rec,x,z,r){for(let i=Math.floor((x-r)/cell);i<=Math.floor((x+r)/cell);i++)for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++)addToCells(map,i,j,rec);}
+    for(let i=0;i<allStations.length;i++){
+      const p=allStations[i],mobile=p.kind==='teacher'||!!p.npcId,r=num(p.radius,mobile?1.45:1.9);
+      if(r<0)continue;const rec={p,i,r2:r*r,mobile};
+      if(mobile||r>32){mobileStations.push(rec);continue;}
+      if(Number.isFinite(p.x)&&Number.isFinite(p.z))bucketRadius(fixedStations,rec,p.x,p.z,r);
+    }
+    function getNearAt(x,z){
+      let item=null,best=Infinity,winner=Infinity;
+      function consider(rec){
+        const p=rec.p,n=rec.mobile?npcById.get(p.npcId||p.id):p;if(!n)return;
+        const dx=n.x-x,dz=n.z-z,d=dx*dx+dz*dz;
+        if(d>rec.r2||d>best||(d===best&&rec.i>=winner)||!sameZone(x,z,n.x,n.z)||!lineClear(x,z,n.x,n.z,.028))return;
+        item=p;best=d;winner=rec.i; // Ties keep authored order, including moving teachers.
+      }
+      for(const rec of nearby(fixedStations,x,z)||empty)consider(rec);
+      for(const rec of mobileStations)consider(rec);
+      return item;
+    }
 
     // Authored furniture seats are separate from walkable navigation. The collision
     // envelope stays solid; seating is a local, reversible camera pose.
@@ -164,10 +186,13 @@
       return samples;
     }
     const accessibleSeats=seats.map(s=>({...s,approaches:seatApproaches(s)})).filter(s=>s.approaches.length);
+    const seatCells=new Map();
+    for(const s of accessibleSeats)bucketRadius(seatCells,s,s.x,s.z,1.45);
     function nearestSeat(x=camera.x,z=camera.z){
       let result=null,best=.56;
-      for(const s of accessibleSeats){
-        if(!sameZone(x,z,s.x,s.z)||Math.hypot(x-s.x,z-s.z)>1.45)continue;
+      for(const s of nearby(seatCells,x,z)||empty){
+        const dx=x-s.x,dz=z-s.z;
+        if(dx*dx+dz*dz>1.45*1.45||!sameZone(x,z,s.x,s.z))continue;
         for(const a of s.approaches){const d=Math.hypot(x-a.x,z-a.z);if(d>=best||!lineClear(x,z,a.x,a.z,R))continue;best=d;result={...s,kind:'seat',seatKind:s.kind,label:s.kind==='bench'?'Usiądź na ławce':'Usiądź na krześle',distance:d};}
       }
       return result;
@@ -316,7 +341,18 @@
       if(m.isGoal(x,z)){routeMemo=null;return result({distance:0,next:{x,z},length:0,approximate:true});}
       const direct=directTeacherGoal(m,x,z);if(direct){routeMemo=null;return result(direct);}
       let memo=routeMemo;
-      if(!memo||memo.key!==m.key||Math.hypot(memo.x-x,memo.z-z)>.32||!memo.points.length||(m.moving&&!m.isGoal(memo.points[memo.points.length-1].x,memo.points[memo.points.length-1].z))||!pathClear(x,z,memo.points[0].x,memo.points[0].z,R)||Math.hypot(memo.points[0].x-x,memo.points[0].z-z)<.15){
+      // A walker progressing along an already checked leg needn't rebuild and smooth the
+      // complete route every 32 cm. Consume waypoints; moving/off-course targets still replan.
+      if(memo&&memo.key===m.key){
+        const pts=memo.points;
+        while(pts.length>1&&Math.hypot(pts[0].x-x,pts[0].z-z)<.15){memo.x=pts[0].x;memo.z=pts[0].z;pts.shift();}
+        if(pts.length){const dx=pts[0].x-memo.x,dz=pts[0].z-memo.z,len=dx*dx+dz*dz;
+          const along=len?clamp(((x-memo.x)*dx+(z-memo.z)*dz)/len,0,1):0;
+          const ax=x-(memo.x+along*dx),az=z-(memo.z+along*dz);
+          if(ax*ax+az*az>.32*.32)memo=null;
+        }
+      }
+      if(!memo||memo.key!==m.key||!memo.points.length||(m.moving&&!m.isGoal(memo.points[memo.points.length-1].x,memo.points[memo.points.length-1].z))||!pathClear(x,z,memo.points[0].x,memo.points[0].z,R)||Math.hypot(memo.points[0].x-x,memo.points[0].z-z)<.15){
         const points=routePoints(m);routeMemo=memo=points?{key:m.key,x,z,points}:null;
       }
       if(!memo)return null;const pts=memo.points;let distance=Math.hypot(pts[0].x-x,pts[0].z-z);for(let n=1;n<pts.length;n++)distance+=Math.hypot(pts[n].x-pts[n-1].x,pts[n].z-pts[n-1].z);
@@ -487,8 +523,9 @@
         if(blend===0&&p.walkBlend<.002)p.walkBlend=0;
       }
       if(w.route.length<2){w.speedNow=0;gait(0);continue;}
-      if(p.kind==='teacher'&&sameZone(p.x,p.z,camera.x,camera.z)&&Math.hypot(p.x-camera.x,p.z-camera.z)<.95&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
-        w.speedNow=0;if(Math.hypot(p.x-camera.x,p.z-camera.z)>.14)turn(Math.atan2(camera.x-p.x,camera.z-p.z),2.6);gait(0);continue;
+      const cx=p.x-camera.x,cz=p.z-camera.z,cd2=cx*cx+cz*cz;
+      if(p.kind==='teacher'&&cd2<.95*.95&&sameZone(p.x,p.z,camera.x,camera.z)&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
+        w.speedNow=0;if(cd2>.14*.14)turn(Math.atan2(camera.x-p.x,camera.z-p.z),2.6);gait(0);continue;
       }
       if(w.wait>0){w.wait=Math.max(0,w.wait-dt);w.speedNow=0;gait(0);continue;}
       const t=w.route[w.index],dx=t.x-p.x,dz=t.z-p.z,dist=Math.hypot(dx,dz);
@@ -518,7 +555,7 @@
         w.dir*=-1;w.index=clamp(w.index+w.dir,0,w.route.length-1);w.wait=.65;w.speedNow=0;w.legDistance=0;gait(0);continue;
       }
       p.x=xx;p.z=zz;w.legDistance+=step;
-      if(floorZones.length){p.y=baseY(xx,zz);p.floor=zoneAt(xx,zz)?.id??p.floor;}gait(step);
+      if(floorZones.length){const zone=zoneAt(xx,zz);p.floor=zone?.id??p.floor;p.y=world.stair&&zone?.id===2?baseY(xx,zz):num(zone?.y,0);}gait(step);
     }}
     function physicalDistance(x,z,tx,tz){if(!world.physical)return Math.hypot(tx-x,tz-z);const a=world.physical({x,z}),b=world.physical({x:tx,z:tz});return Math.hypot(b.x-a.x,b.z-a.z);}
     function tryStackedMove(dx,dz){
@@ -534,7 +571,7 @@
       }
       if(zoneAt(tx,tz)?.id===id&&lineClear(x,z,tx,tz)){camera.x=tx;camera.z=tz;return true;}return false;
     }
-    function slide(dx,dz){const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.065));let sx=dx/steps,sz=dz/steps;
+    function slide(dx,dz){if(dx===0&&dz===0)return;const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.065));let sx=dx/steps,sz=dz/steps;
       for(let i=0;i<steps;i++){
         if(world.stair?.stacked){if(tryStackedMove(sx,sz))continue;if(!tryStackedMove(sx,0)){sx=0;vx=0;}if(!tryStackedMove(0,sz)){sz=0;vz=0;}continue;}
         let x=camera.x,z=camera.z;if(walkConnected(x,z,x+sx,z+sz)&&lineClear(x,z,x+sx,z+sz)){camera.x=x+sx;camera.z=z+sz;continue;}
@@ -544,7 +581,7 @@
     function padAxes(ax,ay,deadzone){ax=clamp(num(ax),-1,1);ay=clamp(num(ay),-1,1);const mag=Math.hypot(ax,ay);if(mag<=deadzone)return [0,0];const scaled=(Math.min(1,mag)-deadzone)/(1-deadzone);return [ax/mag*scaled,ay/mag*scaled];}
     function pollGamepad(localActive){
       let pad=null;
-      try{const nav=win.navigator;if(nav&&typeof nav.getGamepads==='function'){const pads=Array.from(nav.getGamepads()||[]).filter(p=>p&&p.connected!==false&&p.axes?.length>=4&&p.buttons?.length>=10&&(p.mapping==='standard'||!p.mapping));pad=pads.find(p=>(p.index+'|'+p.id)===padIdentity)||pads[0]||null;}}catch(e){}
+      try{const nav=win.navigator;if(nav&&typeof nav.getGamepads==='function'){const pads=nav.getGamepads();for(let i=0;i<(pads?.length||0);i++){const p=pads[i];if(!p||p.connected===false||!(p.axes?.length>=4&&p.buttons?.length>=10)||(p.mapping&&p.mapping!=='standard'))continue;if(!pad)pad=p;if((p.index+'|'+p.id)===padIdentity){pad=p;break;}}}}catch(e){}
       if(!pad){if(padConnected&&inputSource==='gamepad'){vx=vz=0;inputSource='keyboard';}padIdentity=null;padConnected=false;disarmPad();return null;}
       const identity=pad.index+'|'+pad.id;if(identity!==padIdentity){if(inputSource==='gamepad')vx=vz=0;padIdentity=identity;disarmPad();}padConnected=true;
       const button=i=>{const b=pad.buttons[i];return typeof b==='number'?b>=.5:!!(b&&(b.pressed||b.value>=.5));};
@@ -598,7 +635,7 @@
       else if(g?.assistPressed&&!assistPadBlocked){startAssist('gamepad');}
       if(!freeSeat&&assistSource&&walkAssisted(t))return;
       if(!allow())return;
-      const down=k=>keys.has(k)?1:0,press=new Set(contacts.values()),has=k=>press.has(k)?1:0;
+      const down=k=>keys.has(k)?1:0,press=contacts.size?new Set(contacts.values()):null,has=k=>press?.has(k)?1:0;
       const yawKey=down('ArrowRight')-down('ArrowLeft');targetYaw=wrap(targetYaw+(yawKey*1.98+(g?.lx||0)*2.65*settings.sensitivity)*t);targetPitch=clamp(targetPitch-(g?.ly||0)*1.95*settings.sensitivity*(settings.invertY?-1:1)*t,-1.03,1.08);
       camera.yaw=wrap(camera.yaw+wrap(targetYaw-camera.yaw)*(1-Math.exp(-30*t)));camera.pitch+=(targetPitch-camera.pitch)*(1-Math.exp(-30*t));
       if(freeSeat){syncHeight();return;}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-multiplayer="public" data-release="33">
+<html lang="pl" data-multiplayer="public" data-release="34">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="break-game.css">
 <link rel="stylesheet" href="football-break.css">
-<script defer src="director.js"></script><script defer src="faculty.js"></script><script defer src="world.js"></script><script defer src="character-profiles.js"></script><script defer src="face-material.js"></script><script defer src="character-head.js"></script><script defer src="character-body.js"></script><script defer src="renderer.js"></script><script defer src="character-gallery.js"></script><script defer src="player.js"></script><script defer src="lessons.js"></script><script defer src="classroom.js"></script><script defer src="classroom-clock.js"></script><script defer src="teacher-help.js"></script><script defer src="sim.js"></script><script defer src="audio.js"></script><script defer src="pe-physics.js"></script><script defer src="activities.js"></script><script defer src="multiplayer.js"></script><script defer src="multiplayer-relay.js"></script><script defer src="frame-policy.js"></script><script defer src="break-game.js"></script><script defer src="room-filter.js"></script><script defer src="football-break.js"></script><script defer src="main.js"></script>
+<script defer src="faculty.js"></script><script defer src="world.js"></script><script defer src="character-profiles.js"></script><script defer src="face-material.js"></script><script defer src="character-head.js"></script><script defer src="character-body.js"></script><script defer src="renderer.js"></script><script defer src="character-gallery.js"></script><script defer src="player.js"></script><script defer src="lessons.js"></script><script defer src="classroom.js"></script><script defer src="classroom-clock.js"></script><script defer src="teacher-help.js"></script><script defer src="sim.js"></script><script defer src="audio.js"></script><script defer src="pe-physics.js"></script><script defer src="activities.js"></script><script defer src="multiplayer.js"></script><script defer src="multiplayer-relay.js"></script><script defer src="frame-policy.js"></script><script defer src="break-game.js"></script><script defer src="room-filter.js"></script><script defer src="football-break.js"></script><script defer src="main.js"></script>
 </head>
 <body>
 <svg class="symbol-set" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -44,6 +44,7 @@
 <button id="character-gallery-btn" type="button" class="secondary"><svg class="icon"><use href="#i-compass"/></svg> Galeria postaci 3D</button>
 <button id="facade-btn" type="button" class="secondary"><svg class="icon"><use href="#i-compass"/></svg> Zobacz budynek</button>
 </div>
+<div id="launch-graphics" class="launch-graphics" aria-label="Ustawienia grafiki przed grą"></div>
 <div class="controls-note"><div class="desktop-keys"><kbd>W A S D</kbd> ruch <span>·</span> <kbd>E</kbd> interakcja <span>·</span> <kbd>Spacja</kbd> skok <span>·</span> <kbd>C</kbd> / <kbd>Ctrl</kbd> kucanie <span>·</span> <kbd>F</kbd> siadanie</div><div class="touch-keys">Lewy kciuk: ruch <span>·</span> prawy: rozglądanie</div></div>
 </section>
 <figure class="school-print">
@@ -102,11 +103,12 @@
 <figcaption><span class="plate-number">01</span><span><b>Dziedziniec przed dzwonkiem</b><small>Autorska wizja budynku</small></span><svg class="icon"><use href="#i-compass"/></svg></figcaption>
 </figure>
 </div>
-<footer class="start-footer"><span><i></i> PRACOWNIA SZKOLNYCH PRZYGÓD</span><p>Autorska fikcyjna szkoła edukacyjna. Wnętrza, plan dnia i dialogi są wymyślone. Gra nie przedstawia żadnej prawdziwej placówki.</p></footer>
+<footer class="start-footer"><span><i></i> PRACOWNIA SZKOLNYCH PRZYGÓD</span><p>Autorska fikcyjna szkoła edukacyjna. Wszystkie osoby, wnętrza, plan dnia i umiejscowienia są wymyślone. Gra nie przedstawia żadnej prawdziwej placówki.</p></footer>
 </div>
 </main>
 <div id="hud" hidden aria-label="Informacje o grze">
 <div class="hud-strip"><span class="hud-emblem"><svg class="icon"><use href="#i-book"/></svg></span><div class="hud-where"><small><span id="day-label">Dzień 1</span> <span id="floor-label">Parter</span></small><strong id="location-label">Dziedziniec</strong></div><div class="hud-stat"><svg class="icon"><use href="#i-clock"/></svg><span id="time-label">08:00</span></div><div class="hud-points" id="xp-label">0 XP</div><button id="menu-btn" class="hud-menu" type="button" aria-label="Dziennik ucznia" aria-haspopup="dialog"><svg class="icon"><use href="#i-note"/></svg><span>Dziennik</span></button></div>
+<div id="perf-hud" hidden class="perf-hud" aria-label="Licznik klatek"></div>
 <div class="goal-chip"><svg class="icon"><use href="#i-bell"/></svg><span id="goal-label">Wejdź do szkoły.</span><button hidden id="mp-hud" type="button" aria-haspopup="dialog">Znajomy</button></div>
 <div class="crosshair" aria-hidden="true"></div>
 </div>
@@ -139,7 +141,7 @@
 </dialog>
 <dialog id="character-gallery" class="character-gallery" aria-labelledby="gallery-title">
 <div class="gallery-head"><div><p class="kicker">JUTRZENKA / STUDIO POSTACI</p><h2 id="gallery-title">Galeria postaci 3D</h2></div><button id="gallery-close" type="button" class="close-x" aria-label="Zamknij galerię"><svg class="icon"><use href="#i-close"/></svg></button></div>
-<p class="gallery-note">Obróć postać myszą lub palcem. Wybierz ujęcie, aby zobaczyć twarz lub całą sylwetkę.</p>
-<div class="gallery-layout"><div id="gallery-stage" class="gallery-stage"></div><div class="gallery-controls"><label>Wybierz postać<select id="gallery-person"></select></label><div class="gallery-identity"><img hidden id="director-photo" alt="Portret dyrektora"><div id="gallery-role" aria-live="polite"></div></div><label>Obrót postaci<input id="gallery-angle" type="range" min="-180" max="180" step="5" value="0"></label><label>Ujęcie<select id="gallery-zoom"><option value="full">Cała postać</option><option value="portrait" selected>Twarz i ramiona</option></select></label><label>Oświetlenie <select id="gallery-light"><option value="10:30">Dzienne, neutralne</option><option value="08:00">Poranne, ciepłe</option><option value="16:00">Popołudniowe</option></select></label><div class="gallery-actions"><button id="gallery-reset" class="secondary" type="button">Przód postaci</button><button id="gallery-walk" class="secondary" type="button" aria-pressed="false">Pokaż chód</button></div><p class="gallery-note">Modele pochodzą z gry. Wygląd dyrektora opracowano na podstawie zdjęcia.</p><p id="gallery-error" role="status" hidden></p></div></div>
+<p class="gallery-note">To są indywidualne, fikcyjne awatary z gry, a nie odtworzone wizerunki prawdziwych osób. Obróć postać myszą lub palcem; wybierz ujęcie, aby zobaczyć twarz lub sylwetkę.</p>
+<div class="gallery-layout"><div id="gallery-stage" class="gallery-stage"></div><div class="gallery-controls"><label>Wybierz postać<select id="gallery-person"></select></label><div class="gallery-identity"><div id="gallery-role" aria-live="polite"></div></div><label>Obrót postaci<input id="gallery-angle" type="range" min="-180" max="180" step="5" value="0"></label><label>Ujęcie<select id="gallery-zoom"><option value="full">Cała postać</option><option value="portrait" selected>Twarz i ramiona</option></select></label><label>Oświetlenie <select id="gallery-light"><option value="10:30">Dzienne, neutralne</option><option value="08:00">Poranne, ciepłe</option><option value="16:00">Popołudniowe</option></select></label><div class="gallery-actions"><button id="gallery-reset" class="secondary" type="button">Przód postaci</button><button id="gallery-walk" class="secondary" type="button" aria-pressed="false">Pokaż chód</button></div><p class="gallery-note">Modele pochodzą z gry. Wygląd dyrektora opracowano na podstawie zdjęcia.</p><p id="gallery-error" role="status" hidden></p></div></div>
 </dialog><noscript><div class="noscript-note">Aby wejść do szkoły, włącz JavaScript w przeglądarce.</div></noscript>
 </body></html>

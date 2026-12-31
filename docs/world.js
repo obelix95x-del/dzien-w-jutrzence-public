@@ -786,7 +786,7 @@ function addSymbolicTeacher(person,route){
     if(subjects.includes(sub)&&ar&&path.length>1&&path.every(q=>Math.abs(q.x-ar.x)<ar.w/2&&Math.abs(q.z-ar.z)<ar.d/2)){subjectRoutes[sub]=path;subjectRoomIds[sub]=ar.id;}
   }
   npcs.push({...teacher,name:person.name,role:person.role,x,z,yaw:Math.atan2(end.x-x,end.z-z),color:route.color,waypoints:wp,...(Object.keys(subjectRoutes).length?{subjectRoutes,subjectRoomIds}:{})});
-  interactables.push({...teacher,npcId:id,label:(person.routeKey==='alfa'?'Dyrektor: ':'Nauczyciel: ')+person.name,role:person.role,x,z,radius:1.45,description:'Rozmowy i plan zajęć są częścią symulacji.'});
+  interactables.push({...teacher,npcId:id,label:(person.routeKey==='alfa'?'Dyrektor: ':'Nauczyciel: ')+person.name,role:person.role,x,z,radius:1.45,description:'Fikcyjny awatar kadry. Wygląd, rozmowa, miejsce i zachowanie w grze są wymyślone.'});
 }
 for(const person of window.SchoolFaculty?.staff||[]){const route=teacherRoutes[person.routeKey];if(route&&person.subjects?.length)addSymbolicTeacher(person,route);}
 // The four assembly attendees are invented, nameless game avatars, not identified real pupils.

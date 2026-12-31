@@ -35,8 +35,22 @@ async function simulation(){
   win.SchoolRenderer={create:()=>({render(c,np){app.calls.push(np);},resize(){}})};
   const ctx=vm.createContext(win);
   for(const file of ["faculty.js","world.js","player.js","lessons.js","classroom.js","classroom-clock.js","teacher-help.js","sim.js","frame-policy.js","room-filter.js","main.js"])vm.runInContext(fs.readFileSync(path.join(dist,file),"utf8"),ctx,{filename:file});
-  return Object.assign(app,{get,win,store,step(count=15){for(let i=0;i<count;i++){app.t+=16.67;const callbacks=app.frames.splice(0);assert(callbacks.length);callbacks.forEach(f=>f(app.t));}},click:id=>get(id).fire("click"),fill:async(id,s)=>{get(id).value=s;await get(id).fire("input");}});
+  return Object.assign(app,{get,win,store,step(count=15,ms=16.67){for(let i=0;i<count;i++){app.t+=ms;const callbacks=app.frames.splice(0);assert(callbacks.length);callbacks.forEach(f=>f(app.t));}},click:id=>get(id).fire("click"),fill:async(id,s)=>{get(id).value=s;await get(id).fire("input");}});
  }
+ // Regression: exercise the shipped RAF loop and real keyboard handler, not player.update() alone.
+ const onFoot=boot("private");await onFoot.click("free-btn");onFoot.step(1);const walkDistances=[];
+ for(const fps of [15,30,60]){
+  const p=onFoot.win.SchoolGame.player;assert(p.setRoom(-16.8,11,0));const from=p.camera.z;
+  await onFoot.win.fire("keydown",{code:"KeyW",target:onFoot.get("game")});onFoot.step(fps,1000/fps);
+  await onFoot.win.fire("keyup",{code:"KeyW",target:onFoot.get("game")});walkDistances.push(+(p.camera.z-from).toFixed(4));
+ }
+ console.log("Normal walk in one second at 15/30/60 frame callbacks",walkDistances);
+ assert(Math.min(...walkDistances)>3&&Math.max(...walkDistances)-Math.min(...walkDistances)<.005);
+ // A modal portrait/studio must neither move the underlying walker nor render the school.
+ const studio=onFoot.get("character-gallery"),heldPose=onFoot.win.SchoolGame.player.getPose(),drawCount=onFoot.calls.length;
+ studio.showModal();await onFoot.win.fire("keydown",{code:"KeyW",target:onFoot.get("game")});onFoot.step(120);
+ assert.equal(onFoot.calls.length,drawCount);assert.equal(onFoot.win.SchoolGame.player.getPose().z,heldPose.z);
+ await onFoot.win.fire("keyup",{code:"KeyW",target:onFoot.get("game")});studio.close();onFoot.step(1);assert(onFoot.calls.length>drawCount);
  const pr=boot("private");await pr.click("mp-open");assert(!pr.get("mp-public-link").hidden);assert(pr.get("mp-setup").hidden);await pr.click("mp-host");assert.equal(bus.peers.length,0);await pr.click("mp-close");await pr.click("free-btn");pr.step();assert(pr.win.SchoolGame.running);assert(pr.calls.length);
  const a=boot("public"),b=boot("public");for(const p of [a,b])await p.click("mp-open");
  // The actual scene is not repeatedly rasterized under a static dialog.
