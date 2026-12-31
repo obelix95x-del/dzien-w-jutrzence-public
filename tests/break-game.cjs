@@ -1,7 +1,7 @@
 /* node tests/break-game.cjs [--browser] */
 "use strict";
 const assert=require("node:assert/strict"),path=require("node:path"),fs=require("node:fs");
-const dist=path.resolve(__dirname,"../dist"),api=require(path.join(dist,"break-game.js"));
+const dist=path.resolve(__dirname,"../docs"),api=require(path.join(dist,"break-game.js"));
 const g=api.createGame(()=>0);let st=g.state();assert.equal(st.phase,"study");
 assert.deepEqual(st.trail,[0,1,0]);st.trail[0]=99;assert.equal(g.state().trail[0],0);
 assert.equal(g.step(0),"ignored");assert(!g.peek());assert(g.begin());assert(!g.begin());assert.equal(g.state().trail,null);

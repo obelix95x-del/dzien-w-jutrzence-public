@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),path=require('node:path');
-global.window=global;const dist=path.resolve(__dirname,'../dist');
+global.window=global;const dist=path.resolve(__dirname,'../docs');
 for(const f of ['faculty.js','world.js','player.js'])require(path.join(dist,f));
 const listeners=new Map(),eventTarget={addEventListener(k,f){(listeners.get(k)||listeners.set(k,[]).get(k)).push(f);},removeEventListener(){}};
 const doc={...eventTarget,hidden:false,getElementById:()=>null,defaultView:{...eventTarget,navigator:{getGamepads:()=>[]},performance:{now:()=>1000},matchMedia:()=>({matches:false})}};

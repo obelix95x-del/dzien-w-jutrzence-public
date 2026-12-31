@@ -1,7 +1,7 @@
 /* Fictional pupil cosmetics: same entry points and render mesh in the game and gallery. */
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path');
-global.window=global;const dist=path.resolve(__dirname,'../dist');
+global.window=global;const dist=path.resolve(__dirname,'../docs');
 for(const f of ['faculty','world','character-profiles','face-material','character-head','character-body','renderer','player'])require(path.join(dist,f+'.js'));
 const W=SchoolWorld,R=SchoolRenderer,students=['student-k','student-bolek'].map(id=>W.npcs.find(n=>n.id===id));
 for(const n of students)assert(n?.fictional&&n.kind==='student');

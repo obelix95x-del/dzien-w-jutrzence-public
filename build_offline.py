@@ -5,7 +5,7 @@ parser.add_argument("--version",default="v19")
 args=parser.parse_args()
 if not re.fullmatch(r"v[0-9]+(?:[.-][0-9]+)?",args.version): parser.error("Use a version like v2 or v3.")
 root=Path(__file__).parent
-d=root/'dist'
+d=root/'docs'
 html=(d/'index.html').read_text(encoding='utf-8')
 html=html.replace('<link rel="stylesheet" href="style.css">','<style>\n'+(d/'style.css').read_text(encoding='utf-8')+'\n</style>')
 html=html.replace('<link rel="stylesheet" href="break-game.css">','<style>\n'+(d/'break-game.css').read_text(encoding='utf-8')+'\n</style>')

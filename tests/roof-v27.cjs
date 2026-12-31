@@ -1,7 +1,7 @@
 'use strict';
 // Invariants of purely ornamental meshes, independent of NPC count, language and live services.
 const assert=require('node:assert/strict');
-global.window=global;require('../dist/faculty.js');require('../dist/world.js');
+global.window=global;require('../docs/faculty.js');require('../docs/world.js');
 const {boxes,physical,colliders,rooms,interactables,seats}=global.SchoolWorld;
 const art=boxes.filter(o=>o.roofArt);
 assert(art.length>=35&&art.length<=115,'unexpected roof mesh budget');

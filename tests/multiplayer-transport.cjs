@@ -1,7 +1,7 @@
 // Run node tests/multiplayer-transport.cjs ; append --browser for 2 real sessions.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const source=fs.readFileSync(path.join(__dirname,'../dist/multiplayer.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../docs/multiplayer.js'),'utf8');
 const sd='v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=sctp-port:5000\r\na=candidate:1 1 udp 1 127.0.0.1 9999 typ host\r\n';
 const snap=(x=1)=>({x,y:.1,z:45,yaw:.5,floor:2,moving:true});
 async function unit(){

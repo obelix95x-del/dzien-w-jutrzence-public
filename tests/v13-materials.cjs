@@ -8,7 +8,7 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 global.window=global;
-const dist=process.env.SCHOOL_DIST||path.join(__dirname,'../dist');
+const dist=process.env.SCHOOL_DIST||path.join(__dirname,'../docs');
 for(const f of ['faculty','world','character-profiles','face-material','character-head','character-body','renderer'])require(path.resolve(dist,f+'.js'));
 const W=200,H=240, left=-.16,bottom=1.425,xscale=W/.32,yscale=H/.385;
 const SKIN=24,HAIR=25,EYE=22;

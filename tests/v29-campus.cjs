@@ -1,7 +1,7 @@
 'use strict';
 // Unit/placement checks for the ornamental garden; no live services or named characters.
 const assert=require('node:assert/strict');
-global.window=global;require('../dist/faculty.js');require('../dist/world.js');
+global.window=global;require('../docs/faculty.js');require('../docs/world.js');
 const w=SchoolWorld,a=w.boxes.filter(q=>q.gardenArt),part=k=>a.filter(q=>q.gardenArt===k);
 const replacedTiles=4*23;
 assert(a.length>0&&a.length-replacedTiles<=120,'net garden geometry must stay inexpensive');

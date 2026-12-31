@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),{match,norm}=require('../dist/room-filter.js');
+const assert=require('node:assert/strict'),{match,norm}=require('../docs/room-filter.js');
 const examples=[
  {kind:'teacher',floor:1,search:'Fikcyjna Pani Anna · Matematyka Piętro 1'},
  {kind:'lesson',floor:1,search:'Pracownia matematyki · piętro'},

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),path=require('node:path');
-global.window=global;const dist=path.resolve(__dirname,'../dist');
+global.window=global;const dist=path.resolve(__dirname,'../docs');
 for(const f of ['faculty.js','world.js','character-profiles.js','player.js','lessons.js','sim.js'])require(path.join(dist,f));
 const W=SchoolWorld;
 const cook=W.npcs.find(n=>n.id==='canteen-worker'),counter=W.interactables.find(n=>n.id==='bufet');

@@ -1,7 +1,7 @@
 /* node tests/football-break.cjs — model/conservation checks, mounted component & real simulator. */
 "use strict";
 const assert=require("node:assert/strict"),path=require("node:path"),fs=require("node:fs");
-const dist=path.resolve(__dirname,"../dist"),api=require(path.join(dist,"football-break.js")),g=api.createGame();
+const dist=path.resolve(__dirname,"../docs"),api=require(path.join(dist,"football-break.js")),g=api.createGame();
 const first=g.state();first.covered[0]=6;assert.deepEqual(g.state().covered,[2,5]);assert.deepEqual(g.state().history,[]);
 assert(!g.shoot());assert(!g.next());for(const i of [undefined,0,7,-1,1.1,null,"3",false,{},Infinity])assert(!g.select(i));
 assert(g.toggle());assert.deepEqual(g.state().covered,[3,6]);assert(g.toggle());assert.equal(g.state().feints,2);

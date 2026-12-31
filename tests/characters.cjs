@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const crypto=require('node:crypto'),{performance}=require('node:perf_hooks');
 global.window=global;
-const dist=path.resolve(__dirname,'../dist');
+const dist=path.resolve(__dirname,'../docs');
 for(const file of ['faculty.js','world.js','character-profiles.js','face-material.js','character-head.js','character-body.js','renderer.js']){
   require(path.join(dist,file));
 }

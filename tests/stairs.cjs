@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),path=require('node:path');global.window=global;const dist=path.resolve(__dirname,'../dist');for(const f of ['faculty.js','world.js','player.js'])require(path.join(dist,f));
+const assert=require('node:assert/strict'),path=require('node:path');global.window=global;const dist=path.resolve(__dirname,'../docs');for(const f of ['faculty.js','world.js','player.js'])require(path.join(dist,f));
 const W=SchoolWorld,st=W.stair,events=new Map(),eventTarget={addEventListener(k,f){(events.get(k)||events.set(k,[]).get(k)).push(f);},removeEventListener(){}};
 const doc={...eventTarget,hidden:false,getElementById:()=>null,defaultView:{...eventTarget,navigator:{getGamepads:()=>[]},performance:{now:()=>1000},matchMedia:()=>({matches:false})}};
 const p=SchoolPlayer.create({...eventTarget,ownerDocument:doc},W,{canInput:()=>true});const emit=(type,code)=>{for(const cb of events.get(type)||[])cb({code,repeat:false,preventDefault(){},target:{tagName:'CANVAS'}});};

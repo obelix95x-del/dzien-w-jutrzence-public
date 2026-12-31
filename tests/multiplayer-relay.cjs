@@ -1,7 +1,7 @@
 'use strict';
 // Run next to school-relay-client.js or set RELAY_CLIENT to its path.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const source=fs.readFileSync(process.env.RELAY_CLIENT||path.join(__dirname,'../dist/multiplayer-relay.js'),'utf8');
+const source=fs.readFileSync(process.env.RELAY_CLIENT||path.join(__dirname,'../docs/multiplayer-relay.js'),'utf8');
 const URL_BASE='https://test.invalid';
 let ms=0,id=0,timers=new Map(),seq=0,rooms=new Map(),traffic=[],gate=null;
 const epoch=Date.now();

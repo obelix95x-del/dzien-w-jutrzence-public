@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"),path=require("node:path");
-global.window=global;const dist=path.resolve(__dirname,"../dist");
+global.window=global;const dist=path.resolve(__dirname,"../docs");
 for(const n of ["faculty.js","world.js","player.js"])require(path.join(dist,n));
 const W=SchoolWorld,floor=W.floorZones[0],margin=.28;
 const blocked=(x,z)=>W.colliders.some(b=>Math.hypot(Math.max(0,Math.abs(x-b.x)-b.w/2),Math.max(0,Math.abs(z-b.z)-b.d/2))<margin);

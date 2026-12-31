@@ -1,7 +1,7 @@
 /* node tests/multiplayer-ui.cjs checks the entire main game entry using a simulated DOM and
    transport. Add --browser for real Chromium + WebRTC. No STUN/external traffic in either test. */
 const assert=require("node:assert/strict"),fs=require("node:fs"),http=require("node:http"),path=require("node:path"),vm=require("node:vm");
-const dist=path.resolve(__dirname,"../dist"),entry=fs.readFileSync(path.join(dist,"index.html"),"utf8");
+const dist=path.resolve(__dirname,"../docs"),entry=fs.readFileSync(path.join(dist,"index.html"),"utf8");
 async function simulation(){
  class Element{
   constructor(tag="div"){Object.assign(this,{tagName:tag.toUpperCase(),listeners:{},dataset:{},style:{},value:"",textContent:"",hidden:false,open:false,classList:{add(){},remove(){},toggle(){}}});}

@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),P=require('../dist/frame-policy.js');
+const assert=require('node:assert/strict'),P=require('../docs/frame-policy.js');
 function count(hz,quality){const p=P.create();let n=0;for(let i=0;i<hz*10;i++)n+=+p.shouldRender(i*1000/hz,{quality});return n;}
 for(const hz of [60,90,120,144,240]){
  const eco=count(hz,'eco'),bal=count(hz,'balanced'),high=count(hz,'high');
