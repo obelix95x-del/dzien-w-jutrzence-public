@@ -133,7 +133,7 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   celebration=el('aside',{id:'party-cheer-overlay',class:'party-cheer-overlay',hidden:true,'aria-label':'Powitanie Nowego Roku'});
   celebrationFX=el('div',{class:'party-fireworks','aria-hidden':'true'});
   celebrationMode=el('p',{class:'party-celebration-mode'});
-  celebrationTitle=el('strong',{class:'party-celebration-title',text:'Prowadzący rozpoczyna pokaz!'});
+  celebrationTitle=el('strong',{class:'party-celebration-title',text:'Pan Marek rozpoczyna pokaz!'});
   const dismiss=button('Zamknij pokaz');dismiss.className='party-celebration-dismiss';
   celebration.append(celebrationFX,el('div',{class:'party-celebration-card',role:'status','aria-live':'polite'},celebrationMode,celebrationTitle,el('span',{class:'party-celebration-year',text:'2027'}),el('strong',{class:'party-celebration-cheer',text:'SIUUUU!'}),el('p',{text:'Wszyscy razem! Szczęśliwego Nowego Roku!'}),dismiss));
   on(dismiss,'click',hideCelebration);

@@ -28,7 +28,7 @@ function create(t0){
  assert.equal(f.id('party-speech-notice').hidden,false);assert.equal(f.id('party-speech-notice').textContent,'Przemowa dyrektora w grze do północy');
  f.tick(59849);assert.equal(f.ev.length,1);f.tick(151);assert.equal(f.ev.length,2);assert.equal(f.ev[1][0],'cheer');assert.equal(f.ev[1][1].demo,false);
  const panel=f.id('party-cheer-overlay');assert(panel&&!panel.hidden);assert(!f.game.isOpen());assert(f.id('party-speech-notice').hidden);
- assert(f.text('Prowadzący rozpoczyna pokaz!'));assert(f.text('SIUUUU!'));assert(f.text('2027'));const fx=find(f.doc.body,n=>n.className==='party-fireworks');assert.equal(fx.children.length,140);assert.equal(fx.children.filter(n=>n.className==='party-spark').length,120);
+ assert(f.text('Pan Marek rozpoczyna pokaz!'));assert(f.text('SIUUUU!'));assert(f.text('2027'));const fx=find(f.doc.body,n=>n.className==='party-fireworks');assert.equal(fx.children.length,140);assert.equal(fx.children.filter(n=>n.className==='party-spark').length,120);
  f.text('Zamknij pokaz').emit('click');assert(panel.hidden);assert(!f.game.status().celebrating);
  f.game.open();f.game.dispose();assert.equal(f.ev.length,2);
 }

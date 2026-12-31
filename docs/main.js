@@ -532,12 +532,12 @@ function openPractical(item){
 function openCanteen(){
  const speaker={id:"canteen-worker",kind:"adult"};
  activeLesson=null;quest=null;showModal("lesson");speakNPC("Proszę, wybierz posiłek.",speaker);
- const host=$("lesson-content");host.innerHTML='<div class="eyebrow">STOŁÓWKA • PRZERWA</div><h2>Pan Adam – wydawanie posiłków</h2><p>Fikcyjny pracownik stołówki: Dzień dobry! Co dziś zjesz?</p><div class="panel" id="meal-feedback" role="status">Wybierz posiłek.</div><div class="choices" id="meal-options"></div><div class="action-row" id="meal-actions"></div>';
+ const host=$("lesson-content");host.innerHTML='<div class="eyebrow">STOŁÓWKA • PRZERWA</div><h2>Pan Marek – wydawanie posiłków</h2><p>Fikcyjny pracownik stołówki: Dzień dobry! Co dziś zjesz?</p><div class="panel" id="meal-feedback" role="status">Wybierz posiłek.</div><div class="choices" id="meal-options"></div><div class="action-row" id="meal-actions"></div>';
  const meals=["Zupa pomidorowa","Kanapka i jabłko","Makaron z warzywami","Woda i owoc"];
  const feedback=$("meal-feedback"),opts=$("meal-options"),actions=$("meal-actions");
  let selected=null;
  const eat=button("Zjedz i oddaj tacę",()=>{if(!selected)return;const r=sim.markActivity("snack");feedback.textContent="Smacznego! Posiłek zjedzony: "+selected+". "+r.message;eat.disabled=true;for(const b of opts.children)b.disabled=true;updateHUD();chime("interaction");},"primary",actions);eat.disabled=true;
- for(const meal of meals)button(meal,()=>{selected=meal;feedback.textContent="Pan Adam podaje tacę: "+meal+". Smacznego!";eat.disabled=false;chime("interaction");speakNPC("Smacznego!",speaker);},"choice",opts);
+ for(const meal of meals)button(meal,()=>{selected=meal;feedback.textContent="Pan Marek podaje tacę: "+meal+". Smacznego!";eat.disabled=false;chime("interaction");speakNPC("Smacznego!",speaker);},"choice",opts);
  button("Wróć do szkoły",closeModal,"secondary",actions);
 }
 function openDialogue(item){
