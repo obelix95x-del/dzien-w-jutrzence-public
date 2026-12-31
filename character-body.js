@@ -195,21 +195,11 @@
    for(let j=0;j<4;j++)prism(fx+(j-1.5)*.014,fy+.068+(j%2)*.012,fz,.011,.072,.013,chipGold,C.cloth,3);
   }
   if(profile.special==='money'){
-   // Decorative fantasy money emerging from an invented jacket pocket.
-   // 31–33 are three paper mesh groups, animated independently in both renderers.
+   // The pocket contains a small, stationary stack. The renderer owns the
+   // independent world-space trail; detached notes are not attached to this mesh.
    const pocket=front(w(.125),.95,.016),x=pocket[0],y=.95,z=pocket[2];
    line([[.091,.955],[.158,.955]],shade(jacket,.58),C.cloth,0,.013);
    prism(x,y+.012,z+.013,.071,.043,.016,'#507554',C.cloth,0);
-   for(let k=0;k<3;k++){
-    const kind=31+k,c=['#72ae7b','#84b98d','#93c4a0'][k];
-    const px=x,py=y,pz=z+.040+(k-1)*.012;
-    prism(px,py,pz,.105,.055,.003,c,kind,0);
-    for(const side of [-1,1]){
-     prism(px,py,pz+side*.0025,.084,.037,.0012,'#dbead1',kind,0);
-     prism(px,py,pz+side*.004,.027,.024,.0012,'#589069',kind,0);
-     for(const edge of [-1,1])prism(px+edge*.032,py,pz+side*.004,.008,.021,.0012,'#88ac7e',kind,0);
-    }
-   }
    // Gold accent and a contrasting pocket square distinguish the neat outfit.
    frontTri([.105,1.25],[.145,1.25],[.130,1.285],'#e9d7a3',.014);
   }
