@@ -708,7 +708,7 @@
       }
       for(let count=0;count<walkers.length;count++){
         const i=plannerCursor++%walkers.length,p=npcs[i],w=walkers[i];
-        if(!w.dynamic||w.wait>0||w.route.length>1||w.crossing||p.dancing||partyActive&&p.partyPresent)continue;
+        if(!w.dynamic||w.wait>0||w.route.length>1||w.crossing||p.dancing||p.celebrating||partyActive&&p.partyPresent)continue;
         if(p.kind==='teacher'&&Math.hypot(p.x-camera.x,p.z-camera.z)<.95&&sameZone(p.x,p.z,camera.x,camera.z))continue;
         w.goal??=chooseNPCGoal(p,w,i);if(!w.goal){w.wait=1.2+3*rnd(w);return;}
         const local=localNPCGoal(p,w);if(!local){invalidateNPC(w);w.wait=6+3*rnd(w);return;}
@@ -762,6 +762,9 @@
         p.walkBlend+=(blend-p.walkBlend)*(1-Math.exp(-(blend>p.walkBlend?12:15)*dt));
         if(blend===0&&p.walkBlend<.002)p.walkBlend=0;
       }
+      // A celebration is a short animation at the current location. Keep any
+      // route/reservation intact and settle the gait; never jump over obstacles.
+      if(p.celebrating){w.speedNow=0;gait(0);continue;}
       if(p.partyPresent&&partyActive){const yaw=w.partyMode==='dance'?0:num(hall?.performers?.[w.partyMode]?.yaw,Math.PI);turn(yaw,3);gait(0);continue;}
       const cx=p.x-camera.x,cz=p.z-camera.z,cd2=cx*cx+cz*cz;
       if(p.kind==='teacher'&&cd2<.95*.95&&sameZone(p.x,p.z,camera.x,camera.z)&&lineClear(p.x,p.z,camera.x,camera.z,.028)){

@@ -1,6 +1,6 @@
 /* Fictional prerecorded New Year announcement and group cheer. Local assets only. */
 (function(root){'use strict';
-const tracks=Object.freeze({speech:{file:'speech.mp3',duration:59.8},cheer:{file:'cheer.mp3',duration:2.2}});
+const tracks=Object.freeze({speech:{file:'speech.mp3',duration:59.8},cheer:{file:'cheer.mp3',duration:10.99}});
 const clamp=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
 function create({audioFactory=()=>new root.Audio()}={}){
  let audio=null,playing=false,kind=null,token=0,muted=false,volume=.65,hidden=false;

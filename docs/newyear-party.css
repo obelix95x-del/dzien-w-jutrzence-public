@@ -70,3 +70,6 @@
 .school-party .party-section{min-width:0}
 .school-party .party-track-name{overflow-wrap:anywhere}
 .school-party #party-reset[hidden]{display:none}
+
+/* V43: allow the camera and crowd to remain visible during a long digital light show. */
+.party-cheer-overlay:not(.in-party-dialog){place-items:end start;padding:clamp(12px,2vw,24px);padding-bottom:max(100px,env(safe-area-inset-bottom))}.party-cheer-overlay:not(.in-party-dialog) .party-celebration-card{max-width:min(310px,calc(100% - 24px));padding:12px 18px;background:#152838df}.party-cheer-overlay:not(.in-party-dialog) .party-celebration-year{font-size:clamp(2rem,7vw,3.8rem)}.party-cheer-overlay:not(.in-party-dialog) .party-celebration-cheer{font-size:clamp(1.35rem,4vw,2.1rem)}.party-fireworks .party-spark{animation-duration:2.55s;width:5px;height:5px;box-shadow:0 0 6px var(--tone)}@keyframes party-spark-spread{0%{opacity:0;transform:translate(0,0) scale(.8)}28%{opacity:.75}60%{opacity:.54}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.55)}}

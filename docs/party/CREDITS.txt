@@ -5,3 +5,5 @@ Trójka odlicza — electro, 132 BPM, ok. 44 s.
 Oryginalna kompozycja i synteza dźwięku, bez zewnętrznych sampli, nagrań, chronionych melodii lub tekstów. Lokalny odtwarzacz nie korzysta z żadnej usługi muzycznej.
 
 Fikcyjna przemowa (ok. 60 sekund) i okrzyk tłumu są oryginalnym tekstem syntetyzowanym lokalnie przy użyciu tych samych trzech ogólnych polskich głosów Piper (zobacz ../voices/CREDITS.txt). To nie nagrania rzeczywistych osób, nie imitacje ich głosów.
+
+Wydłużony okrzyk zbiorowy (ok. 11 s): trzy fale oryginalnego, fikcyjnego „SIUUU!” przeplatane zawołaniami prowadzącego „Wszyscy razem!”, „Jeszcze raz!” i „Cała sala!”. Lokalny remiks wcześniejszych ogólnych polskich głosów Piper, stereofoniczna symulacja tłumu i pomieszczenia; bez rzeczywistych nagrań, muzyki, wybuchów i imitacji rozpoznawalnych osób. Poziom końcowy poniżej progu przesterowania.

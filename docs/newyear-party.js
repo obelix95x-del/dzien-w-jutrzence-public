@@ -140,21 +140,24 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
  function displayFireworks(now){
   celebrationFX.replaceChildren();if(reduced||root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){celebrationFX.className='party-fireworks static';for(let i=0;i<12;i++){const star=el('span',{class:'party-static-star',text:'✦'});star.style.setProperty('--left',((i*37)%93+3)+'%');star.style.setProperty('--top',((i*23)%85+4)+'%');celebrationFX.append(star);}return;}
   celebrationFX.className='party-fireworks';
-  const colors=['#ffd67d','#9de1d6','#e1c4f4','#f8e4ae'];
-  for(let burst=0;burst<4;burst++)for(let i=0;i<10;i++){
-    const a=2*Math.PI*i/10,ray=el('span',{class:'party-spark'});
-    ray.style.setProperty('--left',[14,84,25,76][burst]+'%');ray.style.setProperty('--top',[20,24,76,80][burst]+'%');
-    ray.style.setProperty('--dx',Math.round(Math.cos(a)*(72+burst*11))+'px');ray.style.setProperty('--dy',Math.round(Math.sin(a)*(56+burst*8))+'px');
-    ray.style.setProperty('--delay',burst*520+'ms');ray.style.setProperty('--tone',colors[burst]);celebrationFX.append(ray);
+  // A non-damaging, screen-space festival light show. No world objects,
+  // projectiles, destruction, locations or collisions are involved.
+  const colors=['#ffd67d','#9de1d6','#e1c4f4','#f8e4ae','#a4bdff','#f4a8d1'];
+  const arrangements=[[14,19],[85,20],[35,14],[67,13],[22,31],[79,32],[50,15],[11,22],[89,24],[38,27],[63,26],[50,9]];
+  for(let burst=0;burst<arrangements.length;burst++)for(let i=0;i<10;i++){
+    const a=2*Math.PI*i/10,ray=el('span',{class:'party-spark'}),[x,y]=arrangements[burst];
+    ray.style.setProperty('--left',x+'%');ray.style.setProperty('--top',y+'%');
+    ray.style.setProperty('--dx',Math.round(Math.cos(a)*(65+(burst%4)*22))+'px');ray.style.setProperty('--dy',Math.round(Math.sin(a)*(52+(burst%3)*15))+'px');
+    ray.style.setProperty('--delay',burst*650+'ms');ray.style.setProperty('--tone',colors[burst%colors.length]);celebrationFX.append(ray);
   }
-  for(let i=0;i<12;i++){const bit=el('span',{class:'party-sprinkle'});bit.style.setProperty('--left',((i*37)%95)+'%');bit.style.setProperty('--delay',((i*19)%1100)+'ms');bit.style.setProperty('--tone',colors[i%4]);celebrationFX.append(bit);}
+  for(let i=0;i<20;i++){const bit=el('span',{class:'party-sprinkle'});bit.style.setProperty('--left',((i*37)%95)+'%');bit.style.setProperty('--delay',(i*380)%7100+'ms');bit.style.setProperty('--tone',colors[i%colors.length]);celebrationFX.append(bit);}
  }
  function showCelebration(demo,now,real){
   if(!doc?.body||hidden||doc.hidden)return;
   celebrationHost();(dialog?.open?dialog:doc.body).append(celebration);
   celebration.className='party-cheer-overlay'+(dialog?.open?' in-party-dialog':'');
   celebrationMode.textContent=demo?'PRÓBA · pokaz cyfrowy':'PÓŁNOC W POLSCE · pokaz cyfrowy';
-  celebration.hidden=false;celebrationUntil=now+9000;
+  celebration.hidden=false;celebrationUntil=now+12000;
   displayFireworks(now);
   // Parent owns opt-in audio and game choreography. This module never starts
   // new audio in response to a wall-clock event.
