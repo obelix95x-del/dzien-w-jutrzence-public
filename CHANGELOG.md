@@ -112,3 +112,9 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Zegar rzeczywiście odlicza do 00:00 1 stycznia 2027 w Polsce (23:00 UTC 31 grudnia 2026), a po tej chwili wyświetla życzenia; osobna próba 10 sekund i konfetti szanują ograniczenie ruchu. Przycisk prowadzi do fikcyjnej sali z dekoracjami, nie teleportuje ani nie zeruje zapisów.
 - 11 fikcyjnych uczniów (w tym 7 mobilnych) dołącza do parkietu przy aktywnej muzyce; trasy prowadzą do osobnych bezpiecznych punktów. Zmiana utworu zmienia tempo animacji tanecznej bez przestawiania postaci. Po zatrzymaniu muzyki wracają do zwykłego poruszania się.
 - Poprzednie postacie, głosy, trasy, lekcje, multiplayer, zapisy i poziomy grafiki zachowane; pliki audio są lokalne i ładowane na żądanie.
+
+## v40 — Arena koncertowa, 31 grudnia 2026
+- Nowa całkowicie fikcyjna hala 31,6 × 30,4 m (około 961 m²), wysoka na 8,6 m, z ogromną sceną, diodową dekoracją 2027, trawersami, głośnikami, instrumentami, parkietem i przejściem pieszym. Dotychczasowa sala gimnastyczna pozostaje dostępna.
+- Trzech fikcyjnych wykonawców i trzy oryginalne utwory w programie, zapowiedzi, płynny taniec i przycisk wejścia uruchamiający muzykę po kliknięciu. Przemowa i wspólny okrzyk o północy zachowane.
+- Reflektory i miękkie kolorowe plamy z budżetem Eco/Balanced/High, respektowanie ograniczonego ruchu. Bez kolejnych map cieni i bez efektów poza halą.
+- Test realnego planner’a: wejście, wyjście, zapis pozycji oraz dojście 11 tańczących uczniów i 2 prowadzących bez teleportacji.

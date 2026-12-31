@@ -1,0 +1,37 @@
+const assert=require("node:assert/strict"),path=require("node:path"),fs=require("node:fs");
+const C=require(path.resolve(process.argv[2]||path.join(__dirname,"../docs/newyear-concert.js")));
+const base=[{id:"existing-adult",kind:"adult",x:0,z:10,fictional:true,speaking:false}],hall={stageActors:{host:{x:0,z:79.4,y:1.07,yaw:Math.PI},keys:{x:-4.8,z:81.3,y:1.07,yaw:Math.PI},drums:{x:4.8,z:81.9,y:1.07,yaw:Math.PI}}};
+const world={npcs:base.slice(),concertHall:hall,interactables:[],colliders:[]},before=JSON.stringify(base);
+assert.equal(C.install({npcs:[]}).length,0,"ordinary game has no new characters");
+assert.equal(C.install({npcs:[],concertHall:{stageActors:{host:{x:500,z:5,y:-1,yaw:0}}}}).length,2,"reject an invalid performer location");
+const cast=C.install(world);assert.equal(cast.length,3);assert.equal(world.npcs.length,4);assert.equal(C.install(world).length,3);assert.equal(world.npcs.length,4);
+const cloned=world.npcs.map(a=>({...a,waypoints:a.waypoints?.slice()}));
+for(const a of cast){assert(a.stageOnly&&a.fictional&&a.kind==="adult"&&a.ambientDisabled);assert(!a.staffName);assert(a.y>1.05);assert.equal(a.waypoints.length,0);assert.deepEqual([a.x,a.z,a.y,a.yaw],Object.values(hall.stageActors[a.performerRole]));}
+assert.equal(new Set(cast.map(a=>a.id)).size,3);
+assert.deepEqual(C.PROGRAM.map(x=>[x.file,x.bpm]),[["disco.mp3",116],["pop.mp3",124],["electro.mp3",132]]);
+const events=[];const show=C.create({world,onCue:x=>events.push(x)});
+function update(t,opts={}){return show.update({now:t*1e3,active:true,playing:true,wants:true,track:0,timeSec:t,durationSec:60,actors:cloned,...opts});}
+const performers=cloned.slice(1);
+assert.equal(update(0),"intro");assert.equal(events.length,1);assert.equal(events[0].actor.id,"concert-host");assert(performers.every(a=>a.performing&&a.dancing&&a.danceBpm===116));assert(performers.find(a=>a.performerRole==="host").speaking);
+assert.equal(update(2),"intro");assert.equal(events.length,1,"do not repeat introduction");
+assert.equal(update(8),"playing");assert(!performers.find(a=>a.performerRole==="host").speaking);
+assert.equal(update(24),"playing");assert.equal(events.length,2,"encourage at most once");
+assert.equal(update(25),"playing");assert.equal(events.length,2);
+assert.equal(update(27,{playing:false,wants:true}),"paused");assert(performers.every(a=>!a.performing&&!a.dancing));
+assert.equal(update(28,{reducedMotion:true}),"playing");assert(performers.every(a=>a.performing&&!a.dancing));
+assert.equal(update(54),"finale");assert.equal(events.length,3);
+assert.equal(update(55),"finale");assert.equal(events.length,3);
+assert.equal(update(0,{track:1}),"intro");assert.equal(events.length,4);assert(performers.every(a=>a.danceBpm===124));assert.equal(show.status().program.label,"Północny błysk");
+assert.equal(update(2,{track:1,midnightSpeaking:true}),"midnight");assert(performers.every(a=>!a.dancing&&!a.performing&&!a.speaking));
+assert.equal(update(24,{track:1,midnightSpeaking:true}),"midnight");assert.equal(events.length,4,"no interruption of the pre-midnight speech");
+assert.equal(update(25,{track:1}),"playing");assert.equal(events.length,4,"no delayed backlog");
+assert.equal(update(0,{track:2,hidden:true}),"hidden");assert.equal(events.length,4);
+assert.equal(update(0,{track:2,nearby:false}),"intro");assert.equal(events.length,4,"no unrelated announcement outside the hall");
+assert.equal(update(2,{track:2,nearby:true}),"intro");assert.equal(events.length,4,"no delayed introduction when entering");
+assert.equal(update(24,{track:2}),"playing");assert.equal(events.length,5);assert(performers.every(a=>a.danceBpm===132));
+assert.equal(update(0,{track:2}),"intro");assert.equal(events.length,6,"explicit restart resets show cues");
+assert.equal(update(1,{track:2,active:false}),"paused");assert(performers.every(a=>!a.performing&&!a.dancing));
+assert.equal(JSON.stringify(base),before,"ordinary actors untouched");assert.equal(world.interactables.length,0);assert.equal(world.colliders.length,0);
+assert.deepEqual(performers.map(a=>[a.x,a.z,a.y]),cast.map(a=>[a.x,a.z,a.y]),"no costume teleport");
+assert.equal(new Set(events.map(a=>a.id)).size,events.length);assert(events.every(x=>typeof x.text==="string"&&x.text.length>0&&x.role==="host"));
+console.log("Concert program: cast/idempotence/valid positions, original 3 tracks, rhythm, pause/restart, audience-local cues, reduced motion, midnight precedence, no lessons/saves/world collision effects — PASS.");

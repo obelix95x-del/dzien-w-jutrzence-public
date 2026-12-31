@@ -98,7 +98,7 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   celebration=el('aside',{id:'party-cheer-overlay',class:'party-cheer-overlay',hidden:true,'aria-label':'Powitanie Nowego Roku'});
   celebrationFX=el('div',{class:'party-fireworks','aria-hidden':'true'});
   celebrationMode=el('p',{class:'party-celebration-mode'});
-  celebrationTitle=el('strong',{class:'party-celebration-title',text:'Pan Marek rozpoczyna pokaz!'});
+  celebrationTitle=el('strong',{class:'party-celebration-title',text:'Prowadzący rozpoczyna pokaz!'});
   const dismiss=button('Zamknij pokaz');dismiss.className='party-celebration-dismiss';
   celebration.append(celebrationFX,el('div',{class:'party-celebration-card',role:'status','aria-live':'polite'},celebrationMode,celebrationTitle,el('span',{class:'party-celebration-year',text:'2027'}),el('strong',{class:'party-celebration-cheer',text:'SIUUUU!'}),el('p',{text:'Wszyscy razem! Szczęśliwego Nowego Roku!'}),dismiss));
   on(dismiss,'click',hideCelebration);
@@ -177,7 +177,7 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
  function build(){
   if(dialog)return;
   dialog=el('dialog',{class:'school-party',id:'school-newyear-party','aria-labelledby':'school-party-title'});
-  const header=el('header',{class:'party-head'},el('div',{},el('p',{class:'party-eyebrow',text:'FIKCYJNA SZKOŁA · WIECZÓR SYLWESTROWY'}),el('h2',{id:'school-party-title',text:'Sylwester z Trójką ✦'})));
+  const header=el('header',{class:'party-head'},el('div',{},el('p',{class:'party-eyebrow',text:'ARENA KONCERTOWA · WIECZÓR SYLWESTROWY'}),el('h2',{id:'school-party-title',text:'Sylwester z Trójką ✦'})));
   const close=button('Zamknij');close.className='party-close';close.setAttribute('aria-label','Zamknij panel sylwestrowy');header.append(close);
   const digits=[],blocks=el('div',{class:'party-count','aria-label':'Czas do północy według zegara urządzenia'});
   for(const name of ['dni','godziny','minuty','sekundy']){const d=el('strong',{text:'00'});digits.push(d);blocks.append(el('div',{},d,el('small',{text:name})));}
@@ -192,10 +192,13 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   const statusEl=el('p',{class:'party-status',role:'status','aria-live':'polite',text:'Muzyka odtwarzana wyłącznie po kliknięciu.'});
   const controls=el('section',{class:'party-section'},el('h3',{text:'Muzyka na imprezę'}),nowText,select,el('div',{class:'party-actions'},playButton,next),el('label',{class:'party-volume'},el('span',{text:'Głośność'}),volume,vol),badge,statusEl);
   const countdown=el('section',{class:'party-section party-midnight'},el('h3',{text:'Prawdziwe odliczanie do północy'}),blocks,before,congrats,el('div',{class:'party-actions'},tryDemo,fullDemo),demo);
-  const footer=el('footer',{class:'party-foot'},el('p',{text:'Utwory instrumentalne stworzone do gry. Muzyka przycisza się podczas rozmów postaci i szanuje wyciszenie gry.'}));
-  if(typeof onJoin==='function'){const join=button('Idź na imprezę');join.className='party-primary';footer.append(join);on(join,'click',()=>{joining=true;closeParty();onJoin();});}
+  const footer=el('footer',{class:'party-foot'},el('p',{text:'Kliknij ‘Idź na imprezę’, aby włączyć muzykę i wybrać wielką arenę. Utwory są oryginalne, a głośność dostosowuje się do ustawień gry.'}));
+  if(typeof onJoin==='function'){const join=button('Idź na imprezę');join.className='party-primary';footer.append(join);on(join,'click',()=>{if(!wants)play();joining=true;closeParty();onJoin();});}
+  const program=el('section',{class:'party-program','aria-label':'Program koncertu'},
+    el('div',{class:'party-program-brand'},el('span',{class:'party-live-mark',text:'● NA ŻYWO W GRZE'}),el('strong',{text:'Wielka Arena 2027'}),el('p',{text:'Rozświetlona scena, muzyka i tańcząca publiczność.'})),
+    el('div',{class:'party-program-list'},el('div',{},el('small',{text:'TERAZ'}),el('strong',{text:'Koncert i taniec'})),el('div',{},el('small',{text:'23:59'}),el('strong',{text:'Przemowa dyrektora'})),el('div',{},el('small',{text:'00:00'}),el('strong',{text:'Pokaz i wspólne SIUUUU!'}))));
   const confettiEl=el('div',{class:'party-confetti','aria-hidden':'true'});
-  dialog.append(header,el('div',{class:'party-body'},countdown,controls),footer,confettiEl);doc.body.append(dialog);
+  dialog.append(header,program,el('div',{class:'party-body'},countdown,controls),footer,confettiEl);doc.body.append(dialog);
   ui={digits,before,congrats,tryDemo,fullDemo,demo,select,now:nowText,play:playButton,badge,status:statusEl,confetti:confettiEl};
   on(close,'click',closeParty);
   on(dialog,'close',closed);
@@ -241,7 +244,7 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   if(now-lastPaint>=interval||lastPaint<0){lastPaint=now;renderClock(wallNow(),now);}
  }
  function dispose(){if(disposed)return;disposed=true;halt();closeParty();if(audio){audio.removeAttribute?.('src');try{audio.load?.();}catch{}}hideCelebration();while(listeners.length)listeners.pop()();celebration?.remove();speechNotice?.remove();dialog?.remove();dialog=ui=audio=celebration=null;}
- return Object.freeze({open,isOpen:()=>!!dialog?.open,update,dispose,status:()=>({track,wants,playing,muted,volume:gain,remaining,afterMidnight,celebrating:!!celebrationUntil,demoRemaining:demoEnd===null?null:demoLeft})});
+ return Object.freeze({open,isOpen:()=>!!dialog?.open,update,dispose,status:()=>({track,wants,playing,muted,volume:gain,timeSec:Number.isFinite(audio?.currentTime)?audio.currentTime:0,durationSec:Number.isFinite(audio?.duration)?audio.duration:0,remaining,afterMidnight,celebrating:!!celebrationUntil,demoRemaining:demoEnd===null?null:demoLeft})});
 }
 const api=Object.freeze({create,TARGET,TRACKS,split});root.SchoolNewYearParty=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;

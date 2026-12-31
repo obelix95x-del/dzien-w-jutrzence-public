@@ -487,7 +487,7 @@
       listen(guideButton,'blur',()=>{if(touchGuideKey!==null)stopAssist();});
       listen(guideButton,'click',swallow);listen(guideButton,'contextmenu',e=>{swallow(e);if(assistSource==='touch')stopAssist();});
     }
-    const npcs=(world.npcs||[]).map((p,i)=>({id:p.id,name:p.name,role:p.role,color:p.color,kind:p.kind,staffName:p.staffName,teacherKey:p.teacherKey,subjects:Array.isArray(p.subjects)?p.subjects.slice():undefined,appearance:p.appearance,x:num(p.x),z:num(p.z),y:floorZones.length?baseY(num(p.x),num(p.z)):num(p.y),floor:zoneAt(num(p.x),num(p.z))?.id??num(p.floor,0),yaw:num(p.yaw),stride:i*.87,moving:false,walkPhase:(i*.87)%TAU,walkBlend:0,moveSpeed:0,turning:0}));
+    const npcs=(world.npcs||[]).map((p,i)=>({id:p.id,name:p.name,role:p.role,color:p.color,kind:p.kind,staffName:p.staffName,teacherKey:p.teacherKey,subjects:Array.isArray(p.subjects)?p.subjects.slice():undefined,appearance:p.appearance,stageOnly:!!p.stageOnly,performerRole:p.performerRole,ambientDisabled:!!p.ambientDisabled,x:num(p.x),z:num(p.z),y:p.stageOnly&&Number.isFinite(p.y)?p.y:floorZones.length?baseY(num(p.x),num(p.z)):num(p.y),floor:zoneAt(num(p.x),num(p.z))?.id??num(p.floor,0),yaw:num(p.yaw),stride:i*.87,moving:false,walkPhase:(i*.87)%TAU,walkBlend:0,moveSpeed:0,turning:0}));
     const npcById=new Map(npcs.map(p=>[p.id,p]));
     // NPC trips are local to the invented campus. Unlike the navigation hint's
     // dense distance fields, this planner explores a small sparse lattice on
@@ -524,7 +524,7 @@
       if(pathClear(start.x,start.z,target.x,target.z,NPC_R))return {step:()=>[target]};
       const zone=zoneAt(start.x,start.z),g=navCache(zone);if(!g||zoneAt(target.x,target.z)!==zone)return null;
       const from=navSnap(g,start),to=navSnap(g,target);if(from<0||to<0)return null;
-      const end=g.pos(to),cost=new Map([[from,0]]),prior=new Map(),heap=[];let expanded=0;
+      const end=g.pos(to),cost=new Map([[from,0]]),prior=new Map(),heap=[];let expanded=0;const limit=world.concertHall&&g.zone.id===0?Math.min(g.count,16000):3600;
       const heuristic=k=>{const p=g.pos(k);return Math.hypot(p.x-end.x,p.z-end.z)*1.09;};
       function push(id,c){const row={id,c,rank:c+heuristic(id)};heap.push(row);let a=heap.length-1;while(a){const b=(a-1)>>1;if(heap[b].rank<=row.rank)break;heap[a]=heap[b];a=b;}heap[a]=row;}
       function pop(){const a=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let j=i*2+1;if(j+1<heap.length&&heap[j+1].rank<heap[j].rank)j++;if(heap[j].rank>=last.rank)break;heap[i]=heap[j];i=j;}heap[i]=last;}return a;}
@@ -541,9 +541,9 @@
         }return out;
       }
       return {step(budget){
-        while(budget-->0&&heap.length&&expanded<3600){const {id,c}=pop();if(c!==cost.get(id))continue;expanded++;if(id===to)return route();
+        while(budget-->0&&heap.length&&expanded<limit){const {id,c}=pop();if(c!==cost.get(id))continue;expanded++;if(id===to)return route();
           for(const [j,d] of navLinks(g,id)){const next=c+d;if(next+1e-8<(cost.get(j)??Infinity)){cost.set(j,next);prior.set(j,id);push(j,next);}}
-        }return heap.length&&expanded<3600?undefined:null;
+        }return heap.length&&expanded<limit?undefined:null;
       }};
     }
     function unitSeed(id){let n=2166136261;for(const c of String(id))n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0||1;}
@@ -553,24 +553,38 @@
     const walkers=(world.npcs||[]).map((p,i)=>{
       const route=[{x:num(p.x),z:num(p.z)},...(p.waypoints||[]).filter(q=>Number.isFinite(q.x)&&Number.isFinite(q.z))],dynamic=route.length>1&&!!zoneAt(p.x,p.z);
       const w={route:dynamic?[]:route,defaultRoute:route,routeKey:'default',index:route.length>1?1:0,dir:1,speed:clamp(num(p.speed,.58+(i%4)*.105),.35,1.2),wait:.35+(i%5)*.49,speedNow:0,legDistance:0,
-        dynamic,kind:mobileKind(p),seed:unitSeed(p.id||i),goal:null,portal:null,crossing:false,request:0,recent:[],settled:0,stuck:0,home:route[0],lessonRoute:null};
+        dynamic,baseDynamic:dynamic,kind:mobileKind(p),seed:unitSeed(p.id||i),goal:null,portal:null,crossing:false,request:0,recent:[],settled:0,stuck:0,home:route[0],lessonRoute:null};
       if(dynamic){w.wait=.4+2.2*rnd(w);w.speed=clamp(w.speed*(.9+.20*rnd(w)),.38,1.2);}return w;
     });
     let teachingSubject=null;
-    function invalidateNPC(w){w.request++;w.route=[];w.index=1;w.goal=null;w.portal=null;w.crossing=false;w.speedNow=0;w.stuck=0;w.legDistance=0;}
+    function invalidateNPC(w){w.request++;w.route=[];w.index=1;w.goal=null;w.venueLeg=false;w.portal=null;w.crossing=false;w.speedNow=0;w.stuck=0;w.legDistance=0;}
     // Optional fictional celebration. Pedestrians walk to separate reserved landing
     // spots using the same obstacle-checked planner; only the animation flag changes
     // on arrival. No player coordinates, lesson logic or save records are changed.
     let partyActive=false,partySlots=null,partyBpm=124;
-    const gym=rooms.find(r=>r.id==='ruch')||rooms.find(r=>r.subject==='pe'&&(!r.floor||r.floor===0));
-    const assemblyGuest=(n,i)=>n.kind==='student'&&!walkers[i].dynamic&&String(n.id||'').startsWith('apel-uczen-');
-    function onDanceFloor(p){return !!gym&&(gym.floor??0)===p.floor&&Math.abs(p.x-gym.x)<gym.w/2-.20&&Math.abs(p.z-gym.z)<gym.d/2-.20;}
+    const hall=world.concertHall;
+    const gym=rooms.find(r=>r.id===hall?.roomId)||rooms.find(r=>r.id==='ruch')||rooms.find(r=>r.subject==='pe'&&(!r.floor||r.floor===0));
+    const danceBounds=hall?.dance;
+    const assemblyGuest=(n,i)=>n.kind==='student'&&!walkers[i].baseDynamic&&String(n.id||'').startsWith('apel-uczen-');
+    function eventRole(n,w,i){
+      if(n.stageOnly)return null;
+      if(hall&&n.id==='canteen-worker')return 'canteenHost';
+      if(hall&&n.kind==='teacher'&&/dyrektor/i.test(n.role||''))return 'director';
+      return assemblyGuest(n,i)||(w.baseDynamic&&w.kind==='student')?'dance':null;
+    }
+    function onDanceFloor(p){
+      if(!gym||(gym.floor??0)!==p.floor)return false;
+      if(danceBounds)return p.x>=danceBounds.minX-.1&&p.x<=danceBounds.maxX+.1&&p.z>=danceBounds.minZ-.1&&p.z<=danceBounds.maxZ+.1;
+      return Math.abs(p.x-gym.x)<gym.w/2-.20&&Math.abs(p.z-gym.z)<gym.d/2-.20;
+    }
     function getPartySlots(){
       if(partySlots)return partySlots;partySlots=[];if(!gym)return partySlots;
       const zone=zoneAt(gym.x,gym.z);if(!zone)return partySlots;
-      const unit=1.12,xMax=gym.w/2-.86,zMax=gym.d/2-.86;
-      for(let dx=-Math.floor(xMax/unit)*unit;dx<=xMax;dx+=unit)for(let dz=-Math.floor(zMax/unit)*unit;dz<=zMax;dz+=unit){
-        const q={x:gym.x+dx,z:gym.z+dz};
+      const unit=hall?1.32:1.12,xMax=gym.w/2-.86,zMax=gym.d/2-.86;
+      const centerX=danceBounds?(danceBounds.minX+danceBounds.maxX)*.5:gym.x,centerZ=danceBounds?(danceBounds.minZ+danceBounds.maxZ)*.5:gym.z;
+      const halfX=danceBounds?(danceBounds.maxX-danceBounds.minX)*.5-.62:xMax,halfZ=danceBounds?(danceBounds.maxZ-danceBounds.minZ)*.5-.62:zMax;
+      for(let dx=-Math.floor(halfX/unit)*unit;dx<=halfX;dx+=unit)for(let dz=-Math.floor(halfZ/unit)*unit;dz<=halfZ;dz+=unit){
+        const q={x:centerX+dx,z:centerZ+dz};
         if(zoneAt(q.x,q.z)!==zone||blocked(q.x,q.z,.48))continue;
         if(npcs.some((n,i)=>!walkers[i].dynamic&&n.floor===zone.id&&Math.hypot(n.x-q.x,n.z-q.z)<1.02))continue;
         partySlots.push(q);
@@ -584,27 +598,36 @@
           && !npcs.some((other,j)=>j!==i&&other.floor===(gym?.floor??0)&&Math.hypot(other.x-q.x,other.z-q.z)<.62);
       });
       if(!choices.length)return old||null;
-      // Keep actors close to the open part of the dance floor and spread arrivals;
-      // the reservation remains even when their route crosses the stair chart.
-      const here=zoneAt(p.x,p.z),there=zoneAt(gym.x,gym.z);
-      choices.sort((a,b)=>{const dist=q=>here===there?Math.hypot(p.x-q.x,p.z-q.z):Math.hypot(gym.x-q.x,gym.z-q.z);return dist(a)-dist(b);});
+      // Gather into distinct columns in front of the fictional stage, not near
+      // the walls of the large venue. The slot stays reserved across floors.
+      const here=zoneAt(p.x,p.z),there=zoneAt(gym.x,gym.z),cx=danceBounds?(danceBounds.minX+danceBounds.maxX)*.5:gym.x,cz=danceBounds?(danceBounds.minZ+danceBounds.maxZ)*.5:gym.z;
+      choices.sort((a,b)=>{const dist=q=>hall?Math.hypot((q.x-cx)*1.1,q.z-cz):here===there?Math.hypot(p.x-q.x,p.z-q.z):Math.hypot(gym.x-q.x,gym.z-q.z);return dist(a)-dist(b);});
       return choices[Math.min(choices.length-1,Math.floor(rnd(w)*Math.min(3,choices.length)))];
+    }
+    function eventGoal(p,w,i){
+      if(w.partyMode==='dance')return partySlot(p,w,i);
+      const q=hall?.performers?.[w.partyMode];return q&&zoneAt(q.x,q.z)&&!blocked(q.x,q.z,NPC_R)?q:null;
     }
     function setPartyActive(active,bpm=124){
       const tempo=[116,124,132].includes(bpm)?bpm:124;
       active=!!active&&!!gym&&!dead;
-      // Track transitions adjust tempo without reassigning routes or dance slots.
       if(tempo!==partyBpm){
-        partyBpm=tempo;if(partyActive)for(let i=0;i<npcs.length;i++)if(assemblyGuest(npcs[i],i)||(walkers[i].dynamic&&walkers[i].kind==='student'))npcs[i].danceBpm=tempo;
+        partyBpm=tempo;if(partyActive)for(let i=0;i<npcs.length;i++)if(eventRole(npcs[i],walkers[i],i))npcs[i].danceBpm=tempo;
       }
       if(active===partyActive)return 0;partyActive=active;
       let changed=0;
-      for(let i=0;i<npcs.length;i++){const p=npcs[i],w=walkers[i];
-        if(assemblyGuest(p,i)){p.dancing=partyActive&&onDanceFloor(p);p.danceBpm=partyBpm;changed++;continue;}
-        if(!w.dynamic||w.kind!=='student')continue;
-        if(active){w.normalSpeed=w.speed;w.speed=Math.min(1.2,Math.max(w.speed,.99+(i%4)*.045));w.partyGoal=partySlot(p,w,i);w.partyAttempts=0;}
-        else{w.partyGoal=null;w.partyAttempts=0;if(Number.isFinite(w.normalSpeed))w.speed=w.normalSpeed;w.normalSpeed=null;}
-        p.dancing=false;p.danceBpm=partyBpm;invalidateNPC(w);w.wait=.1+rnd(w)*(active?1.05:2.2);changed++;
+      for(let i=0;i<npcs.length;i++){const p=npcs[i],w=walkers[i],role=eventRole(p,w,i);
+        if(!role)continue;
+        if(!hall&&assemblyGuest(p,i)){p.dancing=partyActive&&onDanceFloor(p);p.danceBpm=partyBpm;changed++;continue;}
+        if(active){
+          if(!Number.isFinite(w.normalSpeed))w.normalSpeed=w.speed;
+          w.dynamic=true;w.returnHome=false;w.partyMode=role;
+          w.speed=Math.min(1.2,Math.max(w.speed,1.10+(i%3)*.035));w.partyGoal=eventGoal(p,w,i);w.partyAttempts=0;
+        }else{
+          w.partyGoal=null;w.partyAttempts=0;w.partyMode=null;w.returnHome=!w.baseDynamic;
+          if(w.baseDynamic){if(Number.isFinite(w.normalSpeed))w.speed=w.normalSpeed;w.normalSpeed=null;}
+        }
+        p.partyPresent=false;p.partyRole=active?role:null;p.dancing=false;p.danceBpm=partyBpm;invalidateNPC(w);w.wait=.1+rnd(w)*(active?1.05:2.2);changed++;
       }
       return changed;
     }
@@ -620,15 +643,14 @@
         w.routeKey=key;w.lessonRoute=teaches?route:null;n.teachingSubject=teaches?subject:null;
         // Switching lessons changes a destination, never the character's position,
         // heading, gait phase, or an active player navigation target.
-        invalidateNPC(w);w.wait=.2+rnd(w)*1.5;changed++;
+        if(!partyActive||!w.partyMode){invalidateNPC(w);w.wait=.2+rnd(w)*1.5;}changed++;
       }return changed;
     }
     function goalKey(p){return Math.round(p.x/1.35)+':'+Math.round(p.z/1.35);}
     function chooseNPCGoal(p,w,i){
-      if(partyActive&&w.kind==='student'){
-        // Retry an obstructed route briefly; switch to another free reserved tile
-        // after repeated failures or when the old spot became occupied.
-        if(!w.partyGoal||(w.partyAttempts||0)>=3){w.partyGoal=partySlot(p,w,i);w.partyAttempts=0;}
+      if(w.returnHome)return w.home;
+      if(partyActive&&w.partyMode){
+        if(!w.partyGoal||(w.partyAttempts||0)>=3){w.partyGoal=eventGoal(p,w,i);w.partyAttempts=0;}
         w.partyAttempts=(w.partyAttempts||0)+1;
         if(w.partyGoal)return w.partyGoal;
       }
@@ -659,7 +681,15 @@
     }
     function localNPCGoal(p,w){
       const goal=w.goal,here=zoneAt(p.x,p.z),there=zoneAt(goal?.x,goal?.z),st=world.stair;
-      if(!goal||!here||!there)return null;if(here===there)return {target:goal,portal:null};
+      if(!goal||!here||!there)return null;
+      if(here===there){
+        const gate=hall?.gate;
+        if(gate&&here.id===0){
+          if(p.z<gate.z+.25&&goal.z>gate.z+1.1)return {target:{x:gate.x,z:gate.z+1.05},portal:null,venueLeg:true};
+          if(p.z>gate.z+.80&&goal.z<gate.z-.25)return {target:{x:gate.x,z:gate.z-.65},portal:null,venueLeg:true};
+        }
+        return {target:goal,portal:null};
+      }
       if(!st?.stacked)return null;
       const up=here.id===0||(here.id===2&&there.id===1);
       const center=here.id===0?st.lowerX:here.id===1?st.upperX:st.stairX;
@@ -670,15 +700,15 @@
     function planner(dt){
       plannerTick+=dt;if(plannerTick<.025)return;plannerTick=0;
       if(planning){
-        const {w,p,request,search,portal}=planning;if(w.request!==request||!w.goal){planning=null;return;}
+        const {w,p,request,search,portal,venueLeg}=planning;if(w.request!==request||!w.goal){planning=null;return;}
         const result=search.step(96);if(result===undefined)return;
         planning=null;
         if(!result?.length){w.recent.push(goalKey(w.goal));if(w.recent.length>4)w.recent.shift();invalidateNPC(w);w.wait=.5+1.6*rnd(w);return;}
-        w.route=[{x:p.x,z:p.z},...result];w.index=1;w.dir=1;w.portal=portal;w.legDistance=0;w.stuck=0;return;
+        w.route=[{x:p.x,z:p.z},...result];w.index=1;w.dir=1;w.portal=portal;w.venueLeg=!!venueLeg;w.legDistance=0;w.stuck=0;return;
       }
       for(let count=0;count<walkers.length;count++){
         const i=plannerCursor++%walkers.length,p=npcs[i],w=walkers[i];
-        if(!w.dynamic||w.wait>0||w.route.length>1||w.crossing||p.dancing)continue;
+        if(!w.dynamic||w.wait>0||w.route.length>1||w.crossing||p.dancing||partyActive&&p.partyPresent)continue;
         if(p.kind==='teacher'&&Math.hypot(p.x-camera.x,p.z-camera.z)<.95&&sameZone(p.x,p.z,camera.x,camera.z))continue;
         w.goal??=chooseNPCGoal(p,w,i);if(!w.goal){w.wait=1.2+3*rnd(w);return;}
         const local=localNPCGoal(p,w);if(!local){invalidateNPC(w);w.wait=6+3*rnd(w);return;}
@@ -687,12 +717,14 @@
       }
     }
     function finishNPCTrip(p,w){
+      if(w.venueLeg){w.route=[];w.index=1;w.venueLeg=false;w.speedNow=0;w.wait=.07;return;}
       if(w.portal&&!w.crossing){
         w.crossing=true;w.route=[{x:p.x,z:p.z},{x:w.portal.center,z:w.portal.seam+w.portal.dir*.31}];w.index=1;return;
       }
-      if(partyActive&&w.kind==='student'&&w.partyGoal===w.goal&&onDanceFloor(p)){
-        p.dancing=true;w.partyAttempts=0;invalidateNPC(w);w.wait=0;w.settled++;return;
+      if(partyActive&&w.partyMode&&w.partyGoal===w.goal&&(w.partyMode!=='dance'||onDanceFloor(p))){
+        p.partyPresent=true;p.dancing=w.partyMode==='dance';w.partyAttempts=0;invalidateNPC(w);w.wait=0;w.settled++;return;
       }
+      if(w.returnHome&&w.goal===w.home){w.returnHome=false;w.dynamic=w.baseDynamic;if(Number.isFinite(w.normalSpeed))w.speed=w.normalSpeed;w.normalSpeed=null;invalidateNPC(w);return;}
       if(w.goal){w.recent.push(goalKey(w.goal));if(w.recent.length>4)w.recent.shift();}
       invalidateNPC(w);w.settled++;w.wait=(w.lessonRoute?7:2.4)+rnd(w)*(w.lessonRoute?14:7.6);
     }
@@ -730,6 +762,7 @@
         p.walkBlend+=(blend-p.walkBlend)*(1-Math.exp(-(blend>p.walkBlend?12:15)*dt));
         if(blend===0&&p.walkBlend<.002)p.walkBlend=0;
       }
+      if(p.partyPresent&&partyActive){const yaw=w.partyMode==='dance'?0:num(hall?.performers?.[w.partyMode]?.yaw,Math.PI);turn(yaw,3);gait(0);continue;}
       const cx=p.x-camera.x,cz=p.z-camera.z,cd2=cx*cx+cz*cz;
       if(p.kind==='teacher'&&cd2<.95*.95&&sameZone(p.x,p.z,camera.x,camera.z)&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
         w.speedNow=0;if(cd2>.14*.14)turn(Math.atan2(camera.x-p.x,camera.z-p.z),2.6);gait(0);continue;
