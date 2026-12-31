@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),path=require('node:path');
+global.window=global;const dist=process.env.SCHOOL_DIST||path.join(__dirname,'../docs');
+for(const f of ['faculty','world','concert-hall'])require(path.join(dist,f+'.js'));
+const w=SchoolWorld,h=w.concertHall,o=h.roofOpening;
+assert(SchoolConcertHall.stats().active);assert(o.openAir&&o.minX<=h.dance.minX&&o.maxX>=h.dance.maxX);
+assert(o.minZ<=h.dance.minZ&&o.maxZ>=h.dance.maxZ);
+const roofs=w.boxes.filter(b=>b.eventDecor==='concert-hall-v40'&&b.kind==='roof');
+const extent=b=>{const c=Math.abs(Math.cos(b.rotZ||0)),s=Math.abs(Math.sin(b.rotZ||0));return [(b.w*c+b.h*s)*.5,b.d*.5];};
+const under=(x,z)=>roofs.some(b=>{const [w,d]=extent(b);return Math.abs(x-b.x)<w+.001&&Math.abs(z-b.z)<d+.001});
+for(let x=-10;x<=10;x+=.5)for(let z=65;z<=75.2;z+=.5)assert(!under(x,z),'roof above dance floor');
+for(const [x,z] of [[0,57],[0,82.5],[14,69],[-14,69]])assert(under(x,z),'preserved roof area missing');
+assert.equal(SchoolConcertHall.stats().colliders,16);assert.equal(SchoolConcertHall.stats().signs,6);
+assert(w.interactables.some(x=>x.id==='party-hall'));assert.equal(w.floorZones[0].maxZ,86.2);
+console.log(JSON.stringify({opening:o,clearSquareMetres:(o.maxX-o.minX)*(o.maxZ-o.minZ),roofBoxes:roofs.length,stageCanopy:true,entranceCanopy:true,colliders:SchoolConcertHall.stats().colliders,boxes:SchoolConcertHall.stats().boxes}));

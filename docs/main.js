@@ -843,6 +843,7 @@ function loop(now){
   partyAnnouncements?.update?.({muted,volume:soundVolume*voiceVolume,hidden:document.hidden});
   party?.update?.({now,active:running,muted,masterVolume:soundVolume,speaking:!!voiceStateCache?.speaking||partyEventSpeaking(),hidden:document.hidden,reducedMotion:player.getReducedMotion?.().effective});
   const st=concertShow||now>=partyDanceCheckAt?party?.status?.():null;
+  renderer.setConcertSkyActive?.(Number.isFinite(st?.celebrationElapsedSec)&&st.celebrationElapsedSec>=1.4&&st.celebrationElapsedSec<24?st.celebrationElapsedSec:false);
   if(now>=partyDanceCheckAt){partyDanceCheckAt=now+200;updatePartyAttendance(now,st);}
   concertShow?.update?.({now,active:running,playing:!!st?.playing,wants:!!st?.wants,track:st?.local?1:st?.track,timeSec:st?.timeSec,durationSec:st?.durationSec,hidden:document.hidden,midnightSpeaking:partyEventSpeaking(),nearby:!!world.concertHall&&Math.abs(player.camera.x)<=16&&player.camera.z>=55&&player.camera.z<=85.8,reducedMotion:player.getReducedMotion?.().effective,actors:player.npcs});
   if(!running||document.hidden||paused){fpsSampleStart=null;fpsFrames=0;}
@@ -850,7 +851,7 @@ function loop(now){
   if(!document.hidden){player.update(dt,canInput());updateSteps();ambientTick(now);meeting.tick(now,dt);}
   const speakingForeground=partyEventSpeaking()||(voiceStateCache?.speaking&&voiceStateCache.priority!=="ambient");
   dialogueScene?.update?.({now,active:running&&!document.hidden&&!studio&&!paused&&!speakingForeground&&ambientVoices&&(npcVoices||npcSubtitles)&&(npcSubtitles||(!muted&&soundVolume>0&&voiceVolume>0)),player:player.camera,actors:campusDialogueActors,phase:phase(),world});
-  const paintCelebration=(partyCheerActive(now)||now<partySpeechUntil)&&!!party?.isOpen?.()&&!modal&&!studio&&!meeting.isOpen();
+  const paintCelebration=(partyCheerActive(now)||now<partySpeechUntil||st?.celebrating)&&!!party?.isOpen?.()&&!modal&&!studio&&!meeting.isOpen();
   if(framePolicy.shouldRender(now,{running,hidden:document.hidden||studio,paused:paused&&!paintCelebration,quality:qualityPrefs,dirty:!rendered})&&now>=renderRetry){
    try{renderer.render(player.camera,dialogueScene?.decorate?.(meeting.actors(),now)||meeting.actors(),now/1000);rendered=true;renderErrors=0;if(!paused)sampleFPS(now);}
    catch(e){if(!renderErrors){console.error(e);toast("Błąd grafiki. Ponawiam próbę wyświetlenia; dziennik nadal działa.");}renderErrors++;renderRetry=now+Math.min(8000,1000*2**Math.min(3,renderErrors-1));rendered=false;}

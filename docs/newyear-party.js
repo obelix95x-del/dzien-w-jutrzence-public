@@ -19,7 +19,8 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
  let dialog=null,ui=null,audio=null,loadedFile=null,track=0,wants=false,playing=false,disposed=false,opener=null,joining=false;
  let master=1,muted=false,speaking=false,hidden=false,reduced=false,own=.58,gain=0,stamp=null,nonce=0;
  let remaining=null,afterMidnight=false,celebrated=false,lastWall=null,pendingMidnight=false,demoEnd=null,demoLeft=null,confettiEnd=0,lastPaint=-1,status='';
- let celebration=null,celebrationFX=null,celebrationTitle=null,celebrationMode=null,celebrationUntil=0,gameActive=false;
+ const CELEBRATION_MS=24000;
+ let celebration=null,celebrationFX=null,celebrationLaunch=null,celebrationTitle=null,celebrationMode=null,celebrationUntil=0,gameActive=false;
  let speechFired=false,speechNotice=null,speechVisible=false,demoType=null;
  const listeners=[];
  function on(el,key,fn){if(!el?.addEventListener)return;el.addEventListener(key,fn);listeners.push(()=>el.removeEventListener?.(key,fn));}
@@ -127,17 +128,32 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   for(let i=0;i<20;i++){const bit=el('span',{'aria-hidden':'true'});bit.style.setProperty('--x',((i*37)%95)+'%');bit.style.setProperty('--delay',((i*19)%1100)+'ms');bit.style.setProperty('--spin',(110+(i%6)*53)+'deg');bit.style.setProperty('--tone',['#f2cd72','#ffdfa0','#a4dbd2','#e1b4e3','#e9dede'][i%5]);host.append(bit);}
   confettiEnd=now+4300;
  }
- function hideCelebration(){if(celebration)celebration.hidden=true;celebrationFX?.replaceChildren();celebrationUntil=0;}
+ function hideCelebration(){if(celebration)celebration.hidden=true;celebrationFX?.replaceChildren();celebrationLaunch?.replaceChildren();celebrationUntil=0;}
  function celebrationHost(){
   if(celebration)return;
   celebration=el('aside',{id:'party-cheer-overlay',class:'party-cheer-overlay',hidden:true,'aria-label':'Powitanie Nowego Roku'});
   celebrationFX=el('div',{class:'party-fireworks','aria-hidden':'true'});
+  celebrationLaunch=el('div',{class:'party-launch-vignette',role:'img','aria-label':'Fikcyjny prowadzący uruchamia cyfrowe światła sceny'});
   celebrationMode=el('p',{class:'party-celebration-mode'});
   celebrationTitle=el('strong',{class:'party-celebration-title',text:'Pan Marek rozpoczyna pokaz!'});
   const dismiss=button('Zamknij pokaz');dismiss.className='party-celebration-dismiss';
-  celebration.append(celebrationFX,el('div',{class:'party-celebration-card',role:'status','aria-live':'polite'},celebrationMode,celebrationTitle,el('span',{class:'party-celebration-year',text:'2027'}),el('strong',{class:'party-celebration-cheer',text:'SIUUUU!'}),el('p',{text:'Wszyscy razem! Szczęśliwego Nowego Roku!'}),dismiss));
+  celebration.append(celebrationFX,el('div',{class:'party-celebration-card',role:'status','aria-live':'polite'},celebrationMode,celebrationTitle,celebrationLaunch,el('span',{class:'party-celebration-year',text:'2027'}),el('strong',{class:'party-celebration-cheer',text:'SIUUUU!'}),el('p',{text:'Wszyscy razem! Szczęśliwego Nowego Roku! Spójrz w górę na otwarte niebo hali.'}),dismiss));
   on(dismiss,'click',hideCelebration);
   on(dismiss,'keydown',e=>{if(e.code==='Space'||e.code==='Enter'||e.code==='NumpadEnter')e.stopPropagation?.();});
+ }
+ function displayLaunch(){
+  // Symbolic, fictional animation of a virtual stage-light cue. No real equipment
+  // or launch mechanism is represented. The DOM is rebuilt to replay the animation.
+  const staticMode=reduced||root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  celebrationLaunch.className='party-launch-vignette'+(staticMode?' static':'');
+  const person=el('span',{class:'party-launch-host','aria-hidden':'true'},
+   el('span',{class:'party-launch-head'}),el('span',{class:'party-launch-torso'}),el('span',{class:'party-launch-arm'}));
+  const consoleLight=el('span',{class:'party-launch-console','aria-hidden':'true'},
+   el('span',{class:'party-launch-display',text:'ŚWIATŁA SCENY'}),
+   el('span',{class:'party-launch-start',text:'START POKAZU'}));
+  const stage=el('span',{class:'party-launch-stage'},person,consoleLight,
+   el('span',{class:'party-launch-light-beam','aria-hidden':'true'}));
+  celebrationLaunch.replaceChildren(stage,el('span',{class:'party-launch-caption',text:'CYFROWY POKAZ ŚWIATEŁ'}));
  }
  function displayFireworks(now){
   celebrationFX.replaceChildren();if(reduced||root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){celebrationFX.className='party-fireworks static';for(let i=0;i<12;i++){const star=el('span',{class:'party-static-star',text:'✦'});star.style.setProperty('--left',((i*37)%93+3)+'%');star.style.setProperty('--top',((i*23)%85+4)+'%');celebrationFX.append(star);}return;}
@@ -145,22 +161,22 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   // A non-damaging, screen-space festival light show. No world objects,
   // projectiles, destruction, locations or collisions are involved.
   const colors=['#ffd67d','#9de1d6','#e1c4f4','#f8e4ae','#a4bdff','#f4a8d1'];
-  const arrangements=[[14,19],[85,20],[35,14],[67,13],[22,31],[79,32],[50,15],[11,22],[89,24],[38,27],[63,26],[50,9]];
+  const arrangements=[[14,19],[85,20],[35,14],[67,13],[22,31],[79,32],[50,15],[11,22],[89,24],[38,27],[63,26],[50,9],[17,17],[83,18],[29,11],[70,10],[45,22],[55,15]];
   for(let burst=0;burst<arrangements.length;burst++)for(let i=0;i<10;i++){
     const a=2*Math.PI*i/10,ray=el('span',{class:'party-spark'}),[x,y]=arrangements[burst];
     ray.style.setProperty('--left',x+'%');ray.style.setProperty('--top',y+'%');
-    ray.style.setProperty('--dx',Math.round(Math.cos(a)*(65+(burst%4)*22))+'px');ray.style.setProperty('--dy',Math.round(Math.sin(a)*(52+(burst%3)*15))+'px');
-    ray.style.setProperty('--delay',burst*650+'ms');ray.style.setProperty('--tone',colors[burst%colors.length]);celebrationFX.append(ray);
+    ray.style.setProperty('--dx',Math.round(Math.cos(a)*(88+(burst%4)*24))+'px');ray.style.setProperty('--dy',Math.round(Math.sin(a)*(68+(burst%3)*18))+'px');
+    ray.style.setProperty('--delay',1400+burst*1080+'ms');ray.style.setProperty('--tone',colors[burst%colors.length]);celebrationFX.append(ray);
   }
-  for(let i=0;i<20;i++){const bit=el('span',{class:'party-sprinkle'});bit.style.setProperty('--left',((i*37)%95)+'%');bit.style.setProperty('--delay',(i*380)%7100+'ms');bit.style.setProperty('--tone',colors[i%colors.length]);celebrationFX.append(bit);}
+  for(let i=0;i<26;i++){const bit=el('span',{class:'party-sprinkle'});bit.style.setProperty('--left',((i*37)%95)+'%');bit.style.setProperty('--delay',1400+(i*730)%18500+'ms');bit.style.setProperty('--tone',colors[i%colors.length]);celebrationFX.append(bit);}
  }
  function showCelebration(demo,now,real){
   if(!doc?.body||hidden||doc.hidden)return;
   celebrationHost();(dialog?.open?dialog:doc.body).append(celebration);
   celebration.className='party-cheer-overlay'+(dialog?.open?' in-party-dialog':'');
   celebrationMode.textContent=demo?'PRÓBA · pokaz cyfrowy':'PÓŁNOC W POLSCE · pokaz cyfrowy';
-  celebration.hidden=false;celebrationUntil=now+12000;
-  displayFireworks(now);
+  celebration.hidden=false;celebrationUntil=now+CELEBRATION_MS;
+  displayLaunch();displayFireworks(now);
   // Parent owns opt-in audio and game choreography. This module never starts
   // new audio in response to a wall-clock event.
   onCelebrate?.({demo:!!demo,at:real});
@@ -289,14 +305,14 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   if(audio&&(gain>0||wants||changed))applyVolume(false,dt);
   if(dialog?.open&&changed)buttons();
   if(reduced&&confettiEnd){ui?.confetti.replaceChildren();confettiEnd=0;}
-  if(motionChanged&&reduced&&celebrationUntil)displayFireworks(now);
+  if(motionChanged&&reduced&&celebrationUntil){displayLaunch();displayFireworks(now);}
   // Track actual midnight even when the party dialog is closed. Time is sampled
   // rather than recalculated per frame; no late startup show or repeated midnight.
   const interval=gameActive||wants||dialog?.open||celebrationUntil||demoEnd!==null?150:750;
   if(now-lastPaint>=interval||lastPaint<0){lastPaint=now;renderClock(wallNow(),now);}
  }
  function dispose(){if(disposed)return;disposed=true;halt();closeParty();if(audio){audio.removeAttribute?.('src');try{audio.load?.();}catch{}}releaseUrl();queue=TRACKS;loadedFile=null;hideCelebration();while(listeners.length)listeners.pop()();celebration?.remove();speechNotice?.remove();dialog?.remove();dialog=ui=audio=celebration=null;}
- return Object.freeze({open,isOpen:()=>!!dialog?.open,update,dispose,status:()=>({track,bpm:local()?124:TRACKS[track]?.bpm||124,local:local(),count:queue.length,wants,playing,muted,volume:gain,timeSec:Number.isFinite(audio?.currentTime)?audio.currentTime:0,durationSec:Number.isFinite(audio?.duration)?audio.duration:0,remaining,afterMidnight,celebrating:!!celebrationUntil,demoRemaining:demoEnd===null?null:demoLeft})});
+ return Object.freeze({open,isOpen:()=>!!dialog?.open,update,dispose,status:()=>({track,bpm:local()?124:TRACKS[track]?.bpm||124,local:local(),count:queue.length,wants,playing,muted,volume:gain,timeSec:Number.isFinite(audio?.currentTime)?audio.currentTime:0,durationSec:Number.isFinite(audio?.duration)?audio.duration:0,remaining,afterMidnight,celebrating:!!celebrationUntil,celebrationElapsedSec:celebrationUntil?Math.max(0,Math.min(24,((stamp??(celebrationUntil-CELEBRATION_MS))-(celebrationUntil-CELEBRATION_MS))/1000)):null,demoRemaining:demoEnd===null?null:demoLeft})});
 }
 const api=Object.freeze({create,TARGET,TRACKS,split});root.SchoolNewYearParty=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;

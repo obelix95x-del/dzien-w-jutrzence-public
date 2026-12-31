@@ -9,6 +9,7 @@ const TAG='concert-hall-v40',ID='party-hall';
 const spec=Object.freeze({
  roomId:ID,stationId:ID,floor:0,bounds:Object.freeze({minX:-16,maxX:16,minZ:55,maxZ:85.8,height:8.6}),
  dance:Object.freeze({minX:-10,maxX:10,minZ:65,maxZ:75.2}),
+ roofOpening:Object.freeze({minX:-12,maxX:12,minZ:59.9,maxZ:78.1,openAir:true}),
  stage:Object.freeze({minX:-10,maxX:10,minZ:78.7,maxZ:84.8,y:1.05}),
  gate:Object.freeze({x:6.8,z:46.6,halfWidth:1.8}),
  entry:Object.freeze({x:6.8,z:56.6,floor:0,yaw:0}),
@@ -69,12 +70,25 @@ function apply(world=global.SchoolWorld){
  for(const [a,b] of [[-16,leftGate],[rightGate,16]])solid((a+b)/2,wallH/2,front,b-a,wallH,.28,P.wall);
  box(entryX,5.63,front,rightGate-leftGate,3.58,.28,P.wall,'wall');
  // Eaves/trim and a steel gable built from shallow stepped wall panels.
- const eave=7.40,ridge=9.18,halfW=16.09,slant=Math.hypot(halfW,ridge-eave),slope=Math.atan2(ridge-eave,halfW);
- for(const s of [-1,1]){
-  box(s*8.01,(eave+ridge)/2,mid,slant,.17,31.12,P.roof,'roof',-s*slope);
-  box(s*16.02,7.44,mid,.20,.18,31.03,P.frame);
+ const eave=7.40,ridge=9.18,halfW=16.09,slope=Math.atan2(ridge-eave,halfW),coverStart=mid-31.12/2,coverEnd=mid+31.12/2;
+ // Original open-air arena canopy. The central 24 × 18.2 metre aperture
+ // covers the whole dance floor; the entrance and stage keep their roofs.
+ // This is an intentional fictional design, not damaged/collapsed geometry.
+ const aperture=spec.roofOpening,edge=aperture.maxX,Z0=aperture.minZ,Z1=aperture.maxZ;
+ function roofPanel(s,x0,x1,z0,z1){
+  const x=(x0+x1)/2,y=ridge-x*Math.tan(slope);
+  box(s*x,y,(z0+z1)/2,(x1-x0)/Math.cos(slope),.17,z1-z0,P.roof,'roof',-s*slope);
  }
- box(0,ridge,mid,.20,.21,31.12,P.silver,'roof');
+ for(const s of [-1,1]){
+  roofPanel(s,edge,halfW,coverStart,coverEnd);
+  roofPanel(s,0,edge,coverStart,Z0);
+  roofPanel(s,0,edge,Z1,coverEnd);
+  box(s*16.02,7.44,mid,.20,.18,31.03,P.frame);
+  // Narrow trim finishes the edges of the side canopies; the opening stays
+  // unobstructed apart from the existing lightweight decorative trusses.
+  box(s*(edge+.055),ridge-edge*Math.tan(slope),(Z0+Z1)/2,.105,.15,Z1-Z0,P.silver);
+ }
+ for(const [a,b] of [[coverStart,Z0],[Z1,coverEnd]])box(0,ridge,(a+b)/2,.20,.21,b-a,P.silver,'roof');
  for(const z of [front,back])for(let i=0;i<6;i++)box(0,eave+(i+.50)*(ridge-eave)/6,z,32*(1-(i+.55)/6),.32,.29,P.wall,'wall');
  box(0,-.033,mid,31.72,.079,30.50,P.floor,'floor');
  // Ribbed interior columns, ledgers and high windows. A large open volume is
