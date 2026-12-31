@@ -89,3 +89,9 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Ulepszone modele i animacje, ograniczony koszt renderowania, jakość Eco / Zrównoważona / Wysoka, adaptacyjna rozdzielczość i licznik FPS.
 - Zachowane funkcje v33: katalog kadry, wyszukiwanie, karta i skrót do dyrekcji, pierwszeństwo rozmowy z nauczycielem.
 - Publiczna wersja pozostaje fikcyjna i nie zawiera portretów prawdziwych osób.
+
+## v35
+
+- Polskie, syntetyczne głosy fikcyjnych postaci, rozmowy i napisy; regulacja głośności i możliwość odsłuchania wypowiedzi ponownie.
+- Rozmowy uczniów w szkolnym świecie, reakcje podczas lekcji i animacja ust podczas mówienia.
+- Materiały nagraniowe pochodzą z syntezy mowy, nie z nagrań ani naśladowania prawdziwych osób.

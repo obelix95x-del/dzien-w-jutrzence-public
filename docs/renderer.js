@@ -40,6 +40,30 @@
   }
   return [0,-1];
  }
+ // Independent of the audio backend: a bounded, deterministic syllable
+ // envelope for a currently speaking fictional actor. Zero/reduced-motion
+ // immediately returns to the ordinary resting mouth and head.
+ function speechAmount(p,time,index,reduced){
+  if(reduced||p?.speaking!==true)return 0;
+  let amount=clamp(Number.isFinite(p.talkAmount)?p.talkAmount:1,0,1);
+  if(!amount)return 0;
+  const t=(Number.isFinite(time)?time:0)+index*.37;
+  const syllable=.5+.5*Math.sin(t*21.6+.7*Math.sin(t*4.9)),accent=.6+.4*Math.sin(t*6.7+index*.8);
+  return amount*(.18+.82*syllable)*(.78+.22*accent);
+ }
+ function actorSpecial(p,a,time,index,reduced){
+  const special=specialMotion(a,time,reduced),amount=speechAmount(p,time,index,reduced);
+  if(amount){special[0]*=1-amount*.8;special[1]=amount;}
+  return special;
+ }
+ const skinKind=k=>k===24||(k>=34&&k<38);
+ function speechDeform(p,n,kind,bone,amount){
+  if(!(amount>.001))return;
+  if(kind>=34&&kind<38){const tag=Math.floor(kind),offset=amount*(kind-tag)*2;
+   p[1]+=(tag===34||tag===36?.0038:-.0102)*offset;
+  }
+  if(bone===0&&p[1]>1.425){const t=.044*amount*smooth01((p[1]-1.425)/.080),co=1-.5*t*t,si=t*(1-t*t/6),dy=p[1]-1.425,y=n[1];p[1]=1.425+co*dy-si*p[2];p[2]=si*dy+co*p[2];n[1]=co*y-si*n[2];n[2]=si*y+co*n[2];}
+ }
  function smooth01(x){x=clamp(x,0,1);return x*x*(3-2*x);}
  // One bounded, renderer-local trail. A released note captures world position
  // once, so it remains on the floor when its source moves or turns. No save,
@@ -161,7 +185,12 @@
  const cv=`uniform vec3 uEye;uniform vec4 uAngles;uniform vec2 uLens;
  vec4 projectP(vec3 p){vec3 d=p-uEye;float h=d.x*uAngles.x+d.z*uAngles.y; float z=h*uAngles.w+d.y*uAngles.z;float y=d.y*uAngles.w-h*uAngles.z;return vec4((d.x*uAngles.y-d.z*uAngles.x)*uLens.x,y*uLens.y,1.000879*z-.130057,z);}`;
  const verts=`precision highp float;attribute vec3 aPos,aNormal,aColor;attribute float aKind,aAO,aBone;uniform vec4 uPerson;uniform vec3 uMotion;uniform vec3 uCoat;uniform float uPersonScale;uniform vec4 uExpression;uniform vec2 uSpecial;varying vec3 vPos,vNormal,vColor,vLocal;varying float vKind,vAO;${cv}
- void main(){vec3 p=aPos,n=aNormal,col=aColor;if(uPerson.w>0.5){float ph=uMotion.y,amp=uMotion.z;float arm=step(2.5,aBone);if(aKind>21.5&&aKind<22.5){p.y=1.61+(p.y-1.61)*(1.-.91*uExpression.x);}if(aKind>22.5&&aKind<23.5){p.y+=.003*uExpression.x;}if(aBone>0.5){float side=(aBone<1.5||(aBone>2.5&&aBone<3.5))?1.:-1.;float phase=ph+(side<0.?3.14159265:0.);float grip=(arm>.5&&aBone>3.5&&uExpression.z>.5)?.54:1.;float a=sin(phase)*mix(.44,-.34,arm)*amp*grip;float pivot=mix(.82,1.37,arm);float joint=mix(.49,1.115,arm);float flex=mix(.62*max(0.,sin(phase+.50)),(-.10-.16*max(0.,sin(phase+.55)))*grip,arm)*amp;if(uSpecial.x>0.&&arm>.5){if(aBone>3.5){a=-.30-.52*uSpecial.x;flex=-.55-1.32*uSpecial.x;p.x-=.35*uSpecial.x*smoothstep(.10,.50,1.37-p.y);}else{a=-.45;flex=-.42;}}float t=clamp((joint+.055-p.y)/.11,0.,1.);t=t*t*(3.-2.*t);float bc=mix(1.,cos(flex),t),bs=sin(flex)*t;float q=p.y-joint;float yz=bc*q-bs*p.z;p.z=bs*q+bc*p.z;p.y=joint+yz;n.yz=vec2(bc*n.y-bs*n.z,bs*n.y+bc*n.z);float ca=cos(a),sa=sin(a),dy=p.y-pivot;float y=ca*dy-sa*p.z;float z=sa*dy+ca*p.z;p.y=pivot+y;p.z=z;n.yz=vec2(ca*n.y-sa*n.z,sa*n.y+ca*n.z);}float s=sin(uMotion.x),c=cos(uMotion.x);p.xz=vec2(c*p.x+s*p.z,-s*p.x+c*p.z);n.xz=vec2(c*n.x+s*n.z,-s*n.x+c*n.z);p.y+=uExpression.w+uExpression.y*smoothstep(.62,1.35,p.y);p*=max(.25,uPersonScale);p+=uPerson.xyz;if(aKind>19.5&&aKind<20.5)col*=uCoat;if(aKind>20.5&&aKind<21.5)col*=mix(vec3(1.),uCoat.bgr,.22);}vPos=p;vNormal=n;vColor=col;vLocal=aPos;vKind=aKind;vAO=aAO;gl_Position=projectP(p);}`;
+ void main(){vec3 p=aPos,n=aNormal,col=aColor;if(uPerson.w>0.5){float ph=uMotion.y,amp=uMotion.z;float arm=step(2.5,aBone);if(aKind>21.5&&aKind<22.5){p.y=1.61+(p.y-1.61)*(1.-.91*uExpression.x);}if(aKind>22.5&&aKind<23.5){p.y+=.003*uExpression.x;}if(aBone>0.5){float side=(aBone<1.5||(aBone>2.5&&aBone<3.5))?1.:-1.;float phase=ph+(side<0.?3.14159265:0.);float grip=(arm>.5&&aBone>3.5&&uExpression.z>.5)?.54:1.;float a=sin(phase)*mix(.44,-.34,arm)*amp*grip;float pivot=mix(.82,1.37,arm);float joint=mix(.49,1.115,arm);float flex=mix(.62*max(0.,sin(phase+.50)),(-.10-.16*max(0.,sin(phase+.55)))*grip,arm)*amp;if(uSpecial.x>0.&&arm>.5){if(aBone>3.5){a=-.30-.52*uSpecial.x;flex=-.55-1.32*uSpecial.x;p.x-=.35*uSpecial.x*smoothstep(.10,.50,1.37-p.y);}else{a=-.45;flex=-.42;}}float t=clamp((joint+.055-p.y)/.11,0.,1.);t=t*t*(3.-2.*t);float bc=mix(1.,cos(flex),t),bs=sin(flex)*t;float q=p.y-joint;float yz=bc*q-bs*p.z;p.z=bs*q+bc*p.z;p.y=joint+yz;n.yz=vec2(bc*n.y-bs*n.z,bs*n.y+bc*n.z);float ca=cos(a),sa=sin(a),dy=p.y-pivot;float y=ca*dy-sa*p.z;float z=sa*dy+ca*p.z;p.y=pivot+y;p.z=z;n.yz=vec2(ca*n.y-sa*n.z,sa*n.y+ca*n.z);}if(uSpecial.y>.001){
+ float amount=uSpecial.y;
+ if(aKind>=34.&&aKind<38.){float tag=floor(aKind),offset=amount*fract(aKind)*2.;p.y+=((tag==34.||tag==36.)?.0038:-.0102)*offset;}
+ if(aBone<.5&&p.y>1.425){float t=.044*amount*smoothstep(1.425,1.505,p.y),co=1.-.5*t*t,si=t*(1.-t*t/6.),dy=p.y-1.425;
+ p.y=1.425+co*dy-si*p.z;p.z=si*dy+co*p.z;n.yz=vec2(co*n.y-si*n.z,si*n.y+co*n.z);}
+ }float s=sin(uMotion.x),c=cos(uMotion.x);p.xz=vec2(c*p.x+s*p.z,-s*p.x+c*p.z);n.xz=vec2(c*n.x+s*n.z,-s*n.x+c*n.z);p.y+=uExpression.w+uExpression.y*smoothstep(.62,1.35,p.y);p*=max(.25,uPersonScale);p+=uPerson.xyz;if(aKind>19.5&&aKind<20.5)col*=uCoat;if(aKind>20.5&&aKind<21.5)col*=mix(vec3(1.),uCoat.bgr,.22);}vPos=p;vNormal=n;vColor=col;vLocal=aPos;vKind=(aKind>=34.&&aKind<38.)?24.:aKind;vAO=aAO;gl_Position=projectP(p);}`;
  const frag=`precision highp float;varying vec3 vPos,vNormal,vColor,vLocal;varying float vKind,vAO;uniform vec3 uEye;uniform sampler2D uShadow;uniform vec4 uShadowRect;uniform float uShadowOn,uQuality;uniform vec2 uFeet[8];uniform vec4 uDaylight;uniform vec4 uPools[8];uniform float uPoolStrength;uniform vec4 uPerson;
  float hash(vec2 p){return fract(sin(dot(mod(p,1000.),vec2(127.1,311.7)))*43758.54);}float lineMask(float x,float w){float v=abs(fract(x+.5)-.5);return 1.-smoothstep(w,w*2.,v);}float shDepth(vec2 uv){vec4 c=texture2D(uShadow,uv);return c.r+c.g/255.;}
  // Broad key and cool window fill model a softly lit face, not a directional spotlight.
@@ -224,7 +253,7 @@
  function characterMesh(p,i,detail=1,a=appearance(p,i)){if(!a||!global.SchoolCharacterHead?.build||!global.SchoolCharacterBody?.build)return{mesh:personMesh(i%4,detail,isTeacher(p),teacherStyle(p)),profile:null,scale:legacyPersonScale(p,i)};
  const vertices=[],api={put(point,normal,color,kind=0,ao=.95,bone=0){const c=Array.isArray(color)?color:rgb(color);if(![...point,...normal,...c,kind,ao,bone].every(Number.isFinite))throw Error('Non-finite character geometry');// Broad organic undertones are baked in bind space only once (not a photographed face).
  let tint=c;
- if(kind===24&&point[1]>1.39){
+ if(skinKind(kind)&&point[1]>1.39){
   const x=Math.abs(point[0]),y=point[1],z=point[2],d=(n,s)=>{const f=Math.max(0,1-s*s);return n*f*f;};
   const front=clamp((z+.004)*16,0,1),cheek=d(d(1,(x-.058)/.042),(y-1.566)/.039)*front;
   const nose=d(d(1,x/.024),(y-1.564)/.03)*front,ear=d(d(1,(x-.092)/.026),(y-1.586)/.034);
@@ -330,7 +359,7 @@
    if(promotions===0)promotions++;
    else{deferred++;lod=[2,1,0].find(k=>characterBuffers.has(prefix+k))??-1;}
  }}
- const ob=gpuCharacter(p,i,lod,char);use(main,layout,ob.b,stride);gl.uniform4f(main.u.uPerson,p.x,Number.isFinite(p.y)?p.y:baseY,p.z,1);gl.uniform3f(main.u.uMotion,p.yaw||0,old.ph,old.a);gl.uniform3fv(main.u.uCoat,ob.profile?[1,1,1]:rgb(p.color||'#3e7d86'));gl.uniform1f(main.u.uPersonScale,ob.scale);gl.uniform4fv(main.u.uExpression,actorExpression(time,index,old.a,reduced,characterGrip(p,ob.profile),old.ph));gl.uniform2fv(main.u.uSpecial,specialMotion(ob.profile,time,reduced));gl.drawArrays(gl.TRIANGLES,0,ob.len);triangles+=ob.len/3;}frameStats={worldBatches:drawWorld,visibleActors:drawNPC,occludedActors:hidden,worldAndActorTriangles:triangles,promotedActors:promotions,deferredActors:deferred};
+ const ob=gpuCharacter(p,i,lod,char);use(main,layout,ob.b,stride);gl.uniform4f(main.u.uPerson,p.x,Number.isFinite(p.y)?p.y:baseY,p.z,1);gl.uniform3f(main.u.uMotion,p.yaw||0,old.ph,old.a);gl.uniform3fv(main.u.uCoat,ob.profile?[1,1,1]:rgb(p.color||'#3e7d86'));gl.uniform1f(main.u.uPersonScale,ob.scale);gl.uniform4fv(main.u.uExpression,actorExpression(time,index,old.a,reduced,characterGrip(p,ob.profile),old.ph));gl.uniform2fv(main.u.uSpecial,actorSpecial(p,ob.profile,time,index,reduced));gl.drawArrays(gl.TRIANGLES,0,ob.len);triangles+=ob.len/3;}frameStats={worldBatches:drawWorld,visibleActors:drawNPC,occludedActors:hidden,worldAndActorTriangles:triangles,promotedActors:promotions,deferredActors:deferred};
  const noteVertices=banknoteMesh(noteTrail.update(people,time,reduced,baseY).filter(n=>floorVisible(world,c,n.floor,floor)&&visible({x:n.x,z:n.z,r:.2},c,asp)&&Math.hypot(n.x-c.x,n.z-c.z)<22));
  if(noteVertices.length){gl.uniform4f(main.u.uPerson,0,0,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,billBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(noteVertices),gl.DYNAMIC_DRAW);use(main,layout,billBuf,stride);gl.drawArrays(gl.TRIANGLES,0,noteVertices.length/stride);}
  if(atlas)for(const [level,sb] of signBuf){if(!floorVisible(world,c,level,floor))continue;use(sp,lSign,sb.b,5);camera(sp,c);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas.tex);gl.uniform1i(sp.u.uAtlas,0);gl.drawArrays(gl.TRIANGLES,0,sb.len);}if(atlas&&atlas.badgeUV.size){const candidates=markerCandidates(people,c,baseY);if(candidates.length){const a=[];for(let mark of candidates){const uv=atlas.badgeUV.get(teacherKey(mark.p))||atlas.badgeUV.get('generic-kadra');if(!uv)continue;for(let k of tri){let p=mark.quad[k];a.push(p[0],p[1],p[2],uv[0]+p[3]*(uv[2]-uv[0]),uv[1]+p[4]*(uv[3]-uv[1]));}}gl.bindBuffer(gl.ARRAY_BUFFER,markerBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW);use(sp,lSign,markerBuf,5);camera(sp,c);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas.tex);gl.uniform1i(sp.u.uAtlas,0);gl.drawArrays(gl.TRIANGLES,0,a.length/5);}}}
@@ -358,7 +387,7 @@
   const atone=[new Uint8Array(512),new Uint8Array(512),new Uint8Array(512)];
   function tintActors(){for(let c=0;c<3;c++)for(let i=0;i<512;i++){const x=i/336*day.tint[c],hi=Math.max(0,x-.82);atone[c][i]=Math.min(255,Math.round((Math.min(x,.82)+.18*(1-Math.exp(-hi/.18)))*255));}}
   tintActors();
-  function actorRGB(out,n,v,H,V,level,coat){const kind=v[9],skin=kind===24,wrap=skin?.39:.12,NK=-.5326*n[0]+.6389*n[1]-.5551*n[2],key=Math.max(0,NK),fill=Math.max(0,.701*n[0]+.32*n[1]+.637*n[2]),nv=clamp(n[0]*V[0]+n[1]*V[1]+n[2]*V[2],0,1),edge=1-nv,sky=clamp(.5+.5*n[1],0,1),bounce=1-sky;
+  function actorRGB(out,n,v,H,V,level,coat){const kind=skinKind(v[9])?24:v[9],skin=kind===24,wrap=skin?.39:.12,NK=-.5326*n[0]+.6389*n[1]-.5551*n[2],key=Math.max(0,NK),fill=Math.max(0,.701*n[0]+.32*n[1]+.637*n[2]),nv=clamp(n[0]*V[0]+n[1]*V[1]+n[2]*V[2],0,1),edge=1-nv,sky=clamp(.5+.5*n[1],0,1),bounce=1-sky;
    const light=.46+.19*sky+.46*Math.max(0,(NK+wrap)/(1+wrap))+.17*fill+.066*nv,a=.66+.34*v[10],warm=skin?(1-key)*(.32+.68*edge):0;
    let r=v[6],g=v[7],b=v[8];if(kind===20){r*=coat[0];g*=coat[1];b*=coat[2];}else if(kind===21){r*=.78+.22*coat[2];g*=.78+.22*coat[1];b*=.78+.22*coat[0];}
    let rr=r*((light+.028*key-.021*fill+.028*bounce)*a+.045*warm),gg=g*((light+.004*key-.003*fill+.014*bounce)*a+.013*warm),bb=b*((light-.025*key+.036*fill-.008*bounce)*a-.009*warm);
@@ -433,8 +462,8 @@
      q.data[slot]=lo;
     }if(lo<=limit)return false;}return true;}
    for(let i=0;i<people.length;i++){let n=people[i];if(!Number.isFinite(n.x)||!Number.isFinite(n.z))continue;let id=n.id||i;let index=profileIndex(n,i),st=motionState(old.get(id)||{x:n.x,z:n.z,ph:index*2.7,a:0,stamp:start},n,start,reduced);old.set(id,st);const personY=Number.isFinite(n.y)?n.y:baseY;let cent=project([n.x,personY+.87,n.z]);if(!sphereVisible(cent,1.25)||cent[2]>45||hiddenActor(cent,1.25))continue;const char=appearance(n,i),mesh=personLOD(characterLOD(cent[2],profile.level,true),n,i,char);
-    const yaw=n.yaw||0,cy=Math.cos(yaw),sy=Math.sin(yaw),coat=mesh.profile?[1,1,1]:rgb(n.color||'#6d9490'),amp=st.a,ph=st.ph,scale=mesh.scale,teacher=characterGrip(n,mesh.profile),expr=actorExpression(time,index,amp,reduced,teacher,ph),special=specialMotion(mesh.profile,time,reduced),boneRot=gaitRotations(ph,amp,teacher,special[0]),bob=expr[3];let hx=cam.x-n.x,hy=cam.y-(personY+1.0),hz=cam.z-n.z,hl=Math.hypot(hx,hy,hz)||1;const viewDir=[hx/hl,hy/hl,hz/hl];hx=viewDir[0]-.5326;hy=viewDir[1]+.6389;hz=viewDir[2]-.5551;hl=Math.hypot(hx,hy,hz)||1;const halfLight=[hx/hl,hy/hl,hz/hl];
-    const pv=[],nv=[],worldV=[];for(let v of mesh.verts){const br=boneRot[v[11]|0],b=v[11],p=[v[0],v[1],v[2]],normal=[v[3],v[4],v[5]];if(v[9]===22)p[1]=1.61+(p[1]-1.61)*(1-.91*expr[0]);else if(v[9]===23)p[1]+=.003*expr[0];if(b){if(b===4&&special[0]>0)p[0]-=.35*special[0]*smooth01((1.37-p[1]-.10)/.40);let t=clamp((br[5]+.055-p[1])/.11,0,1);t=t*t*(3-2*t);let bc=1+(br[3]-1)*t,bs=br[4]*t,yy=p[1]-br[5];p[1]=br[5]+bc*yy-bs*p[2];p[2]=bs*yy+bc*p[2];yy=normal[1];normal[1]=bc*yy-bs*normal[2];normal[2]=bs*yy+bc*normal[2];const q=p[1]-br[2];p[1]=br[2]+q*br[0]-p[2]*br[1];p[2]=q*br[1]+p[2]*br[0];yy=normal[1];normal[1]=br[0]*yy-br[1]*normal[2];normal[2]=br[1]*yy+br[0]*normal[2];}let breath=clamp((p[1]-.62)/.73,0,1);breath=breath*breath*(3-2*breath)*expr[1];const pp=[n.x+scale*(cy*p[0]+sy*p[2]),personY+scale*(p[1]+bob+breath),n.z+scale*(cy*p[2]-sy*p[0])],nn=[cy*normal[0]+sy*normal[2],normal[1],cy*normal[2]-sy*normal[0]];worldV.push(pp);nv.push(nn);pv.push(actorRGB(project(pp),nn,v,halfLight,viewDir,profile.level,coat));}
+    const yaw=n.yaw||0,cy=Math.cos(yaw),sy=Math.sin(yaw),coat=mesh.profile?[1,1,1]:rgb(n.color||'#6d9490'),amp=st.a,ph=st.ph,scale=mesh.scale,teacher=characterGrip(n,mesh.profile),expr=actorExpression(time,index,amp,reduced,teacher,ph),special=actorSpecial(n,mesh.profile,time,index,reduced),boneRot=gaitRotations(ph,amp,teacher,special[0]),bob=expr[3];let hx=cam.x-n.x,hy=cam.y-(personY+1.0),hz=cam.z-n.z,hl=Math.hypot(hx,hy,hz)||1;const viewDir=[hx/hl,hy/hl,hz/hl];hx=viewDir[0]-.5326;hy=viewDir[1]+.6389;hz=viewDir[2]-.5551;hl=Math.hypot(hx,hy,hz)||1;const halfLight=[hx/hl,hy/hl,hz/hl];
+    const pv=[],nv=[],worldV=[];for(let v of mesh.verts){const br=boneRot[v[11]|0],b=v[11],p=[v[0],v[1],v[2]],normal=[v[3],v[4],v[5]];if(v[9]===22)p[1]=1.61+(p[1]-1.61)*(1-.91*expr[0]);else if(v[9]===23)p[1]+=.003*expr[0];if(b){if(b===4&&special[0]>0)p[0]-=.35*special[0]*smooth01((1.37-p[1]-.10)/.40);let t=clamp((br[5]+.055-p[1])/.11,0,1);t=t*t*(3-2*t);let bc=1+(br[3]-1)*t,bs=br[4]*t,yy=p[1]-br[5];p[1]=br[5]+bc*yy-bs*p[2];p[2]=bs*yy+bc*p[2];yy=normal[1];normal[1]=bc*yy-bs*normal[2];normal[2]=bs*yy+bc*normal[2];const q=p[1]-br[2];p[1]=br[2]+q*br[0]-p[2]*br[1];p[2]=q*br[1]+p[2]*br[0];yy=normal[1];normal[1]=br[0]*yy-br[1]*normal[2];normal[2]=br[1]*yy+br[0]*normal[2];}if(special[1]>.001&&b===0&&p[1]>1.425)speechDeform(p,normal,v[9],b,special[1]);let breath=clamp((p[1]-.62)/.73,0,1);breath=breath*breath*(3-2*breath)*expr[1];const pp=[n.x+scale*(cy*p[0]+sy*p[2]),personY+scale*(p[1]+bob+breath),n.z+scale*(cy*p[2]-sy*p[0])],nn=[cy*normal[0]+sy*normal[2],normal[1],cy*normal[2]-sy*normal[0]];worldV.push(pp);nv.push(nn);pv.push(actorRGB(project(pp),nn,v,halfLight,viewDir,profile.level,coat));}
     for(let ids of mesh.tris){const n0=nv[ids[0]],v0=worldV[ids[0]],nz=n0[0]*(cam.x-v0[0])+n0[1]*(cam.y-v0[1])+n0[2]*(cam.z-v0[2]);if(nz<-.22*cent[2])continue;poly(ids.map(id=>pv[id]),{type:'actor'});}
    }
    const noteVertices=banknoteMesh(noteTrail.update(people,time,reduced,baseY).filter(n=>floorVisible(world,cam,n.floor,floor)&&Math.hypot(n.x-cam.x,n.z-cam.z)<22));
@@ -451,5 +480,5 @@
    if(surface!==canvas){ctx.imageSmoothingEnabled=true;if('imageSmoothingQuality'in ctx)ctx.imageSmoothingQuality=profile.level===0?'medium':'high';ctx.drawImage(surface,0,0,canvas.width,canvas.height);}const elapsed=clock()-start;avgMs=avgMs*.92+elapsed*.08;if(dynamic&&profile.level<2&&++frames%28===0){if(avgMs>profile.goal)adaptive=Math.max(profile.min,adaptive*.89);else if(avgMs<profile.goal*.58)adaptive=Math.min(profile.max,adaptive*1.065);}
   }
   return {mode:'Canvas 3D',getRenderStats:()=>({mode:'Canvas 3D',width:W,height:H,scale:adaptive,adaptive:dynamic&&prefs.getQuality()!=='high'}),setAdaptiveResolution(v){dynamic=v!==false;adaptive=1;frames=0;avgMs=15;return dynamic;},getQuality:()=>prefs.getQuality(),setQuality(name){const was=prefs.getQuality(),value=prefs.setQuality(name);if(was!==value){adaptive=1;frames=0;avgMs=15;activeQuality=value;}if(!ended)resize();return value;},getReducedMotion:()=>prefs.getReducedMotion(),setReducedMotion(value){return prefs.setReducedMotion(value);},getDaylight:()=>prefs.getDaylight(),setDaylight(value){return prefs.setDaylight(value);},resize(){if(!ended)resize();},render,dispose(){ended=true;old.clear();noteTrail.clear();palettes.clear();floorTextures.clear();badgeTextures.clear();personCache.clear();personCacheCost=0;bits=depth=img=null;}};}
- global.SchoolRenderer=Object.freeze({create:createCanvas,inspectCharacterMesh:(npc,detail=1,index=0)=>characterMesh(npc,index,detail),inspectCosmeticMotion:(npc,time=0,reduced=false)=>specialMotion(appearance(npc,0),time,reduced),inspectBanknoteTrail:createBanknoteTrail});
+ global.SchoolRenderer=Object.freeze({create:createCanvas,inspectCharacterMesh:(npc,detail=1,index=0)=>characterMesh(npc,index,detail),inspectCosmeticMotion:(npc,time=0,reduced=false)=>specialMotion(appearance(npc,0),time,reduced),inspectSpeechAmount:(actor,time=0,reduced=false)=>speechAmount(actor,time,profileIndex(actor,0),reduced),inspectBanknoteTrail:createBanknoteTrail});
 })(typeof window!=='undefined'?window:globalThis);

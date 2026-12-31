@@ -1,7 +1,8 @@
 from pathlib import Path
-import re, argparse
+import re, argparse, json, base64, hashlib
 parser=argparse.ArgumentParser()
 parser.add_argument("--version",default="v19")
+parser.add_argument("--thin",action="store_true",help="Use only installed local Polish TTS; omit embedded voice recordings.")
 args=parser.parse_args()
 if not re.fullmatch(r"v[0-9]+(?:[.-][0-9]+)?",args.version): parser.error("Use a version like v2 or v3.")
 root=Path(__file__).parent
@@ -10,8 +11,20 @@ html=(d/'index.html').read_text(encoding='utf-8')
 html=html.replace('<link rel="stylesheet" href="style.css">','<style>\n'+(d/'style.css').read_text(encoding='utf-8')+'\n</style>')
 html=html.replace('<link rel="stylesheet" href="break-game.css">','<style>\n'+(d/'break-game.css').read_text(encoding='utf-8')+'\n</style>')
 html=html.replace('<link rel="stylesheet" href="football-break.css">','<style>\n'+(d/'football-break.css').read_text(encoding='utf-8')+'\n</style>')
+scripts_order=re.findall(r'<script defer src="([^"]+)"></script>',html)
 html=re.sub(r'<script defer src="([^"]+)"></script>', '', html)
-scripts='\n'.join('<script>\n'+(d/name).read_text(encoding='utf-8').replace('</script','<\\/script')+'\n</script>' for name in ['faculty.js','world.js','character-profiles.js','face-material.js','character-head.js','character-body.js','renderer.js','character-gallery.js','player.js','lessons.js','classroom.js','classroom-clock.js','teacher-help.js','sim.js','audio.js','pe-physics.js','activities.js','multiplayer.js','multiplayer-relay.js','frame-policy.js','break-game.js','room-filter.js','football-break.js','main.js'])
-html=html.replace('</body>',scripts+'\n</body>')
+clip_data={}
+if not args.thin and (d/'voices/manifest.json').exists():
+ manifest=json.loads((d/'voices/manifest.json').read_text(encoding='utf-8'))
+ for entry in manifest['files']:
+  rel=entry['path']
+  if not re.fullmatch(r'voices/(?:gosia|darkman|mc_speech)/[0-9a-f]{20}\.mp3',rel): continue
+  clip=(d/rel).read_bytes()
+  if len(clip)!=entry['size'] or hashlib.sha256(clip).hexdigest()!=entry['sha256']:raise ValueError("Invalid voice asset: "+rel)
+  clip_data[rel[len("voices/"):]]=base64.b64encode(clip).decode('ascii')
+voice_embed='<script>window.SchoolNPCClipData='+json.dumps(clip_data,separators=(',',':'))+';</script>\n'
+
+scripts='\n'.join('<script>\n'+(d/name).read_text(encoding='utf-8').replace('</script','<\\/script')+'\n</script>' for name in scripts_order)
+html=html.replace('</body>',voice_embed+scripts+'\n</body>')
 out=root/f'Jutrzenka-Dzien-w-Jutrzence-3D-{args.version}.html';out.write_text(html,encoding='utf-8')
 print(out, out.stat().st_size)

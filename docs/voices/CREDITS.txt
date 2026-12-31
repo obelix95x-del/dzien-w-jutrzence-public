@@ -1,0 +1,14 @@
+Polish fictional game speech — pre-rendered with local Piper TTS 1.9.3
+Original dialogue text created for this game. Synthetic voices are not recordings
+or imitations of real teachers or students. No voice model is distributed.
+Voice models: pl_PL-gosia-medium, pl_PL-darkman-medium, pl_PL-mc_speech-medium.
+Source: https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL
+Piper: https://github.com/OHF-Voice/piper1-gpl (engine only, GPL-3.0).
+Voice recordings sources: OHF-Voice voice-datasets (CC0), https://github.com/OHF-Voice/voice-datasets
+Polish gosia medium uses base hifi_tts_92 medium, reader 92 (Cori Samuel),
+Hi-Fi Multi-Speaker English TTS Dataset (CC BY 4.0), https://www.openslr.org/109/
+https://creativecommons.org/licenses/by/4.0/
+The audio is synthesized from new fictional scripts; not an endorsement.
+Darkman and mc_speech medium use the rdh base, CC0.
+Model cards accompany these synthesized audio assets for documentation.
+See https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md

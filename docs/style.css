@@ -1596,3 +1596,16 @@ form.teacher-help-card input[type=search]:focus-visible{outline:2px solid #09789
 html[data-quality="eco"] #lesson-modal,html[data-quality="eco"] #menu-modal{backdrop-filter:none}
 html[data-quality="eco"] .hud-strip{filter:none}
 @media(max-width:650px){.perf-hud{top:calc(max(var(--gap),env(safe-area-inset-top)) + 84px);font-size:.67rem}.launch-graphics{padding:9px 10px}}
+
+/* V35: captions and a simple opt-in to synthetic spoken school conversations. */
+.launch-voices{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.88rem;font-weight:650;color:#23483c}
+.launch-voices input{accent-color:#296649;width:18px;height:18px}
+.npc-caption{position:absolute;left:50%;bottom:max(100px,calc(env(safe-area-inset-bottom) + 92px));transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100vw - 32px));padding:10px 15px;display:grid;gap:4px;text-align:center;background:#142b25ed;color:#fffdf6;border:1px solid #bdc9b3;border-radius:10px;box-shadow:0 6px 20px #102e2844;font-size:clamp(.86rem,1.3vw,1.04rem);line-height:1.35;pointer-events:none}
+.npc-caption strong{font-size:.77rem;letter-spacing:.025em;color:#ffdfaa}
+.npc-caption span{overflow-wrap:anywhere}
+html[data-quality="eco"] .npc-caption{box-shadow:none}
+@media(max-width:650px){.npc-caption{bottom:max(146px,calc(env(safe-area-inset-bottom) + 138px));max-width:calc(100vw - 24px);}}
+
+.launch-voice-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.launch-voice-row .launch-voices{margin-top:0}
+.launch-voice-row button{padding:7px 10px;font-size:.82rem}

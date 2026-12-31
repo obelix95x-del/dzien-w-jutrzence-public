@@ -31,7 +31,7 @@ function build(api,p={},detail=1){
  const smooth=(t)=>{t=clamp(t,0,1);return t*t*(3-2*t);};
  const yWorld=y=>EYE+(y-EYE)*len + (y<1.53?(1-chin)*(1.53-y):0);
  const emit=(v,n,c,k=0,ao=.98)=>api.put(v,n,c,k,ao,0);
- function quad(v,normals,c,k=0,ao=.98){for(let q of [0,1,2,0,2,3])emit(v[q],normals[q],c,k,ao);}
+ function quad(v,normals,c,k=0,ao=.98){for(let q of [0,1,2,0,2,3])emit(v[q],normals[q],c,typeof k==="function"?k(v[q]):k,ao);}
  // The grid and all conforming clothing/hair overlays query the same horizontal rings.
  // Cache the small fixed lattice, not arbitrary gradient probes or other models.
  const rings=new Map();
@@ -173,6 +173,11 @@ function build(api,p={},detail=1){
  const crease=u=>mY+tilt*u+.0007*Math.cos(2.2*Math.PI*u)-.0004*u*u;
  const upLip=u=> {const z=Math.abs(u);return fullness*(.0029*(1-z*z)+.0020*Math.exp(-(((z-.24)/.17)**2))*(1-z));};
  const downLip=u=>.0043*fullness*Math.pow(Math.max(0,1-u*u),.83);
+ // The lip triangles keep their original material and positions when not
+ // speaking. A compact tag encodes one morph coefficient in the existing
+ // material float, so no additional vertex attributes or per-frame mesh
+ // uploads are required. Corners are anchored exactly at the mouth ends.
+ const mouthTag=(base)=>q=>base+.5*clamp(1-(q[0]/mouthHalf)**2,0,1);
  let seam=[];
  for(let i=0;i<mn;i++){const u=-1+2*i/mn,v=-1+2*(i+1)/mn;
   const edge=(q,hi)=>[q*mouthHalf,crease(q)+(hi?upLip(q):-downLip(q))];
@@ -180,9 +185,18 @@ function build(api,p={},detail=1){
    const pts=[[u*mouthHalf,crease(u)],[v*mouthHalf,crease(v)],edge(v,hi),edge(u,hi)];
    // clockwise/counterclockwise are both drawn; normals stay outward
    const pts3=pts.map((z,j)=>point(...z,j<2?.0017:.0008)),normals=pts.map((z,j)=>{const a=faceNormal(...z);a[1]+=(1-(z[0]/mouthHalf)**2)*(hi?-.22:.19);return norm(a);});
-   quad(pts3,normals,hi?blend(lip,skin,.22):blend(lip,skin,.38),24);
+   quad(pts3,normals,hi?blend(lip,skin,.22):blend(lip,skin,.38),mouthTag(hi?34:35));
   }seam.push([u*mouthHalf,crease(u),.18+.82*(1-u*u)]);
- }seam.push([mouthHalf,crease(1),.18]);strip(seam,.00085,.0027,blend(lip,brow,.18),24);
+ }seam.push([mouthHalf,crease(1),.18]);strip(seam,.00085,.0027,blend(lip,brow,.18),mouthTag(35));
+ // A dark inner-mouth surface is zero-area at rest. The very same vertices
+ // separate into an aperture at speech time; upper/lower lips move with it.
+ const cavity=blend(lip,'#2c1e23',.87);
+ for(let i=0;i<mn;i++){
+  const u=-1+2*i/mn,v=-1+2*(i+1)/mn;
+  const xy=[[u*mouthHalf,crease(u)],[v*mouthHalf,crease(v)]];
+  const q=xy.map(z=>point(...z,.0018)),normals=xy.map(z=>faceNormal(...z));
+  for(const [j,base] of [[0,36],[1,36],[1,37],[0,36],[1,37],[0,37]])emit(q[j],normals[j],cavity,mouthTag(base)(q[j]),.93);
+ }
  // Hair cap varies the hairline, strand direction, volume, parting and shoulder length by style.
  const long=style==='long'||style==='wavy',bob=style==='bob',tied=style==='tied',buzz=style==='buzz',part=style==='sidepart',short=!(long||bob||tied);
  const finish=p.design?.hairFinish||'', fringeDir=p.design?.sweep||(signature(13)<0?-1:1);

@@ -21,20 +21,21 @@ for(const [i,p] of (window.SchoolFaculty?.staff||[]).entries()){
  actors.push({id,kind:'adult',name:p.name,staffName:p.name,role:p.role,subjects:p.subjects,fictional:true,x:0,y:0,z:0,yaw:Math.PI,waypoints:[],floor:0,galleryPreview:true});
 }
 for(let i=0;i<actors.length;i++){const p=actors[i],o=d.createElement("option");o.value=String(i);o.textContent=p.id?.startsWith("apel-uczen-")?"Uczeń w grze "+p.id.slice(-1):(p.name||p.staffName||"Postać "+(i+1));select.appendChild(o);}
-let r=null,canvas=null,raf=0,observer=null,dirty=true,last=0,walking=false,walkStart=0,drag=null,cosmetic=false;
+let r=null,canvas=null,raf=0,observer=null,dirty=true,last=0,walking=false,walkStart=0,drag=null,cosmetic=false, talking=false;
 const allowsCosmetic=()=>!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 function selectedSpecial(p){return !!window.SchoolCharacterProfiles?.get(p)?.special && allowsCosmetic();}
-function changed(){const p=actors[Number(select.value)]||actors[0];role.textContent=p?.role||"Postać fikcyjna";const next=selectedSpecial(p);if(next!==cosmetic){cosmetic=next;r?.setReducedMotion?.(!walking&&!cosmetic);}dirty=true;}
+function changed(){const p=actors[Number(select.value)]||actors[0];role.textContent=p?.role||"Postać fikcyjna";const next=selectedSpecial(p);if(next!==cosmetic){cosmetic=next;r?.setReducedMotion?.(!walking&&!cosmetic&&!talking);}dirty=true;}
 function frame(now){
  if(!r||!dialog.open)return;
- if(dirty||((walking||cosmetic)&&now-last>=50)){
-  const p=actors[Number(select.value)]||actors[0];
+ const p=actors[Number(select.value)]||actors[0], speaking=!!window.SchoolNPCSpeak?.isSpeaking?.(p?.id)&&allowsCosmetic();
+ if(speaking!==talking){talking=speaking;dirty=true;r?.setReducedMotion?.(!walking&&!cosmetic&&!talking);}
+ if(dirty||((walking||cosmetic||talking)&&now-last>=50)){
   const portrait=zoom.value==="portrait", profile=window.SchoolCharacterProfiles?.get(p), h=profile?.height||1.72, extra=Math.max(0,(profile?.build||1)-1.18), camera={x:0,y:portrait?h*.90:h*.52,z:portrait?-(.68+extra*1.35):-Math.max(1.98,h*1.25)-extra*.8,yaw:0,pitch:0,floor:0};
-  try{r.render(camera,[{...p,galleryFinePortrait:portrait&&!walking&&!cosmetic&&!drag,yaw:Math.PI+Number(angle.value)*Math.PI/180,walkPhase:walking?(now-walkStart)*.006:0,walkBlend:walking?.88:0}],now/1000);last=now;dirty=false;}catch(e){error.hidden=false;error.textContent="Nie udało się wyświetlić modelu w galerii.";stop();return;}
+  try{r.render(camera,[{...p,galleryFinePortrait:portrait&&!walking&&!cosmetic&&!drag,speaking:talking,talkAmount:talking?1:0,yaw:Math.PI+Number(angle.value)*Math.PI/180,walkPhase:walking?(now-walkStart)*.006:0,walkBlend:walking?.88:0}],now/1000);last=now;dirty=false;}catch(e){error.hidden=false;error.textContent="Nie udało się wyświetlić modelu w galerii.";stop();return;}
  }
  raf=requestAnimationFrame(frame);
 }
-function stop(){if(raf)cancelAnimationFrame(raf);raf=0;observer?.disconnect();observer=null;r?.dispose?.();r=null;canvas?.remove();canvas=null;drag=null;walking=false;cosmetic=false;if(walk){walk.setAttribute("aria-pressed","false");walk.textContent="Pokaż chód";}}
+function stop(){if(raf)cancelAnimationFrame(raf);raf=0;observer?.disconnect();observer=null;r?.dispose?.();r=null;canvas?.remove();canvas=null;drag=null;walking=false;cosmetic=false;talking=false;window.SchoolNPCSpeak?.stopPreview?.();if(walk){walk.setAttribute("aria-pressed","false");walk.textContent="Pokaż chód";}}
 function open(){
  if(dialog.open)return;
  error.hidden=true;dialog.showModal();changed();
@@ -51,9 +52,9 @@ window.SchoolStaffStudio=Object.freeze({
 trigger.addEventListener("click",()=>{returnFocus=trigger;open();});
 $("gallery-close").addEventListener("click",()=>dialog.close());
 dialog.addEventListener("close",()=>{stop();(returnFocus||trigger).focus({preventScroll:true});returnFocus=trigger;});
-select.addEventListener("change",changed);angle.addEventListener("input",()=>dirty=true);zoom.addEventListener("change",()=>dirty=true);
+select.addEventListener("change",()=>{window.SchoolNPCSpeak?.stopPreview?.();changed();});$("gallery-voice")?.addEventListener("click",()=>{window.SchoolNPCSpeak?.preview?.(actors[Number(select.value)]||actors[0]);dirty=true;});angle.addEventListener("input",()=>dirty=true);zoom.addEventListener("change",()=>dirty=true);
 light?.addEventListener("change",()=>{r?.setDaylight?.(light.value);dirty=true;});
-walk?.addEventListener("click",()=>{walking=!walking;walkStart=performance.now();walk.setAttribute("aria-pressed",String(walking));walk.textContent=walking?"Zatrzymaj chód":"Pokaż chód";r?.setReducedMotion?.(!walking&&!cosmetic);dirty=true;});
+walk?.addEventListener("click",()=>{walking=!walking;walkStart=performance.now();walk.setAttribute("aria-pressed",String(walking));walk.textContent=walking?"Zatrzymaj chód":"Pokaż chód";r?.setReducedMotion?.(!walking&&!cosmetic&&!talking);dirty=true;});
 stage.addEventListener("pointerdown",e=>{if(e.button!==undefined&&e.button!==0)return;drag={id:e.pointerId,x:e.clientX,angle:Number(angle.value)};stage.setPointerCapture?.(e.pointerId);});
 stage.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;let a=drag.angle+(e.clientX-drag.x)*.8;a=((a+180)%360+360)%360-180;angle.value=String(Math.round(a/5)*5);dirty=true;});
 const finishDrag=e=>{if(drag?.id===e.pointerId){drag=null;dirty=true;}};
