@@ -111,6 +111,36 @@ b(0,-.027,44.1,36.8,.055,3.4,'#c8d0bc','floor');b(0,.005,44.1,35.9,.015,2.8,'#df
 for(let x=-16;x<=16;x+=2.2)b(x,.014,44.1,.05,.01,2.75,'#b3c5b3','floor');
 for(const x of [-10.5,0,10.5]){tree(x,46.05,.78);b(x,.03,45.9,1.3,.055,.65,'#82a78e','floor');}
 bench(-4.4,45.3,1.8);bench(4.4,45.3,1.8);
+// Painted timber and a pollinator border in the fictional garden. These sit on existing
+// fixtures and are static art only: no new path, seat, station or obstacle.
+function gardenFinish(part,x,y,z,w,h,d,color,angle=0){
+ b(x,y,z,w,h,d,color);const q=boxes[boxes.length-1];q.gardenArt=part;if(angle)q.rotZ=angle;
+}
+for(const x of [-4.4,4.4]){
+ for(const [i,tone] of ['#ad7856','#bd8a61','#c7956d'].entries())
+  gardenFinish('seat-slat',x,.531,45.3+(i-1)*.164,1.77,.018,.144,tone);
+ for(const dy of [-.064,.064])gardenFinish('back-slat',x,.78+dy,45.459,1.78,.094,.023,'#bd8a61');
+ for(const dx of [-.68,.68])gardenFinish('pin',x+dx,.844,45.44,.038,.038,.02,'#5b635b');
+}
+for(const [bed,x] of [-10.5,0,10.5].entries()){
+ const z=45.9;
+ gardenFinish('soil',x,.079,z,1.23,.063,.57,'#6f594b');
+ for(const side of [-1,1])gardenFinish('clay-rim',x,.105,z+side*.30,1.30,.10,.045,'#c2866c');
+ for(const side of [-1,1])gardenFinish('clay-rim',x+side*.626,.105,z,.048,.10,.56,'#ac705a');
+ for(const [i,dx] of [-.45,-.245,.24,.455].entries()){
+  const xx=x+dx,zz=z+((i+bed)%2===0?-.14:-.015),tip=[.42,.325,.345,.455][i];
+  gardenFinish('stem',xx,(tip+.104)/2,zz,.025,tip-.104,.026,'#517554');
+  gardenFinish('leaf',xx-.033,tip-.117,zz,.082,.14,.045,'#789269',.60);
+  gardenFinish('leaf',xx+.030,tip-.156,zz+.006,.074,.12,.044,'#537955',-.62);
+  if((i+bed)%2===0){
+   gardenFinish('lavender',xx,tip+.018,zz,.068,.145,.070,'#8972a5',i%2?.13:-.09);
+   gardenFinish('lavender-tip',xx,tip+.092,zz,.046,.065,.044,'#b3a0c9');
+  }else{
+   gardenFinish('daisy',xx,tip+.013,zz,.146,.039,.135,'#f8deb4');
+   gardenFinish('pollen',xx,tip+.037,zz,.055,.024,.052,'#d99643');
+  }
+ }
+}
 // Invented mosaic gardens and decorative wall bands, not windows or actual building access.
 for(const side of [-1,1]){
  b(side*13.85,.45,21,.07,.45,42,'#8da99e','wall');
@@ -124,7 +154,19 @@ for(const side of [-1,1]){
  }
 }
 b(0,.52,42.15,27.3,.52,.06,'#91aa9e','wall');b(0,3.39,42.15,27.3,.13,.06,'#96b6aa','wall');
-for(const x of [-9,-3,3,9]){b(x,1.9,42.17,2.64,1.35,.09,'#d6e4dc','wall');for(let i=0;i<5;i++)for(let j=0;j<7;j++)if((i+j)%3!==1)b(x+(j-3)*.32,1.5+i*.19,42.23,.25,.15,.03,['#8ab5a4','#ded0a0','#83a9bf'][(i+j)%3],'wall');}
+// Four hand-painted botanical panels: each same-colour run is a single mesh.
+const gardenTiles=['...ppp...','..ppcpp..','...ppp...','.....g...','.gg..g...','..gg.ggg.','...gggg..','.....g...'];
+for(const [i,x] of [-9,-3,3,9].entries()){
+ b(x,1.9,42.17,2.64,1.35,.09,'#e1e4d0','wall');
+ const pigments={g:['#5f806c','#527b71'][i%2],p:['#b89fbd','#d6997d','#d5ac63','#91abb3'][i],c:'#806246'};
+ for(const [r,row] of gardenTiles.entries()){
+  const pattern=i%2?row.split('').reverse().join(''):row;
+  for(const m of pattern.matchAll(/([gpc])\1*/g)){
+   const n=m[0].length;
+   gardenFinish('botanical-tile',x+(m.index+(n-1)/2-4)*.231,2.425-r*.15,42.231,n*.231-.014,.137,.025,pigments[m[1]]);
+  }
+ }
+}
 room('ogrod-zaciszny','Ogród szkolny (fikcyjny)',0,44.25,39.2,4.5);
 point('ogrod-odpoczynek','rest','Ogród • odpoczynek',0,43.8,1.5,'Fikcyjna zielona strefa przerwy. Odpocznij lub obejdź budynek wirtualną alejką.');
 // Exterior art direction uses an invented blue and cream palette.
@@ -816,26 +858,88 @@ b(rightMid,flatTop-.04,-.40,rightW+.50,.15,.23,roofGray,'roof');
 b(rightEdge-.05,7.99,UZ/2,.12,.87,UZ,facadeCream,'wall');
 b(splitWing+.03,7.99,UZ/2,.12,.87,UZ,facadeCream,'wall');
 b(rightMid,7.99,UZ-.01,rightW,.87,.13,facadeCream,'wall');
-// Left wing: a dark pitched roof in front of the upper wall, with a cream gable.
-// This ornamental roof stays outside the occupied room volume; it does not affect walking.
+// v27: continuous metal roof sheets, folded coping and a projecting cross-gable.
+// Entirely invented decorative geometry. Roof art never registers a collider or a station.
 const leftW=splitWing-leftEdge,leftMid=(leftEdge+splitWing)/2;
-for(let i=0;i<32;i++){
- const t=(i+.5)/32,z=-2.46+t*2.52,y=3.92+t*3.90;
- b(leftMid,y,z,leftW+.36,.18,2.52/32+.04,i%7===0?'#514c4d':roofGray,'roof');
- // A deep, dark roof skin hides the rectangular left frontage from the courtyard.
- b(leftMid,y-.12,z,leftW+.22,.21,2.52/32+.03,roofGray,'roof');
+const metal={slate:'#52616a',deep:'#3e4c57',seam:'#657782',edge:'#424b50',
+             lip:'#899497',soffit:'#a39079',shade:'#393f42',silk:'#788384'};
+function roofArt(part,x,y,z,w,h,d,clr,rx=0,rz=0){
+ b(x,y,z,w,h,d,clr,'roof');
+ const q=boxes.at(-1);q.roofArt=part;if(rx)q.rotX=rx;if(rz)q.rotZ=rz;
 }
-// Flat structural ceiling behind the ornamental gable sits above the real 3D classroom roof.
+// Replace the old 64 horizontal slices with a single pitch. Standing seams run down
+// the slope rather than across it; both render paths use the same rotated box normals.
+const apron={z0:-2.57,z1:.10,y0:3.98,y1:7.80},dz=apron.z1-apron.z0,dy=apron.y1-apron.y0;
+const ang=-Math.atan2(dy,dz),len=Math.hypot(dy,dz);
+const surface=(part,x,w,h,depth,t,col,stand=0)=>{
+ const y=apron.y0+t*dy+stand*Math.cos(ang),z=apron.z0+t*dz+stand*Math.sin(ang);
+ roofArt(part,x,y,z,w,h,depth,col,ang);
+};
+surface('slope',leftMid,leftW+.50,.16,len,.5,metal.slate);
+const panelCount=18;
+for(let i=0;i<panelCount;i++){
+ const x=leftEdge-.21+(i+.5)*(leftW+.42)/panelCount;
+ // Broad tonal variation, only on the sheet top, kept subtle at courtyard distance.
+ surface('pan',x,(leftW+.42)/panelCount-.024,.018,len-.055,.50,
+     ['#505d66','#58646c','#515f68','#53616b'][i%4],.085);
+}
+for(let i=0;i<=panelCount;i++){
+ const x=leftEdge-.21+i*(leftW+.42)/panelCount;
+ surface('standing-seam',x,.048,.069,len+.025,.50,metal.seam,.11);
+}
+roofArt('apron-edge',leftMid,3.966,-2.62,leftW+.53,.18,.18,metal.edge);
+roofArt('apron-lip',leftMid,4.047,-2.71,leftW+.57,.043,.073,metal.lip);
+roofArt('apron-soffit',leftMid,3.883,-2.54,leftW+.43,.043,.24,metal.soffit);
+// Shallow rear slopes close the silhouette from the garden, still below the high wing.
 b(leftMid,7.68,UZ/2,leftW+.22,.20,UZ+.20,roofGray,'roof');
 b(leftEdge+.05,7.48,UZ/2,.11,.44,UZ,facadeCream,'wall');
-b(leftMid,3.98,-2.62,leftW+.42,.18,.20,fasciaDark,'roof');
-// A broad cream triangle and small attic-style windows give the left wing the distinct silhouette.
+for(const side of [-1,1]){
+ const rise=.44,run=leftW/2+.17,len=Math.hypot(rise,run);
+ roofArt('long-wing',leftMid+side*run/2,7.83+rise/2,UZ/2,len,.11,UZ+.26,
+     side<0?metal.deep:metal.slate,0,-side*Math.atan2(rise,run));
+}
+roofArt('long-ridge',leftMid,8.305,UZ/2,.19,.09,UZ+.33,metal.seam);
+// Gable plaster stays below an unbroken sloping bargeboard. The two sloping planes
+// project from the main roof profile, so the dormer reads as a volume, not a flat decal.
 const gL=31.25,gR=42.65,gM=(gL+gR)/2,gW=gR-gL,gBase=3.95,gRise=3.52,N=57;
-for(let i=0;i<N;i++){const x=gL+(i+.5)*gW/N,h=gRise*(1-Math.abs(2*(i+.5)/N-1));if(h>.018)b(x,gBase+h/2,-2.76,gW/N+.012,h,.20,facadeCream,'wall');b(x,gBase+h+.075,-2.62,gW/N+.03,.17,.55,fasciaDark,'roof');}
+for(let i=0;i<N;i++){const x=gL+(i+.5)*gW/N,h=gRise*(1-Math.abs(2*(i+.5)/N-1));if(h>.018)b(x,gBase+h/2,-2.76,gW/N+.012,h,.20,facadeCream,'wall');}
+const gFront=-3.03,gBack=-.07,gRun=gW/2+.19,gTan=gRise/(gW/2),gAngle=Math.atan(gTan),gLen=gRun/Math.cos(gAngle);
+const ridgeY=gBase+gRise+.06;
+for(const side of [-1,1]){
+ const rz=-side*gAngle,x=gM+side*gRun/2,y=ridgeY-gRun*gTan/2;
+ roofArt('gable-plane',x,y,(gFront+gBack)/2,gLen+.038,.10,gBack-gFront,
+         side<0?metal.slate:metal.deep,0,rz);
+ // Paired shadow and hem colors make the eave legible from underneath the overhang.
+ roofArt('gable-soffit',x,y-.068,gFront+.055,gLen+.06,.105,.23,metal.soffit,0,rz);
+ roofArt('bargeboard',x,y+.018,gFront-.018,gLen+.09,.15,.14,metal.edge,0,rz);
+ roofArt('barge-lip',x,y+.094,gFront-.065,gLen+.10,.044,.072,metal.lip,0,rz);
+ const eaveX=gM+side*gRun,eaveY=ridgeY-gRun*gTan;
+ roofArt('gable-return',eaveX,eaveY+.008,(gFront+gBack)/2,.095,.105,gBack-gFront+.045,metal.edge);
+ roofArt('gable-return-lip',eaveX+side*.037,eaveY+.066,(gFront+gBack)/2,.06,.025,gBack-gFront+.064,metal.lip);
+ // Standing seams follow the fall of the cross-roof, joining the ridge to the eave.
+ for(let i=0;i<5;i++){
+  const z=gFront+.32+i*.56;
+  roofArt('gable-seam',x,y+.083,z,gLen,.046,.048,metal.seam,0,rz);
+ }
+}
+roofArt('ridge',gM,ridgeY+.115,(gFront+gBack)/2,.235,.12,gBack-gFront+.15,metal.seam);
 outerPane(gM-.86,5.75,.95,1.04,-2.91);outerPane(gM+.86,5.75,.95,1.04,-2.91);
 b(gM,gBase-.025,-2.78,gW+.14,.12,.24,roofGray,'roof');
-// Decorative low roof return and fascia contrast, without adding doors or locations.
-b(leftEdge+1.5,4.03,-2.4,3.2,.19,.53,roofGray,'roof');
+// Higher wing retains a flat skyline. Pale zinc drip-edge wraps the corners; the
+// smaller folded joints sit proud of the fascia so the edge is legible in side light.
+const outerW=rightW+.64,zNear=-.43,zFar=UZ+.22,zSpan=zFar-zNear;
+for(const zz of [zNear,zFar]){
+ roofArt('parapet',rightMid,flatTop+.115,zz,outerW,.21,.17,metal.edge);
+ roofArt('coping',rightMid,flatTop+.238,zz,outerW+.055,.057,.245,metal.lip);
+ roofArt('underlip',rightMid,flatTop-.014,zz,outerW-.015,.042,.193,metal.soffit);
+ for(let j=1;j<=6;j++)roofArt('fold',rightMid-outerW/2+j*outerW/7,flatTop+.136,zz,
+         .042,.173,.198,metal.silk);
+}
+for(const side of [-1,1]){
+ const xx=rightMid+side*(outerW/2-.078);
+ roofArt('parapet-side',xx,flatTop+.115,(zNear+zFar)/2,.16,.21,zSpan,metal.edge);
+ roofArt('coping-side',xx,flatTop+.238,(zNear+zFar)/2,.239,.057,zSpan,metal.lip);
+}
 for(let i=fB;i<boxes.length;i++)boxes[i].floor=1;for(let i=fS;i<signs.length;i++)signs[i].floor=1;
 // The two storeys share the same visible building. The stair flight joins the halls internally.
 const nB=boxes.length,nC=colliders.length,nS=signs.length;
