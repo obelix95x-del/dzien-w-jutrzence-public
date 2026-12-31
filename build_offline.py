@@ -11,6 +11,7 @@ html=(d/'index.html').read_text(encoding='utf-8')
 html=html.replace('<link rel="stylesheet" href="style.css">','<style>\n'+(d/'style.css').read_text(encoding='utf-8')+'\n</style>')
 html=html.replace('<link rel="stylesheet" href="break-game.css">','<style>\n'+(d/'break-game.css').read_text(encoding='utf-8')+'\n</style>')
 html=html.replace('<link rel="stylesheet" href="football-break.css">','<style>\n'+(d/'football-break.css').read_text(encoding='utf-8')+'\n</style>')
+html=html.replace('<link rel="stylesheet" href="newyear-party.css">','<style>\n'+(d/'newyear-party.css').read_text(encoding='utf-8')+'\n</style>')
 scripts_order=re.findall(r'<script defer src="([^"]+)"></script>',html)
 html=re.sub(r'<script defer src="([^"]+)"></script>', '', html)
 clip_data={}
@@ -23,6 +24,12 @@ if not args.thin and (d/'voices/manifest.json').exists():
   if len(clip)!=entry['size'] or hashlib.sha256(clip).hexdigest()!=entry['sha256']:raise ValueError("Invalid voice asset: "+rel)
   clip_data[rel[len("voices/"):]]=base64.b64encode(clip).decode('ascii')
 voice_embed='<script>window.SchoolNPCClipData='+json.dumps(clip_data,separators=(',',':'))+';</script>\n'
+party_data={}
+if not args.thin:
+ for name in ['disco.mp3','pop.mp3','electro.mp3','speech.mp3','cheer.mp3']:
+  f=d/'party'/name
+  if f.exists():party_data[name]='data:audio/mpeg;base64,'+base64.b64encode(f.read_bytes()).decode('ascii')
+voice_embed+='<script>window.SchoolNewYearAudioData='+json.dumps(party_data,separators=(',',':'))+';</script>\n'
 
 scripts='\n'.join('<script>\n'+(d/name).read_text(encoding='utf-8').replace('</script','<\\/script')+'\n</script>' for name in scripts_order)
 html=html.replace('</body>',voice_embed+scripts+'\n</body>')

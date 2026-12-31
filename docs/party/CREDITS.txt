@@ -1,0 +1,7 @@
+Sylwester z Trójką — trzy autorskie instrumentalne utwory stworzone do tej gry.
+Korytarz disco — disco/funk, 116 BPM, ok. 50 s.
+Północny błysk — dance/pop, 124 BPM, ok. 46 s.
+Trójka odlicza — electro, 132 BPM, ok. 44 s.
+Oryginalna kompozycja i synteza dźwięku, bez zewnętrznych sampli, nagrań, chronionych melodii lub tekstów. Lokalny odtwarzacz nie korzysta z żadnej usługi muzycznej.
+
+Fikcyjna przemowa (ok. 60 sekund) i okrzyk tłumu są oryginalnym tekstem syntetyzowanym lokalnie przy użyciu tych samych trzech ogólnych polskich głosów Piper (zobacz ../voices/CREDITS.txt). To nie nagrania rzeczywistych osób, nie imitacje ich głosów.

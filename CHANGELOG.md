@@ -105,3 +105,10 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 ## v38
 
 - Usunięto lewitującą oprawę oświetleniową nad otwartymi wirtualnymi schodami, zachowując cztery sąsiednie oprawy i schody.
+
+## v39 — 31 grudnia 2026 — Sylwester z Trójką
+- Fikcyjna sala gimnastyczna udekorowana na Nowy Rok: złote 2027, balony, girlandy, konfetti i kula dyskotekowa. Statyczna, ograniczona geometria bez migania, wybuchów, nowych kolizji lub zmienionych dróg.
+- Nowy panel imprezy dostępny z menu startowego, HUD i sali: trzy autorskie instrumentalne utwory taneczne (Korytarz disco, Północny błysk, Trójka odlicza), kolejka, wybór, pauza, głośność, automatyczne przyciszanie przy mowie NPC. Żadnego automatycznego uruchamiania ani zewnętrznej usługi muzycznej.
+- Zegar rzeczywiście odlicza do 00:00 1 stycznia 2027 w Polsce (23:00 UTC 31 grudnia 2026), a po tej chwili wyświetla życzenia; osobna próba 10 sekund i konfetti szanują ograniczenie ruchu. Przycisk prowadzi do fikcyjnej sali z dekoracjami, nie teleportuje ani nie zeruje zapisów.
+- 11 fikcyjnych uczniów (w tym 7 mobilnych) dołącza do parkietu przy aktywnej muzyce; trasy prowadzą do osobnych bezpiecznych punktów. Zmiana utworu zmienia tempo animacji tanecznej bez przestawiania postaci. Po zatrzymaniu muzyki wracają do zwykłego poruszania się.
+- Poprzednie postacie, głosy, trasy, lekcje, multiplayer, zapisy i poziomy grafiki zachowane; pliki audio są lokalne i ładowane na żądanie.

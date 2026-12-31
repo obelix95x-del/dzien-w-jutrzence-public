@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl" data-multiplayer="public" data-release="38">
+<html lang="pl" data-multiplayer="public" data-release="39">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="break-game.css">
 <link rel="stylesheet" href="football-break.css">
-<script defer src="faculty.js"></script><script defer src="world.js"></script><script defer src="character-profiles.js"></script><script defer src="face-material.js"></script><script defer src="character-head.js"></script><script defer src="character-body.js"></script><script defer src="renderer.js"></script><script defer src="character-gallery.js"></script><script defer src="player.js"></script><script defer src="lessons.js"></script><script defer src="classroom.js"></script><script defer src="classroom-clock.js"></script><script defer src="teacher-help.js"></script><script defer src="sim.js"></script><script defer src="audio.js"></script><script defer src="pe-physics.js"></script><script defer src="activities.js"></script><script defer src="multiplayer.js"></script><script defer src="multiplayer-relay.js"></script><script defer src="frame-policy.js"></script><script defer src="break-game.js"></script><script defer src="room-filter.js"></script><script defer src="football-break.js"></script><script defer src="dialogue-content.js"></script><script defer src="dialogue-scene.js"></script><script defer src="npc-voice-clips.js"></script><script defer src="npc-voice.js"></script><script defer src="main.js"></script>
+<link rel="stylesheet" href="newyear-party.css">
+<script defer src="faculty.js"></script><script defer src="world.js"></script><script defer src="newyear-decor.js"></script><script defer src="character-profiles.js"></script><script defer src="face-material.js"></script><script defer src="character-head.js"></script><script defer src="character-body.js"></script><script defer src="renderer.js"></script><script defer src="character-gallery.js"></script><script defer src="player.js"></script><script defer src="lessons.js"></script><script defer src="classroom.js"></script><script defer src="classroom-clock.js"></script><script defer src="teacher-help.js"></script><script defer src="sim.js"></script><script defer src="audio.js"></script><script defer src="pe-physics.js"></script><script defer src="activities.js"></script><script defer src="multiplayer.js"></script><script defer src="multiplayer-relay.js"></script><script defer src="frame-policy.js"></script><script defer src="break-game.js"></script><script defer src="room-filter.js"></script><script defer src="football-break.js"></script><script defer src="dialogue-content.js"></script><script defer src="dialogue-scene.js"></script><script defer src="npc-voice-clips.js"></script><script defer src="npc-voice.js"></script><script defer src="newyear-party.js"></script><script defer src="newyear-announcements.js"></script><script defer src="main.js"></script>
 </head>
 <body>
 <svg class="symbol-set" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -42,6 +43,7 @@
 <button id="free-btn" type="button" class="secondary"><svg class="icon"><use href="#i-compass"/></svg> Swobodne zwiedzanie</button>
 <button id="mp-open" type="button" class="secondary mp-entry" aria-haspopup="dialog"><svg class="icon"><use href="#i-pair"/></svg> Graj ze znajomym · beta</button>
 <button id="character-gallery-btn" type="button" class="secondary"><svg class="icon"><use href="#i-compass"/></svg> Galeria postaci 3D</button>
+<button id="party-launch" type="button" class="secondary party-entry" aria-haspopup="dialog">🎉 Sylwester z Trójką · 2027</button>
 <button id="facade-btn" type="button" class="secondary"><svg class="icon"><use href="#i-compass"/></svg> Zobacz budynek</button>
 </div>
 <div id="launch-graphics" class="launch-graphics" aria-label="Ustawienia grafiki przed grą"></div><div class="launch-voice-row"><label class="launch-voices"><input id="launch-npc-voices" type="checkbox" checked> Głosy postaci po polsku (syntetyczne)</label><button id="launch-voice-test" type="button" class="secondary">Przetestuj głos</button></div>
@@ -109,7 +111,7 @@
 <div id="hud" hidden aria-label="Informacje o grze">
 <div class="hud-strip"><span class="hud-emblem"><svg class="icon"><use href="#i-book"/></svg></span><div class="hud-where"><small><span id="day-label">Dzień 1</span> <span id="floor-label">Parter</span></small><strong id="location-label">Dziedziniec</strong></div><div class="hud-stat"><svg class="icon"><use href="#i-clock"/></svg><span id="time-label">08:00</span></div><div class="hud-points" id="xp-label">0 XP</div><button id="menu-btn" class="hud-menu" type="button" aria-label="Dziennik ucznia" aria-haspopup="dialog"><svg class="icon"><use href="#i-note"/></svg><span>Dziennik</span></button></div>
 <div id="perf-hud" hidden class="perf-hud" aria-label="Licznik klatek"></div><div id="npc-caption" class="npc-caption" role="status" aria-live="polite" hidden><strong id="npc-caption-speaker"></strong><span id="npc-caption-text"></span></div>
-<div class="goal-chip"><svg class="icon"><use href="#i-bell"/></svg><span id="goal-label">Wejdź do szkoły.</span><button hidden id="mp-hud" type="button" aria-haspopup="dialog">Znajomy</button></div>
+<div class="goal-chip"><svg class="icon"><use href="#i-bell"/></svg><span id="goal-label">Wejdź do szkoły.</span><button id="party-open" class="party-entry party-hud" type="button" aria-label="Sylwester z Trójką" aria-haspopup="dialog">🎉 Sylwester</button><button hidden id="mp-hud" type="button" aria-haspopup="dialog">Znajomy</button></div>
 <div class="crosshair" aria-hidden="true"></div>
 </div>
 <div id="interact-hint" hidden><button id="interact-btn" class="interact" type="button"><kbd>E</kbd> <span>Interakcja</span></button></div>

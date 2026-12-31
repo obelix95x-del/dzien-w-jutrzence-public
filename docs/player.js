@@ -558,6 +558,56 @@
     });
     let teachingSubject=null;
     function invalidateNPC(w){w.request++;w.route=[];w.index=1;w.goal=null;w.portal=null;w.crossing=false;w.speedNow=0;w.stuck=0;w.legDistance=0;}
+    // Optional fictional celebration. Pedestrians walk to separate reserved landing
+    // spots using the same obstacle-checked planner; only the animation flag changes
+    // on arrival. No player coordinates, lesson logic or save records are changed.
+    let partyActive=false,partySlots=null,partyBpm=124;
+    const gym=rooms.find(r=>r.id==='ruch')||rooms.find(r=>r.subject==='pe'&&(!r.floor||r.floor===0));
+    const assemblyGuest=(n,i)=>n.kind==='student'&&!walkers[i].dynamic&&String(n.id||'').startsWith('apel-uczen-');
+    function onDanceFloor(p){return !!gym&&(gym.floor??0)===p.floor&&Math.abs(p.x-gym.x)<gym.w/2-.20&&Math.abs(p.z-gym.z)<gym.d/2-.20;}
+    function getPartySlots(){
+      if(partySlots)return partySlots;partySlots=[];if(!gym)return partySlots;
+      const zone=zoneAt(gym.x,gym.z);if(!zone)return partySlots;
+      const unit=1.12,xMax=gym.w/2-.86,zMax=gym.d/2-.86;
+      for(let dx=-Math.floor(xMax/unit)*unit;dx<=xMax;dx+=unit)for(let dz=-Math.floor(zMax/unit)*unit;dz<=zMax;dz+=unit){
+        const q={x:gym.x+dx,z:gym.z+dz};
+        if(zoneAt(q.x,q.z)!==zone||blocked(q.x,q.z,.48))continue;
+        if(npcs.some((n,i)=>!walkers[i].dynamic&&n.floor===zone.id&&Math.hypot(n.x-q.x,n.z-q.z)<1.02))continue;
+        partySlots.push(q);
+      }
+      return partySlots;
+    }
+    function partySlot(p,w,i){
+      const old=w.partyGoal,choices=getPartySlots().filter(q=>{
+        if(old===q)return false;
+        return !walkers.some((other,j)=>j!==i&&other.partyGoal===q)
+          && !npcs.some((other,j)=>j!==i&&other.floor===(gym?.floor??0)&&Math.hypot(other.x-q.x,other.z-q.z)<.62);
+      });
+      if(!choices.length)return old||null;
+      // Keep actors close to the open part of the dance floor and spread arrivals;
+      // the reservation remains even when their route crosses the stair chart.
+      const here=zoneAt(p.x,p.z),there=zoneAt(gym.x,gym.z);
+      choices.sort((a,b)=>{const dist=q=>here===there?Math.hypot(p.x-q.x,p.z-q.z):Math.hypot(gym.x-q.x,gym.z-q.z);return dist(a)-dist(b);});
+      return choices[Math.min(choices.length-1,Math.floor(rnd(w)*Math.min(3,choices.length)))];
+    }
+    function setPartyActive(active,bpm=124){
+      const tempo=[116,124,132].includes(bpm)?bpm:124;
+      active=!!active&&!!gym&&!dead;
+      // Track transitions adjust tempo without reassigning routes or dance slots.
+      if(tempo!==partyBpm){
+        partyBpm=tempo;if(partyActive)for(let i=0;i<npcs.length;i++)if(assemblyGuest(npcs[i],i)||(walkers[i].dynamic&&walkers[i].kind==='student'))npcs[i].danceBpm=tempo;
+      }
+      if(active===partyActive)return 0;partyActive=active;
+      let changed=0;
+      for(let i=0;i<npcs.length;i++){const p=npcs[i],w=walkers[i];
+        if(assemblyGuest(p,i)){p.dancing=partyActive&&onDanceFloor(p);p.danceBpm=partyBpm;changed++;continue;}
+        if(!w.dynamic||w.kind!=='student')continue;
+        if(active){w.normalSpeed=w.speed;w.speed=Math.min(1.2,Math.max(w.speed,.99+(i%4)*.045));w.partyGoal=partySlot(p,w,i);w.partyAttempts=0;}
+        else{w.partyGoal=null;w.partyAttempts=0;if(Number.isFinite(w.normalSpeed))w.speed=w.normalSpeed;w.normalSpeed=null;}
+        p.dancing=false;p.danceBpm=partyBpm;invalidateNPC(w);w.wait=.1+rnd(w)*(active?1.05:2.2);changed++;
+      }
+      return changed;
+    }
     function setTeachingSubject(subject){
       subject=typeof subject==='string'&&subject.length>0&&subject.length<80?subject:null;if(dead||subject===teachingSubject)return 0;teachingSubject=subject;
       let changed=0;
@@ -575,6 +625,13 @@
     }
     function goalKey(p){return Math.round(p.x/1.35)+':'+Math.round(p.z/1.35);}
     function chooseNPCGoal(p,w,i){
+      if(partyActive&&w.kind==='student'){
+        // Retry an obstructed route briefly; switch to another free reserved tile
+        // after repeated failures or when the old spot became occupied.
+        if(!w.partyGoal||(w.partyAttempts||0)>=3){w.partyGoal=partySlot(p,w,i);w.partyAttempts=0;}
+        w.partyAttempts=(w.partyAttempts||0)+1;
+        if(w.partyGoal)return w.partyGoal;
+      }
       const lesson=w.lessonRoute,anchor=lesson?lesson[Math.floor(rnd(w)*lesson.length)]:w.home,zone=zoneAt(anchor.x,anchor.z);
       if(!zone)return null;
       const r=lesson?2.45:w.kind==='teacher'?8.1:w.kind==='staff'?13.5:15.5;
@@ -621,7 +678,7 @@
       }
       for(let count=0;count<walkers.length;count++){
         const i=plannerCursor++%walkers.length,p=npcs[i],w=walkers[i];
-        if(!w.dynamic||w.wait>0||w.route.length>1||w.crossing)continue;
+        if(!w.dynamic||w.wait>0||w.route.length>1||w.crossing||p.dancing)continue;
         if(p.kind==='teacher'&&Math.hypot(p.x-camera.x,p.z-camera.z)<.95&&sameZone(p.x,p.z,camera.x,camera.z))continue;
         w.goal??=chooseNPCGoal(p,w,i);if(!w.goal){w.wait=1.2+3*rnd(w);return;}
         const local=localNPCGoal(p,w);if(!local){invalidateNPC(w);w.wait=6+3*rnd(w);return;}
@@ -632,6 +689,9 @@
     function finishNPCTrip(p,w){
       if(w.portal&&!w.crossing){
         w.crossing=true;w.route=[{x:p.x,z:p.z},{x:w.portal.center,z:w.portal.seam+w.portal.dir*.31}];w.index=1;return;
+      }
+      if(partyActive&&w.kind==='student'&&w.partyGoal===w.goal&&onDanceFloor(p)){
+        p.dancing=true;w.partyAttempts=0;invalidateNPC(w);w.wait=0;w.settled++;return;
       }
       if(w.goal){w.recent.push(goalKey(w.goal));if(w.recent.length>4)w.recent.shift();}
       invalidateNPC(w);w.settled++;w.wait=(w.lessonRoute?7:2.4)+rnd(w)*(w.lessonRoute?14:7.6);
@@ -821,7 +881,7 @@
     }
     function dispose(){if(dead)return;dead=true;clear();unlock();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
     reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C / Ctrl lub X / □',seat:'E / F: usiądź lub wstań',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
-    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
+    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,setPartyActive,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
   }
   global.SchoolPlayer={create};
 })(window);

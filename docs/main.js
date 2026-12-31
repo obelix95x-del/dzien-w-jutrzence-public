@@ -35,6 +35,30 @@ try {const s=JSON.parse(localStorage.getItem("jutrzenkaOptions")||"{}");muted=!!
 function prefs(){try{localStorage.setItem("jutrzenkaOptions",JSON.stringify({muted,soundVolume,ambientSound,voiceAnnouncements,classroomRate,autoAdvance,controls:controlPrefs,quality:qualityPrefs,reducedMotion:motionPrefs,adaptiveResolution:adaptivePrefs,showFPS:fpsPrefs,npcVoices,ambientVoices,voiceVolume,npcSubtitles}));}catch{}}
 const sound=window.SchoolAudio?.create?.();
 let voiceStateCache=null;
+let partySpeechUntil=0,partyCheerStarted=-Infinity,partyAudioAllowed=false,partyWasCheering=false,partyWasSpeaking=false,partyDirector=null;
+const partyAnnouncements=window.SchoolNewYearAnnouncements?.create?.();
+function partySpeechActive(){return performance.now()<partySpeechUntil;}
+function partyCheerActive(){return performance.now()-partyCheerStarted<2400;}
+function partyEventSpeaking(){return partySpeechActive()||partyCheerActive()||!!partyAnnouncements?.status?.().playing;}
+function eventSpeech({demo=false,offsetSec=0}={}){
+ const offset=Math.max(0,Math.min(60,Number(offsetSec)||0));partySpeechUntil=performance.now()+(60-offset)*1000;partyCheerStarted=-Infinity;stopNPCSpeech();
+ partyAnnouncements?.start?.("speech",{offsetSec:offset,allowed:(demo||partyAudioAllowed)&&npcVoices&&!muted&&soundVolume>0&&voiceVolume>0&&!document.hidden,level:soundVolume*voiceVolume});
+}
+function eventCelebrate({demo=false}={}){
+ partySpeechUntil=0;partyCheerStarted=performance.now();stopNPCSpeech();
+ partyAnnouncements?.start?.("cheer",{allowed:(demo||partyAudioAllowed)&&npcVoices&&!muted&&soundVolume>0&&voiceVolume>0&&!document.hidden,level:soundVolume*voiceVolume});
+}
+function updatePartyActors(now){
+ const cheering=now-partyCheerStarted<2400,speech=now<partySpeechUntil,age=Math.max(0,(now-partyCheerStarted)/1000);
+ if(!cheering&&!speech&&!partyWasCheering&&!partyWasSpeaking)return;
+ partyWasCheering=cheering;partyWasSpeaking=speech;
+ const director=partyDirector||(partyDirector=player.npcs.find(n=>n.kind==="teacher"&&/dyrektor/i.test(n.role||"")));
+ for(const a of player.npcs){const participant=a.id==="canteen-worker"||a.kind==="student"||(!a.kind&&/ucze[nń]|uczennic/i.test(a.role||""));
+  if(cheering&&participant){a.celebrating=true;a.celebrateAge=age;}else if(a.celebrating){a.celebrating=false;a.celebrateAge=0;}
+  if(a===director&&speech){a.partySpeech=true;a.speaking=true;a.talkAmount=.87;}else if(a.partySpeech){a.partySpeech=false;a.speaking=false;a.talkAmount=0;}
+ }
+}
+
 const npcVoice=window.SchoolNPCVoice?.create?.({onState:state=>{voiceStateCache=state;refreshVoiceStatus(state);}});
 let dialogueScene=null;
 const narratorActor={id:"school-narrator",kind:"narrator",role:"Narrator"};
@@ -47,7 +71,7 @@ function syncVoiceVolume(){npcVoice?.setVolume?.(muted?0:soundVolume*voiceVolume
 function stopNPCSpeech(){dialogueScene?.stop?.(performance.now());npcVoice?.stop?.();hideNPCCaption();}
 function hideNPCCaption(){const el=$("npc-caption");if(el)el.hidden=true;}
 function speakNPC(text,actor,priority="direct",onEnd,force=false){
- if(!force&&!npcVoices&&priority!=="narration")return false;
+ if(partyEventSpeaking()||(!force&&!npcVoices&&priority!=="narration"))return false;
  if(muted||soundVolume===0||voiceVolume===0||document.hidden)return false;
  if(priority==="direct")npcVoice?.stop?.("direct");else if(priority==="narration")npcVoice?.stop?.("narration");
  return npcVoice?.say?.({text,actor:actor||narratorActor,priority,volume:1,onEnd})||false;
@@ -70,7 +94,7 @@ window.SchoolNPCSpeak=Object.freeze({
 });
 syncVoiceVolume();
 sound?.setMuted(muted);sound?.setVolume(soundVolume);
-function activateSound(){npcVoice?.unlock?.();return sound&&!muted?Promise.resolve(sound.unlock()).catch(()=>false):Promise.resolve(false);}
+function activateSound(){partyAudioAllowed=true;npcVoice?.unlock?.();return sound&&!muted?Promise.resolve(sound.unlock()).catch(()=>false):Promise.resolve(false);}
 document.addEventListener("pointerdown",activateSound,{capture:true,passive:true});
 document.addEventListener("keydown",ev=>{if(!ev.repeat)activateSound();},{capture:true});
 function chime(type){if(!muted&&sound){if(!sound.play(type))activateSound().then(ready=>{if(ready&&!muted)sound.play(type);});}}
@@ -105,7 +129,7 @@ function soundPanel(host){
 }
 let nextAmbientAt=0;
 function ambientTick(now){
- if(!running||modal||galleryOpen()||$("mp-dialog")?.open||document.hidden||muted||!ambientSound||soundVolume===0){nextAmbientAt=now+3500;return;}
+ if(!running||modal||galleryOpen()||party?.isOpen?.()||$("mp-dialog")?.open||document.hidden||muted||!ambientSound||soundVolume===0){nextAmbientAt=now+3500;return;}
  if(now<nextAmbientAt)return;
  const room=currentRoom(),p=player.camera;const outdoors=!room&&floorID()===0&&p.z<0;const kind=outdoors?"ambienceOutdoor":!room||/korytarz|hol|przejście|schody/i.test(room.label)?"ambienceHall":"ambienceClass";
  sound?.play(kind);nextAmbientAt=now+5500+Math.random()*5500;
@@ -116,7 +140,14 @@ let renderer;
 try {renderer=SchoolRenderer.create(canvas,world);}catch(error){console.error(error);toast("Nie udało się uruchomić grafiki 3D.");return;}
 const galleryDialog=$("character-gallery");
 const galleryOpen=()=>!!galleryDialog?.open;
-const canInput=()=>running&&!modal&&!$("mp-dialog")?.open&&!galleryOpen();
+const party=window.SchoolNewYearParty?.create?.({
+ trackTitles:["Korytarz disco","Północny błysk","Trójka odlicza"],onSpeech:eventSpeech,onCelebrate:eventCelebrate,
+ onOpen(){partyAudioAllowed=true;player.clearInput?.();releasePointer();stopNPCSpeech();rendered=false;},
+ onClose(){rendered=false;if(running&&!modal)canvas.focus({preventScroll:true});},
+ onJoin(){if(modal)closeModal();if(!running)go("free");const station=world.interactables.find(p=>p.id==="apel");if(station){selectedTarget=station;updateHUD();toast("Sylwester w sali gimnastycznej. Przytrzymaj G, aby dojść do imprezy.");}}
+});
+function openParty(opener){if(!party)return;party.open(opener);}
+const canInput=()=>running&&!modal&&!$("mp-dialog")?.open&&!galleryOpen()&&!party?.isOpen?.();
 const player=SchoolPlayer.create(canvas,world,{onInteract:interact,onPause:()=>{if(!running)return;if(modal)closeModal();else showMenu();},onToast:toast,canInput});
 player.setSettings?.(controlPrefs);
 dialogueScene=window.SchoolDialogueScene?.create?.({
@@ -557,7 +588,7 @@ function openAssembly(){
  chime("bell");const host=$("lesson-content");host.innerHTML='<div class="eyebrow">ŻYCIE SZKOLNE • APEL</div><h2>Apel szkolny</h2><section class="assembly-card panel"><p>Wirtualne spotkanie uczniów i kadry w sali gimnastycznej. To fikcyjny apel, nie prawdziwe ogłoszenie szkoły.</p><div class="teacher-attribution"><span class="faculty-role">Komunikat symulatora</span><strong>Rozpoczęcie dnia szkolnego</strong></div><div id="assembly-message"></div></section><div id="assembly-actions" class="action-row"></div>';
  const items=[["Dzień dobry, klaso VIII!","Dziś wybierzcie jeden cel nauki. Możecie skorzystać z sal, nauczycieli, pracowni i biblioteki."],["Praca i przerwy","W trakcie zajęć zapisujcie najważniejsze wzory i pojęcia. Podczas przerwy odpocznijcie i przygotujcie się do następnej lekcji."],["Powodzenia!","Uczcie się w swoim tempie, pomagajcie sobie z szacunkiem i korzystajcie z powtórek w dzienniku."]];
  let i=0;
- function render(){const [title,message]=items[i],box=$("assembly-message"),actions=$("assembly-actions");box.replaceChildren();let h=document.createElement("h3");h.textContent=title;let p=document.createElement("p");p.textContent=message;box.append(h,p);actions.replaceChildren();button("Odczytaj komunikat",()=>readLessonText(title+". "+message),"secondary",actions);button(i===items.length-1?"Zakończ apel":"Kolejny komunikat",()=>{stopReading();if(i===items.length-1){closeModal();chime("bell");}else {i++;render();}},"primary",actions);button("Wróć do szkoły",closeModal,"secondary",actions);}
+ function render(){const [title,message]=items[i],box=$("assembly-message"),actions=$("assembly-actions");box.replaceChildren();let h=document.createElement("h3");h.textContent=title;let p=document.createElement("p");p.textContent=message;box.append(h,p);actions.replaceChildren();button("Odczytaj komunikat",()=>readLessonText(title+". "+message),"secondary",actions);button(i===items.length-1?"Zakończ apel":"Kolejny komunikat",()=>{stopReading();if(i===items.length-1){closeModal();chime("bell");}else {i++;render();}},"primary",actions);button("🎉 Sylwester z Trójką",()=>{closeModal();openParty($("party-open"));},"secondary",actions);button("Wróć do szkoły",closeModal,"secondary",actions);}
  render();
 }
 function openToilet(){
@@ -760,28 +791,35 @@ $("start-btn").addEventListener("click",enterSchool);
 $("free-btn").addEventListener("click",()=>go("free"));
 $("facade-btn").addEventListener("click",showFacade);
 $("continue-btn").addEventListener("click",()=>go(sim.state.mode||"school"));
+$("party-launch")?.addEventListener("click",ev=>openParty(ev.currentTarget));
+$("party-open")?.addEventListener("click",ev=>openParty(ev.currentTarget));
 $("menu-btn").addEventListener("click",showMenu);
 $("close-menu").addEventListener("click",closeModal);
 $("close-lesson").addEventListener("click",closeModal);
 $("interact-btn").addEventListener("click",()=>player.interact());
 document.addEventListener("keydown",ev=>{
- if($("character-gallery")?.open)return;
+ if($("character-gallery")?.open||party?.isOpen?.())return;
  if(modal==="lesson"&&quest&&$("answers")&&!quest.answered&&!quest.done&&!ev.repeat&&/^Key[A-D]$/.test(ev.code)&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey){const i=ev.code.charCodeAt(3)-65;const q=activeLesson?.lesson?.questions[quest.q];if(q&&i>=0&&i<q.choices.length){ev.preventDefault();chooseAnswer(i);return;}}
  if(ev.code==="Escape"&&modal&&!ev.defaultPrevented){ev.preventDefault();closeModal();}
  if(ev.code==="Tab"&&modal){const root=$(modal==="menu"?"menu-modal":"lesson-modal");const focusables=[...root.querySelectorAll("button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),summary,[tabindex='0']")].filter(x=>!x.hidden&&x.getClientRects().length);if(focusables.length){const first=focusables[0],last=focusables[focusables.length-1];if(ev.shiftKey&&document.activeElement===first){ev.preventDefault();last.focus()}else if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();first.focus()}}}
 });
 window.addEventListener("resize",()=>{renderer.resize();rendered=false;});
-window.addEventListener("pagehide",()=>{saveProgress();stopNPCSpeech();});
+window.addEventListener("pagehide",()=>{saveProgress();stopNPCSpeech();partyAnnouncements?.stop?.();});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){player.clearInput?.();saveProgress();classroomSession?.clock.pause();stopNPCSpeech();updateClassroomClock();}last=performance.now();fpsSampleStart=null;fpsFrames=0;framePolicy.reset();rendered=false;});
 let renderRetry=0,renderErrors=0;
+let partyDanceActive=false,partyDanceCheckAt=0,partyDanceBpm=124;
 function loop(now){
  try{
   // Preserve real walking time down to 10 FPS; large stalls are bounded, never replayed.
   const dt=Math.min(.10,Math.max(0,(now-last)/1000));last=now;
-  const studio=galleryOpen(),paused=!!modal||meeting.isOpen()||studio;
+  const studio=galleryOpen(),paused=!!modal||meeting.isOpen()||studio||!!party?.isOpen?.();
+  partyAnnouncements?.update?.({muted,volume:soundVolume*voiceVolume,hidden:document.hidden});
+  party?.update?.({now,active:running,muted,masterVolume:soundVolume,speaking:!!voiceStateCache?.speaking||partyEventSpeaking(),hidden:document.hidden,reducedMotion:player.getReducedMotion?.().effective});
+  if(now>=partyDanceCheckAt){partyDanceCheckAt=now+200;const st=party?.status?.(),active=!!(running&&!document.hidden&&st?.wants),bpm=[116,124,132][st?.track]||124;if(active!==partyDanceActive||bpm!==partyDanceBpm){partyDanceActive=active;partyDanceBpm=bpm;player.setPartyActive?.(active,bpm);}}
   if(!running||document.hidden||paused){fpsSampleStart=null;fpsFrames=0;}
   if(!document.hidden){player.update(dt,canInput());updateSteps();ambientTick(now);meeting.tick(now,dt);}
-  const speakingForeground=voiceStateCache?.speaking&&voiceStateCache.priority!=="ambient";
+  updatePartyActors(now);
+  const speakingForeground=partyEventSpeaking()||(voiceStateCache?.speaking&&voiceStateCache.priority!=="ambient");
   dialogueScene?.update?.({now,active:running&&!document.hidden&&!studio&&!paused&&!speakingForeground&&ambientVoices&&(npcVoices||npcSubtitles)&&(npcSubtitles||(!muted&&soundVolume>0&&voiceVolume>0)),player:player.camera,actors:player.npcs,phase:phase(),world});
   if(framePolicy.shouldRender(now,{running,hidden:document.hidden||studio,paused,quality:qualityPrefs,dirty:!rendered})&&now>=renderRetry){
    try{renderer.render(player.camera,dialogueScene?.decorate?.(meeting.actors(),now)||meeting.actors(),now/1000);rendered=true;renderErrors=0;if(!paused)sampleFPS(now);}

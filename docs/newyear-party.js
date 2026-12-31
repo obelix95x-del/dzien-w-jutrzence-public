@@ -1,0 +1,248 @@
+/* Local fictional New Year's celebration. No automatic playback, remote calls,
+   wall-clock alteration, notifications, or game-world changes. */
+(function(root){
+'use strict';
+const TARGET=Date.UTC(2026,11,31,23,0,0); // 00:00 on 1 January 2027, Europe/Warsaw (CET)
+const TRACKS=Object.freeze([
+ Object.freeze({file:'disco.mp3',label:'Korytarz disco',genre:'Disco · 116 BPM'}),
+ Object.freeze({file:'pop.mp3',label:'Północny błysk',genre:'Pop · 124 BPM'}),
+ Object.freeze({file:'electro.mp3',label:'Trójka odlicza',genre:'Electro · 132 BPM'})
+]);
+const clamp=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
+function split(seconds){
+ const t=Math.max(0,Math.ceil(seconds));
+ return [Math.floor(t/86400),Math.floor(t/3600)%24,Math.floor(t/60)%60,t%60];
+}
+function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wallNow=()=>Date.now(),onOpen,onClose,onJoin,onCelebrate,onSpeech,trackTitles}={}){
+ let dialog=null,ui=null,audio=null,loadedFile=null,track=0,wants=false,playing=false,disposed=false,opener=null,joining=false;
+ let master=1,muted=false,speaking=false,hidden=false,reduced=false,own=.58,gain=0,stamp=null,nonce=0;
+ let remaining=null,afterMidnight=false,celebrated=false,lastWall=null,pendingMidnight=false,demoEnd=null,demoLeft=null,confettiEnd=0,lastPaint=-1,status='';
+ let celebration=null,celebrationFX=null,celebrationTitle=null,celebrationMode=null,celebrationUntil=0,gameActive=false;
+ let speechFired=false,speechNotice=null,speechVisible=false,demoType=null;
+ const listeners=[];
+ function on(el,key,fn){if(!el?.addEventListener)return;el.addEventListener(key,fn);listeners.push(()=>el.removeEventListener?.(key,fn));}
+ function el(tag,props={},...children){
+   const node=doc.createElement(tag);for(const [k,v] of Object.entries(props)){if(k==='text')node.textContent=v;else if(k==='class')node.className=v;else if(k==='hidden')node.hidden=v;else if(k==='value')node.value=v;else node.setAttribute(k,String(v));}
+   if(children.length)node.append(...children);return node;
+ }
+ const button=text=>el('button',{text,type:'button'});
+ const currentLabel=()=>typeof trackTitles?.[track]==='string'&&trackTitles[track].trim()?trackTitles[track].trim().slice(0,70):TRACKS[track].label;
+ function source(file){
+  // Optional offline build substitution. Do not accept arbitrary external URLs.
+  const data=root.SchoolNewYearAudioData?.[file]||root.SchoolNewYearAudioData?.['party/'+file];
+  if(typeof data==='string'){
+   if(/^data:audio\/(?:mpeg|mp3);base64,[A-Za-z0-9+/=\r\n]+$/i.test(data))return data;
+   if(/^[A-Za-z0-9+/=\r\n]+$/.test(data)&&data.length>128)return 'data:audio/mpeg;base64,'+data;
+  }
+  return 'party/'+file;
+ }
+ function note(text){if(status===text)return;status=text;if(ui)ui.status.textContent=text;}
+ function buttons(){
+  if(!ui)return;ui.play.textContent=wants?'Pauza':'Odtwórz';ui.play.setAttribute('aria-pressed',String(wants));
+  ui.now.textContent=currentLabel()+' · '+TRACKS[track].genre;ui.select.value=String(track);
+  ui.badge.textContent=wants?(muted||master===0?'Muzyka wyciszona':speaking?'Muzyka ciszej, aby było słychać rozmowę':playing?'Muzyka gra':'Uruchamianie muzyki…'):'Muzyka zatrzymana';
+ }
+ function targetGain(){return wants&&!muted&&!hidden?own*master*(speaking?.22:1):0;}
+ function applyVolume(immediate=false,dt=0){
+  if(!audio)return;
+  audio.muted=muted||hidden||master===0;
+  const target=targetGain();
+  gain=immediate?target:gain+(target-gain)*(1-Math.exp(-Math.max(0,dt)/(speaking?125:230)));
+  if(Math.abs(gain-target)<.0008)gain=target;
+  audio.volume=clamp(gain);
+ }
+ function halt(message='Muzyka zatrzymana.'){
+  nonce++;wants=playing=false;gain=0;
+  if(audio){try{audio.pause();audio.volume=0;}catch{}}
+  note(message);buttons();
+ }
+ function ensure(){
+  if(audio)return true;
+  try{
+   audio=audioFactory();if(!audio||typeof audio.play!=='function')throw new Error('Unsupported audio');
+   audio.preload='none';audio.loop=false;audio.volume=0;audio.muted=muted||hidden||master===0;
+   on(audio,'ended',()=>{if(wants&&!hidden)changeTrack((track+1)%TRACKS.length,true);});
+   on(audio,'error',()=>{if(wants)halt('Nie udało się odtworzyć utworu. Wybierz inny i spróbuj ponownie.');});
+   on(audio,'playing',()=>{if(wants){playing=true;buttons();}});
+   return true;
+  }catch{audio=null;note('Odtwarzanie muzyki nie jest dostępne w tej przeglądarce.');return false;}
+ }
+ function play(reload=false){
+  if(disposed||hidden||!ensure())return false;
+  if(muted||master===0){note('Uwaga: dźwięk gry jest wyciszony. Włącz go w ustawieniach gry, aby usłyszeć muzykę.');}
+  const id=++nonce;
+  try{
+   if(reload||loadedFile!==TRACKS[track].file){audio.pause();audio.src=source(TRACKS[track].file);loadedFile=TRACKS[track].file;audio.currentTime=0;}
+   wants=true;playing=false;gain=0;audio.volume=0;applyVolume(false,0);buttons();
+   if(!muted&&master>0)note('Włączono muzykę. Możesz zamknąć okno i grać dalej.');
+   const result=audio.play();if(result&&typeof result.then==='function')result.then(()=>{if(id===nonce&&wants){playing=true;buttons();}}).catch(()=>{if(id===nonce)halt('Przeglądarka nie uruchomiła muzyki. Kliknij Odtwórz ponownie.');});
+   else{playing=true;buttons();}
+   return true;
+  }catch{halt('Nie udało się uruchomić muzyki.');return false;}
+ }
+ function changeTrack(i,resume=wants){
+  if(!Number.isInteger(i)||i<0||i>=TRACKS.length)return;
+  if(i===track&&!resume){buttons();return;}
+  track=i;nonce++;if(audio){try{audio.pause();}catch{}}
+  if(resume)play(true);else{wants=playing=false;note('Wybrano utwór. Kliknij Odtwórz.');buttons();}
+ }
+ function confetti(now){
+  if(!ui||!dialog.open||reduced||root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
+  const host=ui.confetti;host.replaceChildren();
+  for(let i=0;i<20;i++){const bit=el('span',{'aria-hidden':'true'});bit.style.setProperty('--x',((i*37)%95)+'%');bit.style.setProperty('--delay',((i*19)%1100)+'ms');bit.style.setProperty('--spin',(110+(i%6)*53)+'deg');bit.style.setProperty('--tone',['#f2cd72','#ffdfa0','#a4dbd2','#e1b4e3','#e9dede'][i%5]);host.append(bit);}
+  confettiEnd=now+4300;
+ }
+ function hideCelebration(){if(celebration)celebration.hidden=true;celebrationFX?.replaceChildren();celebrationUntil=0;}
+ function celebrationHost(){
+  if(celebration)return;
+  celebration=el('aside',{id:'party-cheer-overlay',class:'party-cheer-overlay',hidden:true,'aria-label':'Powitanie Nowego Roku'});
+  celebrationFX=el('div',{class:'party-fireworks','aria-hidden':'true'});
+  celebrationMode=el('p',{class:'party-celebration-mode'});
+  celebrationTitle=el('strong',{class:'party-celebration-title',text:'Pan Marek rozpoczyna pokaz!'});
+  const dismiss=button('Zamknij pokaz');dismiss.className='party-celebration-dismiss';
+  celebration.append(celebrationFX,el('div',{class:'party-celebration-card',role:'status','aria-live':'polite'},celebrationMode,celebrationTitle,el('span',{class:'party-celebration-year',text:'2027'}),el('strong',{class:'party-celebration-cheer',text:'SIUUUU!'}),el('p',{text:'Wszyscy razem! Szczęśliwego Nowego Roku!'}),dismiss));
+  on(dismiss,'click',hideCelebration);
+  on(dismiss,'keydown',e=>{if(e.code==='Space'||e.code==='Enter'||e.code==='NumpadEnter')e.stopPropagation?.();});
+ }
+ function displayFireworks(now){
+  celebrationFX.replaceChildren();if(reduced||root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){celebrationFX.className='party-fireworks static';for(let i=0;i<12;i++){const star=el('span',{class:'party-static-star',text:'✦'});star.style.setProperty('--left',((i*37)%93+3)+'%');star.style.setProperty('--top',((i*23)%85+4)+'%');celebrationFX.append(star);}return;}
+  celebrationFX.className='party-fireworks';
+  const colors=['#ffd67d','#9de1d6','#e1c4f4','#f8e4ae'];
+  for(let burst=0;burst<4;burst++)for(let i=0;i<10;i++){
+    const a=2*Math.PI*i/10,ray=el('span',{class:'party-spark'});
+    ray.style.setProperty('--left',[14,84,25,76][burst]+'%');ray.style.setProperty('--top',[20,24,76,80][burst]+'%');
+    ray.style.setProperty('--dx',Math.round(Math.cos(a)*(72+burst*11))+'px');ray.style.setProperty('--dy',Math.round(Math.sin(a)*(56+burst*8))+'px');
+    ray.style.setProperty('--delay',burst*520+'ms');ray.style.setProperty('--tone',colors[burst]);celebrationFX.append(ray);
+  }
+  for(let i=0;i<12;i++){const bit=el('span',{class:'party-sprinkle'});bit.style.setProperty('--left',((i*37)%95)+'%');bit.style.setProperty('--delay',((i*19)%1100)+'ms');bit.style.setProperty('--tone',colors[i%4]);celebrationFX.append(bit);}
+ }
+ function showCelebration(demo,now,real){
+  if(!doc?.body||hidden||doc.hidden)return;
+  celebrationHost();(dialog?.open?dialog:doc.body).append(celebration);
+  celebration.className='party-cheer-overlay'+(dialog?.open?' in-party-dialog':'');
+  celebrationMode.textContent=demo?'PRÓBA · pokaz cyfrowy':'PÓŁNOC W POLSCE · pokaz cyfrowy';
+  celebration.hidden=false;celebrationUntil=now+9000;
+  displayFireworks(now);
+  // Parent owns opt-in audio and game choreography. This module never starts
+  // new audio in response to a wall-clock event.
+  onCelebrate?.({demo:!!demo,at:real});
+ }
+ function showSpeechNotice(mode){
+  if(!mode){if(speechNotice)speechNotice.hidden=true;speechVisible=false;return;}
+  if(!speechNotice){speechNotice=el('aside',{id:'party-speech-notice',class:'party-speech-notice',role:'status'});}
+  if(speechVisible!==mode){speechNotice.textContent=mode==='real'?'Przemowa dyrektora w grze do północy':'Próba · fikcyjna przemowa dyrektora w grze';speechVisible=mode;}
+  const parent=dialog?.open?dialog:doc.body;if(speechNotice.parentNode!==parent)parent.append(speechNotice);
+  speechNotice.className='party-speech-notice'+(dialog?.open?' in-party-dialog':'');speechNotice.hidden=false;
+ }
+ function startDemo(type){
+  const real=wallNow();
+  if(real>=TARGET-60000&&real<TARGET){if(ui)ui.demo.textContent='Teraz trwa prawdziwe odliczanie. Próbę uruchom po północy.';return;}
+  demoType=type;demoEnd=(stamp??0)+(type==='speech'?60000:10000);demoLeft=null;
+  ui.tryDemo.textContent='Uruchom próbę 10 s od nowa';ui.fullDemo.textContent='Próba: przemowa + pokaz (60 s)';
+  if(type==='speech'){showSpeechNotice('demo');onSpeech?.({demo:true,at:real,offsetSec:0});}
+  renderClock(real,stamp??0);
+ }
+ function renderClock(real=wallNow(),now=stamp??0){
+  if(!Number.isFinite(real))return;
+  const seconds=Math.max(0,Math.ceil((TARGET-real)/1000));
+  const crossed=lastWall!==null&&lastWall<TARGET&&real>=TARGET;lastWall=real;
+  if(crossed&&!celebrated&&real-TARGET<=60000&&(gameActive||wants||dialog?.open))pendingMidnight=true;
+  if(seconds!==remaining){
+   remaining=seconds;afterMidnight=seconds===0;
+   if(ui){const v=split(seconds);ui.digits.forEach((digit,i)=>{digit.textContent=String(v[i]).padStart(2,'0');});ui.congrats.hidden=!afterMidnight;ui.before.hidden=afterMidnight;}
+  }
+  const eligible=!hidden&&!doc?.hidden&&(gameActive||wants||dialog?.open);
+  const lastMinute=real>=TARGET-60000&&real<TARGET;
+  if(lastMinute&&eligible){
+   if(!speechFired){
+    speechFired=true;
+    if(demoEnd!==null){demoEnd=null;demoType=null;demoLeft=null;if(ui)ui.demo.textContent='Próba ustąpiła prawdziwej przemowie przed północą.';}
+    onSpeech?.({demo:false,at:real,offsetSec:Math.max(0,Math.min(59.999,(real-(TARGET-60000))/1000))});
+   }
+   showSpeechNotice('real');
+  }else if(demoEnd!==null&&demoType==='speech'&&!hidden&&!doc?.hidden){showSpeechNotice('demo');}
+  else showSpeechNotice(null);
+  if(pendingMidnight&&!celebrated){
+   if(real-TARGET>60000){pendingMidnight=false;celebrated=true;}
+   else if(!hidden&&!doc?.hidden&&(gameActive||wants||dialog?.open)){pendingMidnight=false;celebrated=true;showCelebration(false,now,real);}
+  }
+  if(ui&&demoEnd!==null){
+   const n=Math.max(0,Math.ceil((demoEnd-now)/1000));
+   if(n!==demoLeft){demoLeft=n;ui.demo.textContent=n?(demoType==='speech'?'Próba przemowy: ':'Próba pokazu: ')+n+' s':'Próba zakończona! Tak wyglądałoby powitanie roku.';}
+   if(n===0){demoEnd=null;demoType=null;ui.tryDemo.textContent='Powtórz próbę 10 s';ui.fullDemo.textContent='Powtórz przemowę i pokaz (60 s)';showSpeechNotice(null);showCelebration(true,now,real);}
+  }
+  if(ui&&confettiEnd&&now>=confettiEnd){ui.confetti.replaceChildren();confettiEnd=0;}
+  if(celebrationUntil&&now>=celebrationUntil)hideCelebration();
+ }
+ function build(){
+  if(dialog)return;
+  dialog=el('dialog',{class:'school-party',id:'school-newyear-party','aria-labelledby':'school-party-title'});
+  const header=el('header',{class:'party-head'},el('div',{},el('p',{class:'party-eyebrow',text:'FIKCYJNA SZKOŁA · WIECZÓR SYLWESTROWY'}),el('h2',{id:'school-party-title',text:'Sylwester z Trójką ✦'})));
+  const close=button('Zamknij');close.className='party-close';close.setAttribute('aria-label','Zamknij panel sylwestrowy');header.append(close);
+  const digits=[],blocks=el('div',{class:'party-count','aria-label':'Czas do północy według zegara urządzenia'});
+  for(const name of ['dni','godziny','minuty','sekundy']){const d=el('strong',{text:'00'});digits.push(d);blocks.append(el('div',{},d,el('small',{text:name})));}
+  const before=el('p',{class:'party-hint',text:'Odliczanie do 1 stycznia 2027, godz. 00:00 w Polsce (Europe/Warsaw). Opiera się na zegarze twojego urządzenia.'});
+  const congrats=el('div',{class:'party-congrats',hidden:true},el('strong',{text:'Szczęśliwego Nowego Roku 2027!'}),el('span',{text:'Niech to będzie dobry rok, pełen pomysłów, nauki i zabawy.'}));
+  const tryDemo=button('Próba odliczania · 10 s'),fullDemo=button('Próba: przemowa + pokaz (60 s)'),demo=el('p',{class:'party-demo',text:'Próba jest osobną zabawą, nie zmienia prawdziwego odliczania.'});
+  const select=el('select',{id:'party-track','aria-label':'Wybór muzyki'});
+  TRACKS.forEach((t,i)=>{const label=typeof trackTitles?.[i]==='string'&&trackTitles[i].trim()?trackTitles[i].trim().slice(0,70):t.label;select.append(el('option',{value:String(i),text:label+' · '+t.genre}));});
+  const nowText=el('p',{class:'party-track-name'}),badge=el('p',{class:'party-play-status'}),playButton=button('Odtwórz'),next=button('Następny utwór');
+  playButton.className='party-primary';playButton.setAttribute('aria-pressed','false');
+  const volume=el('input',{type:'range',min:'0',max:'100',step:'1',value:String(Math.round(own*100)),'aria-label':'Głośność muzyki'}),vol=el('output',{text:Math.round(own*100)+'%'});
+  const statusEl=el('p',{class:'party-status',role:'status','aria-live':'polite',text:'Muzyka odtwarzana wyłącznie po kliknięciu.'});
+  const controls=el('section',{class:'party-section'},el('h3',{text:'Muzyka na imprezę'}),nowText,select,el('div',{class:'party-actions'},playButton,next),el('label',{class:'party-volume'},el('span',{text:'Głośność'}),volume,vol),badge,statusEl);
+  const countdown=el('section',{class:'party-section party-midnight'},el('h3',{text:'Prawdziwe odliczanie do północy'}),blocks,before,congrats,el('div',{class:'party-actions'},tryDemo,fullDemo),demo);
+  const footer=el('footer',{class:'party-foot'},el('p',{text:'Utwory instrumentalne stworzone do gry. Muzyka przycisza się podczas rozmów postaci i szanuje wyciszenie gry.'}));
+  if(typeof onJoin==='function'){const join=button('Idź na imprezę');join.className='party-primary';footer.append(join);on(join,'click',()=>{joining=true;closeParty();onJoin();});}
+  const confettiEl=el('div',{class:'party-confetti','aria-hidden':'true'});
+  dialog.append(header,el('div',{class:'party-body'},countdown,controls),footer,confettiEl);doc.body.append(dialog);
+  ui={digits,before,congrats,tryDemo,fullDemo,demo,select,now:nowText,play:playButton,badge,status:statusEl,confetti:confettiEl};
+  on(close,'click',closeParty);
+  on(dialog,'close',closed);
+  on(select,'change',()=>changeTrack(Number(select.value)));
+  on(next,'click',()=>changeTrack((track+1)%TRACKS.length));
+  on(playButton,'click',()=>{if(wants)halt();else play();});
+  on(volume,'input',()=>{own=clamp(Number(volume.value)/100);vol.textContent=Math.round(own*100)+'%';});
+  on(tryDemo,'click',()=>startDemo('quick'));
+  on(fullDemo,'click',()=>startDemo('speech'));
+  on(doc,'visibilitychange',()=>{if(doc.hidden)halt('Zakładka została ukryta. Kliknij Odtwórz, aby wznowić.');});
+  on(root,'pagehide',()=>halt('Muzyka zatrzymana.'));
+  buttons();
+ }
+ function closed(){
+  if(ui){ui.confetti.replaceChildren();confettiEnd=0;}
+  if(celebration&&!celebration.hidden){doc.body.append(celebration);celebration.className='party-cheer-overlay';}
+  if(speechNotice&&!speechNotice.hidden){doc.body.append(speechNotice);speechNotice.className='party-speech-notice';}
+  if(demoEnd===null&&ui){demoLeft=null;ui.demo.textContent='Próba jest osobną zabawą, nie zmienia prawdziwego odliczania.';ui.tryDemo.textContent='Próba odliczania · 10 s';ui.fullDemo.textContent='Próba: przemowa + pokaz (60 s)';}
+  const el=opener,join=joining;opener=null;joining=false;onClose?.();if(!join)el?.focus?.({preventScroll:true});
+ }
+ function closeParty(){if(dialog?.open)dialog.close();}
+ function open(from){
+  if(disposed||!doc?.body)return false;
+  build();if(dialog.open)return true;opener=from||doc.activeElement;
+  dialog.showModal();onOpen?.();if(celebration&&!celebration.hidden){dialog.append(celebration);celebration.className='party-cheer-overlay in-party-dialog';}remaining=null;renderClock();buttons();return true;
+ }
+ function update({now,active:inGame=false,muted:mute=false,masterVolume=1,speaking:voice=false,hidden:away=false,reducedMotion=false}={}){
+  if(disposed)return;
+  const changed=muted!==!!mute||master!==clamp(masterVolume)||speaking!==!!voice;
+  const motionChanged=reduced!==!!reducedMotion;gameActive=!!inGame;
+  muted=!!mute;master=clamp(masterVolume);speaking=!!voice;reduced=!!reducedMotion;
+  if(away&&!hidden&&wants)halt('Zakładka została ukryta. Kliknij Odtwórz, aby wznowić.');
+  hidden=!!away;
+  if(!Number.isFinite(now))return;
+  const dt=stamp===null?0:Math.min(250,Math.max(0,now-stamp));stamp=now;
+  if(audio&&(gain>0||wants||changed))applyVolume(false,dt);
+  if(dialog?.open&&changed)buttons();
+  if(reduced&&confettiEnd){ui?.confetti.replaceChildren();confettiEnd=0;}
+  if(motionChanged&&reduced&&celebrationUntil)displayFireworks(now);
+  // Track actual midnight even when the party dialog is closed. Time is sampled
+  // rather than recalculated per frame; no late startup show or repeated midnight.
+  const interval=gameActive||wants||dialog?.open||celebrationUntil||demoEnd!==null?150:750;
+  if(now-lastPaint>=interval||lastPaint<0){lastPaint=now;renderClock(wallNow(),now);}
+ }
+ function dispose(){if(disposed)return;disposed=true;halt();closeParty();if(audio){audio.removeAttribute?.('src');try{audio.load?.();}catch{}}hideCelebration();while(listeners.length)listeners.pop()();celebration?.remove();speechNotice?.remove();dialog?.remove();dialog=ui=audio=celebration=null;}
+ return Object.freeze({open,isOpen:()=>!!dialog?.open,update,dispose,status:()=>({track,wants,playing,muted,volume:gain,remaining,afterMidnight,celebrating:!!celebrationUntil,demoRemaining:demoEnd===null?null:demoLeft})});
+}
+const api=Object.freeze({create,TARGET,TRACKS,split});root.SchoolNewYearParty=api;
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window==='undefined'?globalThis:window);

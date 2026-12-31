@@ -1,0 +1,64 @@
+/* Scoped, no change to the existing game HUD or quality settings. */
+.school-party{color:#f5f2e7;background:linear-gradient(145deg,#17263e,#1f3548 58%,#253f42);border:1px solid #dcbf80;border-radius:20px;box-shadow:0 22px 80px #06141a9c;max-width:min(780px,calc(100vw - 24px));width:100%;max-height:calc(100dvh - 26px);padding:clamp(16px,3vw,30px);box-sizing:border-box;overflow:auto;line-height:1.55}
+.school-party::backdrop{background:#0b1528aa}
+.school-party .party-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:22px}
+.school-party .party-eyebrow{font-size:.66rem;letter-spacing:.13em;color:#e3c88b;font-weight:800;margin:0 0 6px}
+.school-party h2{color:#fff7d9;font-size:clamp(1.65rem,5vw,2.7rem);line-height:1.08;margin:0;letter-spacing:-.04em}
+.school-party h3{margin:0 0 12px;color:#ffdf91;font-size:1.05rem}
+.school-party p{margin:8px 0}
+.school-party .party-body{display:grid;grid-template-columns:1fr .95fr;gap:15px}
+.school-party .party-section{background:#f5f5ec0a;border:1px solid #f4e3c032;border-radius:15px;padding:clamp(12px,2vw,20px)}
+.school-party .party-count{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.school-party .party-count>div{background:#101f36;color:#fff4ce;text-align:center;border-radius:9px;padding:12px 4px 8px;min-width:0}
+.school-party .party-count strong{display:block;font-variant-numeric:tabular-nums;font-size:clamp(1.2rem,4vw,2rem);line-height:1.1;overflow-wrap:anywhere}
+.school-party .party-count small{display:block;font-size:.7rem;margin-top:5px;color:#bad7d4}
+.school-party .party-hint,.school-party .party-demo,.school-party .party-status,.school-party .party-foot p{color:#d2dfdf;font-size:.82rem}
+.school-party .party-track-name{font-weight:700;color:#fff6d8}
+.school-party .party-play-status{font-size:.78rem;color:#c4e6d9}
+.school-party button,.school-party select{box-sizing:border-box;min-height:44px;background:#23394e;color:#f8f6e8;border:1px solid #aeb8bf;border-radius:10px;padding:8px 12px;font:inherit;line-height:1.3}
+.school-party select{width:100%;margin-bottom:13px;font-size:.9rem}
+.school-party button{cursor:pointer;font-size:.86rem;font-weight:700}
+.school-party button:focus-visible,.school-party select:focus-visible,.school-party input:focus-visible{outline:2px solid #f4d276;outline-offset:3px}
+.school-party button:hover{background:#334e61}
+.school-party button.party-primary{background:#f0cb77;color:#1b2b34;border-color:#f9dd98}
+.school-party button.party-primary:hover{background:#ffe5a0}
+.school-party .party-close{flex-shrink:0}
+.school-party .party-actions{display:flex;gap:8px;flex-wrap:wrap}
+.school-party .party-volume{display:grid;grid-template-columns:auto minmax(0,1fr) 44px;align-items:center;gap:8px;margin:12px 0;font-size:.83rem}
+.school-party input[type=range]{width:100%;min-width:0;accent-color:#e9c975}
+.school-party .party-volume output{text-align:right;font-variant-numeric:tabular-nums}
+.school-party .party-congrats{border:1px solid #dcbc73;background:#eee3a719;padding:12px;border-radius:10px;margin:10px 0}
+.school-party .party-congrats strong,.school-party .party-congrats span{display:block}
+.school-party .party-congrats strong{color:#ffdc91}
+.school-party .party-foot{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:12px}
+.school-party .party-foot button{flex-shrink:0}
+.school-party .party-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit}
+.school-party .party-confetti span{position:absolute;left:var(--x);top:-14px;width:7px;height:13px;background:var(--tone);border-radius:1px;opacity:.85;animation:party-confetti-fall 2.8s var(--delay) ease-in forwards}
+@keyframes party-confetti-fall{0%{transform:translateY(0) rotate(0deg)}100%{transform:translateY(80vh) rotate(var(--spin));opacity:.5}}
+.school-party [hidden]{display:none!important}
+#party-open{min-height:41px;pointer-events:auto;background:#243949;color:#fae3aa;border:1px solid #dec28a;border-radius:9px;padding:7px 10px;font-size:.78rem;font-weight:800;white-space:nowrap;box-shadow:0 4px 10px #0003}
+@media(max-width:620px){.school-party .party-body{grid-template-columns:1fr}.school-party .party-foot{align-items:flex-start;flex-direction:column}.school-party .party-head{margin-bottom:14px}.school-party .party-eyebrow{font-size:.59rem}#party-open{min-height:36px;padding:5px 8px}}
+@media(prefers-reduced-motion:reduce){.school-party .party-confetti span{animation:none;display:none}}
+/* A digital celebration card, not a physical firework or launch simulation.
+   Pointer-transparent except for its own dismiss button; underlying game stays live. */
+.party-cheer-overlay{position:fixed;inset:0;z-index:90;pointer-events:none;display:grid;place-items:center;overflow:hidden;padding:18px}
+.party-cheer-overlay[hidden]{display:none!important}
+.party-cheer-overlay.in-party-dialog{position:absolute;inset:0;z-index:5}
+.party-celebration-card{position:relative;text-align:center;max-width:min(420px,calc(100% - 24px));padding:20px clamp(18px,4vw,36px);color:#fff7d9;background:#152838ed;border:1px solid #e8c880;border-radius:20px;box-shadow:0 12px 42px #071b2b70}
+.party-celebration-mode{margin:0 0 6px;font-size:.65rem;letter-spacing:.13em;font-weight:800;color:#dfc180}
+.party-celebration-title{font-size:clamp(1rem,3vw,1.3rem);display:block}
+.party-celebration-year{font-size:clamp(3rem,12vw,5.75rem);letter-spacing:-.08em;color:#ffdd91;font-weight:900;line-height:1.04;display:block;margin:6px 6px 4px 0}
+.party-celebration-cheer{font-size:clamp(1.6rem,6vw,2.7rem);font-weight:900;letter-spacing:.03em;display:block;color:#a8e4d7}
+.party-celebration-card p:not(.party-celebration-mode){color:#e0eae5;margin:6px 0 12px;font-size:.85rem}
+.party-celebration-card button.party-celebration-dismiss{pointer-events:auto;background:#243949;border:1px solid #dec28a;color:#fff4d8;border-radius:10px;font:inherit;font-size:.79rem;min-height:44px;padding:8px 11px;cursor:pointer}
+.party-celebration-dismiss:focus-visible{outline:2px solid #ffd67d;outline-offset:3px}
+.party-fireworks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.party-fireworks .party-spark{position:absolute;left:var(--left);top:var(--top);width:6px;height:6px;border-radius:50%;background:var(--tone);opacity:0;animation:party-spark-spread 1.9s var(--delay) ease-out forwards}
+@keyframes party-spark-spread{0%{opacity:0;transform:translate(0,0) scale(.8)}20%{opacity:.9}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.65)}}
+.party-fireworks .party-sprinkle{position:absolute;left:var(--left);top:-14px;height:12px;width:6px;background:var(--tone);opacity:.65;border-radius:1px;animation:party-spark-fall 3.8s var(--delay) ease-in forwards}
+@keyframes party-spark-fall{0%{transform:translate(0,0) rotate(0)}100%{transform:translate(8px,85vh) rotate(195deg);opacity:.1}}
+.party-static-star{position:absolute;left:var(--left);top:var(--top);font-size:23px;color:#edcf8b;opacity:.65}
+@media(prefers-reduced-motion:reduce){.party-fireworks .party-spark,.party-fireworks .party-sprinkle{animation:none;display:none}}
+.party-speech-notice{position:fixed;z-index:91;top:max(86px,calc(env(safe-area-inset-top) + 82px));left:50%;transform:translateX(-50%);max-width:calc(100vw - 28px);pointer-events:none;color:#fff4d8;background:#25394bea;border:1px solid #d5b978;border-radius:12px;padding:8px 15px;font-size:.81rem;font-weight:700;text-align:center;box-shadow:0 6px 20px #0004}
+.party-speech-notice.in-party-dialog{position:sticky;bottom:2px;top:auto;left:auto;transform:none;width:max-content;max-width:100%;margin:12px auto 0}
+.party-speech-notice[hidden]{display:none!important}
