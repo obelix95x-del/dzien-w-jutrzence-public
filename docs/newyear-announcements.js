@@ -4,7 +4,7 @@ const tracks=Object.freeze({speech:{file:'speech.mp3',duration:59.8},cheer:{file
 const clamp=v=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
 function create({audioFactory=()=>new root.Audio()}={}){
  let audio=null,playing=false,kind=null,token=0,muted=false,volume=.65,hidden=false;
- function source(file){const embedded=root.SchoolNewYearAudioData?.[file]||root.SchoolNewYearAudioData?.['party/'+file];return typeof embedded==='string'&&/^data:audio\/mpeg;base64,[a-zA-Z0-9+/=]+$/.test(embedded)?embedded:'party/'+file;}
+ function source(file){const embedded=root.SchoolNewYearAudioData?.[file]||root.SchoolNewYearAudioData?.['party/'+file];return typeof embedded==='string'&&/^data:audio\/mpeg;base64,[a-zA-Z0-9+/=]+$/.test(embedded)?embedded:'party/'+file+(file==='cheer.mp3'?'?v=43':'');}
  function stop(){token++;const a=audio;audio=null;playing=false;kind=null;if(a){try{a.pause();a.onended=a.onerror=a.onloadedmetadata=null;a.removeAttribute?.('src');a.load?.();}catch{}}}
  function start(next,{offsetSec=0,allowed=false,level=volume}={}){
   stop();const track=tracks[next],offset=Math.max(0,Number(offsetSec)||0);if(!track||!allowed||hidden||offset>=track.duration)return false;
