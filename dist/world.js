@@ -774,10 +774,9 @@ teacherRoutes.alfa.bySubject={
   it:{room:'kod',p:teacherRoutes.alfa.p},
   technology:{room:'kod',p:[[-4.02,22.17],[-4.02,23.22],[-4.02,24.29]]}
 };
-function staffSlug(name){return String(name).trim().split(/\s+/).pop().toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z-]/g,'');}
 function addSymbolicTeacher(person,route){
   const subjects=[...person.subjects];if(!subjects.length)return;
-  const id='teacher-'+staffSlug(person.name),wp=route.p.map(([x,z])=>({x,z}));const {x,z}=wp[0],end=wp[1];
+  const id='teacher-'+person.routeKey,wp=route.p.map(([x,z])=>({x,z}));const {x,z}=wp[0],end=wp[1];
   const home=rooms.find(r=>r.id===route.room);
   if(!home||home.floor!==0||wp.some(q=>Math.abs(q.x-home.x)>=home.w/2||Math.abs(q.z-home.z)>=home.d/2))return;
   const teacher={id,kind:'teacher',teacherKey:id,staffName:person.name,subject:subjects[0],subjects,floor:0,homeRoomId:route.room,fictional:true,appearance:route.appearance};
@@ -787,9 +786,9 @@ function addSymbolicTeacher(person,route){
     if(subjects.includes(sub)&&ar&&path.length>1&&path.every(q=>Math.abs(q.x-ar.x)<ar.w/2&&Math.abs(q.z-ar.z)<ar.d/2)){subjectRoutes[sub]=path;subjectRoomIds[sub]=ar.id;}
   }
   npcs.push({...teacher,name:person.name,role:person.role,x,z,yaw:Math.atan2(end.x-x,end.z-z),color:route.color,waypoints:wp,...(Object.keys(subjectRoutes).length?{subjectRoutes,subjectRoomIds}:{})});
-  interactables.push({...teacher,npcId:id,label:'Nauczyciel: '+person.name,role:person.role,x,z,radius:1.45,description:'Symboliczny awatar fikcyjnej kadry. Wygląd, rozmowa, miejsce i zachowanie w świecie gry są fikcyjne.'});
+  interactables.push({...teacher,npcId:id,label:(person.routeKey==='alfa'?'Dyrektor: ':'Nauczyciel: ')+person.name,role:person.role,x,z,radius:1.45,description:'Rozmowy i plan zajęć są częścią symulacji.'});
 }
-for(const person of window.SchoolFaculty?.staff||[]){const route=teacherRoutes[staffSlug(person.name)];if(route&&person.subjects?.length)addSymbolicTeacher(person,route);}
+for(const person of window.SchoolFaculty?.staff||[]){const route=teacherRoutes[person.routeKey];if(route&&person.subjects?.length)addSymbolicTeacher(person,route);}
 // The four assembly attendees are invented, nameless game avatars, not identified real pupils.
 const audience=[[8.55,29.8,'#9baca4'],[9.55,30.15,'#baa084'],[8.65,30.95,'#87a7aa'],[9.55,31.02,'#aa95a3']];
 for(let i=0;i<audience.length;i++){

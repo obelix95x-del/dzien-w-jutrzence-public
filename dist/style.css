@@ -1158,7 +1158,7 @@ form.teacher-help-card input[type=search]:focus-visible{outline:2px solid #09789
 #menu-content{min-width:0}
 #menu-content>h2{font-size:clamp(1.52rem,3.4vw,2rem);font-weight:760;margin:17px 0 8px}
 #journal-tabs{
- display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:stretch;gap:6px;min-width:0;
+ display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:stretch;gap:6px;min-width:0;
  background:#fffdf6;padding-block:9px;margin:6px 0 16px;border-bottom:1px solid #c7d3be
 }
 #journal-tabs>button{
@@ -1573,3 +1573,17 @@ form.teacher-help-card input[type=search]:focus-visible{outline:2px solid #09789
 .room-filter-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:.88rem;color:#355643}
 #room-empty{grid-column:1/-1}#room-empty[hidden],#room-rows>.action-row[hidden]{display:none!important}
 @media(max-width:500px){.room-filter-panel{grid-template-columns:1fr}}
+.gallery-stage{width:100%;aspect-ratio:auto;height:min(56dvh,540px)}
+#director-photo:not([hidden]){display:block;width:112px;height:112px;border-radius:16px;box-shadow:0 3px 14px #143d3426}
+.director-card{display:flex;align-items:center;gap:clamp(12px,3vw,28px);padding:16px;margin:14px 0;border-radius:20px;background:linear-gradient(115deg,#102439,#234c50);color:white}
+.director-card img{width:clamp(84px,24vw,168px);border-radius:12px}
+.director-card span{color:#f3ce91;text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:700}
+.director-card h2{color:white;font-size:clamp(19px,4vw,32px);line-height:1.13;margin:8px 0}
+.director-card p{color:#e1eeec;margin:0}
+@media(max-width:600px){.gallery-stage{height:39dvh}#director-photo:not([hidden]){width:76px;height:76px}}
+.gallery-identity{display:flex;align-items:center;gap:14px}
+.gallery-identity #director-photo:not([hidden]){width:84px;height:84px}
+.gallery-identity #gallery-role{font-size:15px;line-height:1.55}
+.staff-search{display:grid;gap:6px;margin:16px 0 8px;font-size:.9rem;font-weight:650}
+.staff-search input{width:100%;padding:12px;border:1px solid #9db5ac;border-radius:10px;font:inherit;color:#183c38;background:white}
+#faculty-list .faculty-card[hidden],#staff-count:empty{display:none}

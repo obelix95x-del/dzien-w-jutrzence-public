@@ -6,16 +6,23 @@ const trigger=$("character-gallery-btn"),dialog=$("character-gallery");
 if(!trigger||!dialog||!window.SchoolRenderer||!window.SchoolWorld)return;
 const select=$("gallery-person"),angle=$("gallery-angle"),zoom=$("gallery-zoom"),stage=$("gallery-stage"),role=$("gallery-role"),error=$("gallery-error"),light=$("gallery-light"),walk=$("gallery-walk");
 const actors=window.SchoolWorld.npcs.map(p=>({...p,x:0,z:0,y:0,yaw:Math.PI,waypoints:[],floor:0,galleryPreview:true}));
+const photo=$('director-photo');
+const director=actors.findIndex(a=>a.id==='teacher-alfa');
+if(director>0)actors.unshift(...actors.splice(director,1));
+if(photo&&window.directorPortrait){
+ photo.src=window.directorPortrait.src;
+ window.directorPortrait.addEventListener('load',()=>dirty=true);
+}
 for(let i=0;i<actors.length;i++){const p=actors[i],o=d.createElement("option");o.value=String(i);o.textContent=p.id?.startsWith("apel-uczen-")?"Uczeń w grze "+p.id.slice(-1):(p.name||p.staffName||"Postać "+(i+1));select.appendChild(o);}
 let r=null,canvas=null,raf=0,observer=null,dirty=true,last=0,walking=false,walkStart=0,drag=null,cosmetic=false;
 const allowsCosmetic=()=>!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 function selectedSpecial(p){return !!window.SchoolCharacterProfiles?.get(p)?.special && allowsCosmetic();}
-function changed(){const p=actors[Number(select.value)]||actors[0];role.textContent=p?.role||"Postać fikcyjna";const next=selectedSpecial(p);if(next!==cosmetic){cosmetic=next;r?.setReducedMotion?.(!walking&&!cosmetic);}dirty=true;}
+function changed(){const p=actors[Number(select.value)]||actors[0];if(photo)photo.hidden=p.id!=='teacher-alfa';role.textContent=p?.role||"Postać fikcyjna";const next=selectedSpecial(p);if(next!==cosmetic){cosmetic=next;r?.setReducedMotion?.(!walking&&!cosmetic);}dirty=true;}
 function frame(now){
  if(!r||!dialog.open)return;
  if(dirty||((walking||cosmetic)&&now-last>=50)){
   const p=actors[Number(select.value)]||actors[0];
-  const portrait=zoom.value==="portrait", profile=window.SchoolCharacterProfiles?.get(p), h=profile?.height||1.72, extra=Math.max(0,(profile?.build||1)-1.18), camera={x:0,y:portrait?h*.90:h*.52,z:portrait?-(.68+extra*1.35):-Math.max(1.98,h*1.25)-extra*.8,yaw:0,pitch:0,floor:0};
+  const portrait=zoom.value==="portrait", profile=window.SchoolCharacterProfiles?.get(p), h=profile?.height||1.72, extra=Math.max(0,(profile?.build||1)-1.18), camera={x:0,y:portrait&&profile?.director?h*.865:portrait?h*.90:h*.52,z:portrait&&profile?.director?-.565:portrait?-(.68+extra*1.35):-Math.max(1.98,h*1.25)-extra*.8,yaw:0,pitch:0,floor:0};
   try{r.render(camera,[{...p,yaw:Math.PI+Number(angle.value)*Math.PI/180,walkPhase:walking?(now-walkStart)*.006:0,walkBlend:walking?.88:0}],now/1000);last=now;dirty=false;}catch(e){error.hidden=false;error.textContent="Nie udało się wyświetlić modelu w galerii.";stop();return;}
  }
  raf=requestAnimationFrame(frame);
@@ -25,7 +32,7 @@ function open(){
  if(dialog.open)return;
  error.hidden=true;dialog.showModal();changed();
  canvas=d.createElement("canvas");canvas.setAttribute("aria-label","Podgląd trójwymiarowej postaci");stage.replaceChildren(canvas);
- const preview={boxes:[{x:0,y:-.09,z:0,w:8,h:.18,d:8,color:"#d7d9d4",kind:"floor"},{x:0,y:2.6,z:2.6,w:8,h:5.2,d:.12,color:"#b9c9c3",kind:"wall"}],npcs:actors,rooms:[],signs:[],floorZones:[]};
+ const preview={boxes:[{x:0,y:-.09,z:0,w:8,h:.18,d:8,color:"#d7d9d4",kind:"floor"},{x:0,y:2.6,z:2.6,w:8,h:5.2,d:.12,color:"#9cafb0",kind:"wall"}],npcs:actors,rooms:[],signs:[],floorZones:[]};
  try{r=SchoolRenderer.create(canvas,preview);r.setQuality?.("high");r.setDaylight?.(light?.value||"10:30");r.setReducedMotion?.(!cosmetic);r.resize();dirty=true;observer=typeof ResizeObserver==="function"?new ResizeObserver(()=>{r?.resize();dirty=true;}):null;observer?.observe(stage);raf=requestAnimationFrame(frame);}
  catch(e){stop();error.hidden=false;error.textContent="Podgląd 3D jest niedostępny w tej przeglądarce. Możesz nadal korzystać z gry.";}
 }

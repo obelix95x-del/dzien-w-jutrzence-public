@@ -1,4 +1,4 @@
-/* Fictional actor heads. Authored procedural meshes; no photographs or likeness data.
+/* Procedural heads. The WebGL renderer adds a portrait texture for the director.
    All positions use actor-local metres, face points towards +Z, y=1.61 is blink axis.
    Three geometry LODs share anatomy, colours and silhouette. */
 (function(global){'use strict';
@@ -30,7 +30,10 @@ function build(api,p={},detail=1){
  const faceWarm=p.skinFlush||blend(skin,'#ad614f',.28),eyeWhite=blend('#eee9df',skin,.12);
  const smooth=(t)=>{t=clamp(t,0,1);return t*t*(3-2*t);};
  const yWorld=y=>EYE+(y-EYE)*len + (y<1.53?(1-chin)*(1.53-y):0);
- const emit=(v,n,c,k=0,ao=.98)=>api.put(v,n,c,k,ao,0);
+ const emit=(v,n,c,k=0,ao=.98)=>{
+  if(p.director&&k===25)c=blend(c,'#a4998e',.7*smooth((Math.abs(v[0])-.064)/.03)*smooth((1.71-v[1])/.06));
+  api.put(v,n,c,k,ao,0);
+ };
  function quad(v,normals,c,k=0,ao=.98){for(let q of [0,1,2,0,2,3])emit(v[q],normals[q],c,k,ao);}
  function ring(y){let j=1;while(j<skull.length-1&&skull[j][0]<y)j++;const a=skull[j-1],b=skull[j],t=clamp((y-a[0])/(b[0]-a[0]),0,1);function smoothComponent(k){const prev=skull[Math.max(0,j-2)],next=skull[Math.min(skull.length-1,j+1)],dt=b[0]-a[0],v=b[k]-a[k],slope=v/dt;let m0=(b[k]-prev[k])/Math.max(.0001,b[0]-prev[0]),m1=(next[k]-a[k])/Math.max(.0001,next[0]-a[0]);if(Math.abs(slope)<1e-8){m0=m1=0;}else{if(slope*m0<0)m0=0;if(slope*m1<0)m1=0;const r=Math.hypot(m0/slope,m1/slope);if(r>3){m0*=3/r;m1*=3/r;}}return (2*t*t*t-3*t*t+1)*a[k]+(t*t*t-2*t*t+t)*dt*m0+(-2*t*t*t+3*t*t)*b[k]+(t*t*t-t*t)*dt*m1;}
   let x=smoothComponent(1),z=smoothComponent(2),oz=smoothComponent(3);
@@ -178,6 +181,7 @@ function build(api,p={},detail=1){
   if(style==='short')front-=.0045*Math.sin(5*t+.9)+.003*Math.sin(13*t);
   if(style==='sidepart')front+=.006*Math.sin(3*t*fringeDir)-.0024*Math.cos(10*t);
   if(long||bob||style==='wavy')front+=.0025*Math.sin(6*t+fringeDir)*Math.cos(1.7*t);
+  if(p.director)front=1.681-.013*s*s+.003*Math.sin(5*t);
   let edge=smooth((a-(tied?.75:.71))/(tied?.67:.57));
   const side=long?1.447:bob?1.504:tied?1.631:buzz?1.629:1.621;
   const back=long?1.386:bob?1.502:tied?1.591:buzz?1.584:1.576;
@@ -188,14 +192,14 @@ function build(api,p={},detail=1){
  function hp(t,f){const base=hairBase(t),y=mix(base,top,Math.sin(Math.PI*.5*clamp(f,0,1))),yy=clamp(y,1.50,1.743),[rx,rz,oz]=ring(yy);
   const swirl=(part?.56:style==='wavy'?.23:short?.29:.18)*fringeDir*f;
   const angle=t+swirl,s=Math.sin(angle),c=Math.cos(angle),root=Math.sin(Math.PI*f);
-  const thick=buzz?.0025:style==='crop'?.005:tied?.006:short?.0085:.0115;
-  const wave=(style==='wavy'?.0045:part?.0033:long||bob?.0030:buzz?.0003:.0016)*Math.sin(8*t+2*f);
+  const thick=p.director?.005:buzz?.0025:style==='crop'?.005:tied?.006:short?.0085:.0115;
+  const wave=(p.director?.001:style==='wavy'?.0045:part?.0033:long||bob?.0030:buzz?.0003:.0016)*Math.sin(8*t+2*f);
   const profVolume=(signature(5)*.005+(style==='bob'?.006:0))*(1-c*c);
   const parted=(part||style==='short'||style==='wavy'),sweepLift=parted?(.011+.004*signature(14))*Math.sin(Math.PI*f)*Math.max(0,c)*(.55+.45*fringeDir*s):0;
   let xx=(rx+thick+wave+profVolume+sweepLift)*s,zz=oz+(rz+thick+wave+sweepLift)*c;
   if(c>.12&&y>1.515)zz=Math.max(zz,faceZ(clamp(xx,-rx*.999,rx*.999),yy)+.002);
   if(y<1.565){const k=smooth((1.565-y)/.14),out=long?.017:.003;xx=mix(xx,s*(.092+out*k+.004*Math.sin(8*t+2*f))*hw,k);zz=mix(zz,(-.027+c*.076)*hd,k);}
-  const shoulder=1.685;if(y>shoulder){const [bx,bz,bo]=ring(shoulder),q=clamp((y-shoulder)/(top-shoulder),0,1),rad=Math.sqrt(Math.max(.0006,1-q*q));
+  const shoulder=p.director?1.682:1.685;if(y>shoulder){const [bx,bz,bo]=ring(shoulder),q=clamp((y-shoulder)/(top-shoulder),0,1),rad=Math.sqrt(Math.max(.0006,1-q*q));
     const a=bx+thick+wave+profVolume,lift=(part||style==='wavy')?.005*root*(1+fringeDir*s):0;
     xx=(a+lift)*rad*s-.008*q*fringeDir;zz=bo+(bz+thick+wave+lift)*rad*c-.008*q;}
   return [xx,yWorld(y),zz];}
@@ -211,7 +215,7 @@ function build(api,p={},detail=1){
  for(let j=1;j<=hRows;j++)for(let i=0;i<hn;i++){const v=(j-1)/hRows,w=j/hRows,corners=[strand(i,v),strand(i+1,v),strand(i+1,w),strand(i,w)];
   for(const k of [0,1,2,0,2,3]){const e=corners[k];emit(e[0],e[1],e[2],25,.97);}}
  for(let i=0;i<hn;i++){const a=hp(TAU*i/hn,1),b=hp(TAU*(i+1)/hn,1);for(const q of [a,b,[-.008*fringeDir,yWorld(top),ring(1.685)[2]-.008]])emit(q,[0,1,0],hair,25);}
- if(detail>=.8 && (part||style==='short'||style==='crop'||style==='wavy')){ // Ragged tips overlap the hairline; roots join the cap.
+ if(!p.director && detail>=.8 && (part||style==='short'||style==='crop'||style==='wavy')){ // Ragged tips overlap the hairline; roots join the cap.
   const count=style==='crop'?9:6;
   for(let i=0;i<count;i++){const mid=-.79+1.58*(i+.48)/count,pointiness=.65+.35*Math.cos(i*2.7),d=fringeDir*(part?.15:.07);
    const v=(t,f,disp,fall)=>{const q=hp(t,f),n=hairNormal(t,Math.max(f,.025)),p=q.map((x,j)=>x+n[j]*disp);p[1]-=fall;return[p,n];};
@@ -240,7 +244,7 @@ function build(api,p={},detail=1){
  for(let s of [-1,1]){const cx=s*eyeDist,points=[];
   for(let i=0;i<=12;i++){const t=i*TAU/12,cos=Math.cos(t),sin=Math.sin(t),r=.019;points.push([cx+r*Math.sign(cos)*Math.abs(cos)**.65,1.610+.012*Math.sign(sin)*Math.abs(sin)**.65]);}
   strip(points,.0017,.0117,frame,26);
-  const outer=point(cx+s*.018,1.61,.012),back=[s*.095*hw,1.61,-.005],w=.0015,normal=[s,0,0];quad([[outer[0],outer[1]-w,outer[2]],[back[0],back[1]-w,back[2]],[back[0],back[1]+w,back[2]],[outer[0],outer[1]+w,outer[2]]],[normal,normal,normal,normal],frame,26);
+  const outer=p.director?[s*.092,1.61,.067]:point(cx+s*.018,1.61,.012),back=[s*(p.director?.098:.095)*hw,1.61,-.005],w=p.director?.003:.0015,normal=[s,0,0];quad([[outer[0],outer[1]-w,outer[2]],[back[0],back[1]-w,back[2]],[back[0],back[1]+w,back[2]],[outer[0],outer[1]+w,outer[2]]],[normal,normal,normal,normal],frame,26);
  }
  strip([[-.018*hw,1.612,.8],[0,1.615,1],[.018*hw,1.612,.8]],.0018,.0112,frame,26);
  }

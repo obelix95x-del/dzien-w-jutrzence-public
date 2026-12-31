@@ -19,15 +19,28 @@ for(const rate of [1,3,9]){let t=0;const c=SchoolClassroomClock.create({rate,now
 let rateNow=0;const fast=SchoolClassroomClock.create({rate:9,now:()=>rateNow});fast.start();rateNow=10000;assert.equal(fast.getState().positionMs,90000);fast.nextPhase();assert.equal(fast.getState().skippedMs,210000);rateNow+=10000;fast.finishEarly();assert.equal(fast.getState().elapsedMs,20000);assert.equal(fast.getState().positionMs,2700000);
 
 assert.equal(SchoolFaculty.staff.length,26);
+assert.equal(new Set(SchoolFaculty.staff.map(t=>t.name)).size,26);
+assert(!SchoolFaculty.staff.some(t=>/^Kadra /.test(t.name)));
+assert.deepEqual(SchoolFaculty.forSubject('it').map(t=>t.name),['Radosław Młynarski','Grzegorz Sekulski']);
+assert.equal(SchoolFaculty.staff.at(-1).name,'Paulina Wójcik');
+assert.equal(new Set(SchoolFaculty.staff.map(t=>t.routeKey)).size,26);
+for(const member of SchoolFaculty.staff.filter(t=>t.subjects.length)){
+ const actor=W.npcs.find(n=>n.id==='teacher-'+member.routeKey);
+ assert.equal(actor.name,member.name);
+}
 for(const s of L.subjects)assert.equal(SchoolFaculty.forSubject(s.id).length>0,s.id!=="civics","Faculty mapping: "+s.id);
-assert.deepEqual(SchoolFaculty.forSubject("english").map(x=>x.name),["Kadra Lambda","Kadra Mu"]);
-assert.equal(SchoolFaculty.forSubject("biology")[0].name,"Kadra Kappa");
-assert.equal(SchoolFaculty.staff.find(x=>x.role.startsWith("Dyrektor")).name,"Dyrektor Alfa");
+assert.deepEqual(SchoolFaculty.forSubject("english").map(x=>x.name),["Ewelina Pędlowska-Janiec","Agnieszka Dudzik"]);
+assert.equal(SchoolFaculty.forSubject("biology")[0].name,"Marzena Kruk");
+assert.equal(SchoolFaculty.staff.find(x=>x.role.startsWith("Dyrektor")).name,"Radosław Młynarski");
 const teacherNPCs=W.npcs.filter(x=>x.kind==="teacher"),teacherStations=W.interactables.filter(x=>x.kind==="teacher");
+const director=teacherNPCs.find(p=>p.id==='teacher-alfa');
+assert.equal(director.name,'Radosław Młynarski');
+assert.deepEqual(director.subjects,['it','technology']);
+assert.equal(teacherStations.find(s=>s.id===director.id).staffName,director.name);
 assert.equal(teacherNPCs.length,13);assert.equal(teacherStations.length,13);assert.equal(W.interactables.length,61);assert(W.interactables.some(x=>x.kind==="playground"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="assembly"&&x.floor===0));assert(W.interactables.some(x=>x.kind==="toilet"&&x.floor===1));assert(W.interactables.some(x=>x.kind==="washroom"&&x.floor===1));
 assert.equal(new Set(teacherNPCs.map(x=>x.staffName)).size,13);
 for(const npc of teacherNPCs){const staff=SchoolFaculty.staff.find(p=>p.name===npc.staffName);assert(staff&&npc.fictional&&npc.waypoints.length>=2);assert.deepEqual(npc.subjects,[...staff.subjects]);assert(teacherStations.some(t=>t.id===npc.id&&t.npcId===npc.id));}
-assert.deepEqual(teacherNPCs.find(x=>x.staffName==="Kadra Kappa").subjects,["biology","geography","music","art"]);
+assert.deepEqual(teacherNPCs.find(x=>x.staffName==="Marzena Kruk").subjects,["biology","geography","music","art"]);
 for(const subj of L.subjects){let q=SchoolTeacherHelp.get(subj.id);assert.equal(q.length,7);assert(q.every(t=>t.prompt&&t.answer));}
 
 assert(W.npcs.length>=6);

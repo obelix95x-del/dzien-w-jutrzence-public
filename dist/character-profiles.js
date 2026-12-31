@@ -1,5 +1,5 @@
-/* Fictional wardrobe + morphology library. No photographs, biometrics, or real-life appearance claims.
- * Each named role simply selects an invented character design. These are not models of real staff.
+/* Wardrobe and morphology library.
+ * The director uses a reference-based design. Other designs are invented.
  * Stable IDs ensure a character looks the same after a reload or passing another NPC.
  */
 (function(global){
@@ -8,7 +8,7 @@ const skinPalette=['#dcb397','#cba187','#ad795e','#e7bfa5','#956b57','#c58e71','
 const hairPalette=['#342b29','#574338','#795c43','#9b805a','#4d3a33','#735448','#92867c','#4f4947','#29282a','#79583f','#ab9f91','#b39772'];
 const eyePalette=['#617277','#646649','#584234','#708086','#796b45','#474b48','#5c7069','#655047'];
 // [height, build, head shape, hair style, skin index, hair index, iris index, glasses, wardrobe, shirt, outerwear, trousers, footwear, highlight, accessory, optional formal tie]
-// These creative assignments are intentionally independent of an actual person's appearance.
+// Route IDs stay stable even when a display name changes.
 const cast={
  'student-k':[1.64,1.62,'round','crop',0,2,4,false,'hoodie','#e1e4dc','#6e8498','#394d5c','#d6d3cb','#7a9d92','snacks'],
  'student-bolek':[1.39,.84,'narrow','sidepart',3,2,0,false,'blazer','#fbf3e5','#303c55','#4d4a47','#e3dfd7','#d6b66e','watch','#a98636'],
@@ -29,7 +29,7 @@ const cast={
  'rozmowa-radosz':[1.82,1.12,'square','buzz',4,0,5,false,'sports','#9db1b0','#365c65','#3e4955','#718487','#c7cfc2','watch'],
  'rozmowa-melania':[1.68,1.08,'round','wavy',5,6,4,true,'cardigan','#e9dbbd','#946f5d','#4b5956','#604e44','#bdad83','book'],
  'pietro-mila':[1.59,.94,'narrow','tied',6,9,3,false,'hoodie','#e0dfd0','#80925d','#545950','#ebe1cd','#b1b694','bag'],
- 'teacher-alfa':[1.81,1.38,'square','sidepart',0,7,0,true,'blazer','#f2f1e8','#24344b','#24344b','#654837','#b8a27a','clipboard','#71303e'],
+ 'teacher-alfa':[1.81,1.19,'round','sidepart',0,1,0,true,'blazer','#f4f6ff','#1c2a43','#1b2840','#654331','#af9973','watch','#811d39'],
  'teacher-theta':[1.65,.98,'round','bob',3,3,1,false,'cardigan','#ede3d0','#997961','#4a5050','#645043','#c1a989','book'],
  'teacher-iota':[1.72,1.01,'oval','tied',1,4,2,true,'sweater','#e8ddca','#5c827c','#4a5058','#53483f','#b9a471','watch'],
  'teacher-kappa':[1.70,1.05,'narrow','long',6,5,6,false,'cardigan','#e6dfca','#61775b','#4c5156','#594b3d','#b59861','book'],
@@ -100,7 +100,10 @@ function get(npc={},index=0){
   headWidth:ratio(12,faceWidth,.08),headDepth:ratio(13,1,.12),faceLength:ratio(14,faceShape==='narrow'?1.04:faceShape==='round'?.95:1,.08),
   eyeWidth:ratio(15,1,.2),noseWidth:ratio(16,1,.2),noseLength:ratio(17,1,.2),
   eyeSpacing:ratio(52,1,.12),eyeOpening:ratio(53,1,.21),noseBridge:ratio(54,1,.25),noseProjection:ratio(55,1,.22),
-  chinProjection:ratio(56,1,.22),mouthWidth:ratio(57,1,.20),lipFullness:ratio(58,1,.30),browFullness:ratio(59,1,.32)
+  chinProjection:ratio(56,1,.22),mouthWidth:ratio(57,1,.20),lipFullness:ratio(58,1,.30),browFullness:ratio(59,1,.32),
+  ...(id==='teacher-alfa'?{director:true,headWidth:1.10,faceLength:1,headDepth:1.04,
+    jawWidth:1.045,eyeWidth:.88,eyeOpening:.86,noseWidth:1.12,skin:'#d49881',
+    frameColor:'#45484b',hair:'#654a38',hairHighlight:'#98877a'}:{})
  });
  // Avoid an unbounded cache if this is called by another client with arbitrary IDs.
  if(cache.size>=128){const disposable=[...cache.keys()].find(k=>!Object.prototype.hasOwnProperty.call(cast,k));if(disposable)cache.delete(disposable);}
