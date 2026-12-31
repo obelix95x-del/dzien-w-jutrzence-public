@@ -26,7 +26,35 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
    if(children.length)node.append(...children);return node;
  }
  const button=text=>el('button',{text,type:'button'});
- const currentLabel=()=>typeof trackTitles?.[track]==='string'&&trackTitles[track].trim()?trackTitles[track].trim().slice(0,70):TRACKS[track].label;
+ let queue=TRACKS,blobUrl=null,failures=0;
+ const local=()=>queue!==TRACKS;
+ const title=i=>local()?queue[i].label:typeof trackTitles?.[i]==='string'&&trackTitles[i].trim()?trackTitles[i].trim().slice(0,70):TRACKS[i].label;
+ function releaseUrl(){
+  if(blobUrl){root.URL.revokeObjectURL(blobUrl);blobUrl=null;}
+ }
+ function refreshQueue(){
+  ui.select.replaceChildren();
+  queue.forEach((t,i)=>ui.select.append(el('option',{value:String(i),text:local()?(i+1)+'. '+title(i):title(i)+' · '+t.genre})));
+  ui.reset.hidden=!local();
+  buttons();
+ }
+ function replaceQueue(next){
+  const resume=wants;
+  halt();releaseUrl();loadedFile=null;failures=0;queue=next;track=0;
+  refreshQueue();
+  if(resume)play(true);
+  else note('Lista gotowa. Kliknij Odtwórz lub Idź na imprezę.');
+ }
+ function mediaError(){
+  if(!wants)return;
+  if(local()&&++failures<queue.length){
+   changeTrack((track+1)%queue.length,true);
+   note('Pominięto plik, którego nie można odtworzyć.');
+  }else{
+   failures=0;loadedFile=null;
+   halt('Nie udało się odtworzyć muzyki. Wybierz inny plik lub wróć do muzyki gry.');
+  }
+ }
  function source(file){
   // Optional offline build substitution. Do not accept arbitrary external URLs.
   const data=root.SchoolNewYearAudioData?.[file]||root.SchoolNewYearAudioData?.['party/'+file];
@@ -39,7 +67,7 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
  function note(text){if(status===text)return;status=text;if(ui)ui.status.textContent=text;}
  function buttons(){
   if(!ui)return;ui.play.textContent=wants?'Pauza':'Odtwórz';ui.play.setAttribute('aria-pressed',String(wants));
-  ui.now.textContent=currentLabel()+' · '+TRACKS[track].genre;ui.select.value=String(track);
+  ui.now.textContent=(track+1)+' / '+queue.length+' · '+title(track)+(local()?'':' · '+queue[track].genre);ui.select.value=String(track);
   ui.badge.textContent=wants?(muted||master===0?'Muzyka wyciszona':speaking?'Muzyka ciszej, aby było słychać rozmowę':playing?'Muzyka gra':'Uruchamianie muzyki…'):'Muzyka zatrzymana';
  }
  function targetGain(){return wants&&!muted&&!hidden?own*master*(speaking?.22:1):0;}
@@ -61,9 +89,9 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   try{
    audio=audioFactory();if(!audio||typeof audio.play!=='function')throw new Error('Unsupported audio');
    audio.preload='none';audio.loop=false;audio.volume=0;audio.muted=muted||hidden||master===0;
-   on(audio,'ended',()=>{if(wants&&!hidden)changeTrack((track+1)%TRACKS.length,true);});
-   on(audio,'error',()=>{if(wants)halt('Nie udało się odtworzyć utworu. Wybierz inny i spróbuj ponownie.');});
-   on(audio,'playing',()=>{if(wants){playing=true;buttons();}});
+   on(audio,'ended',()=>{if(wants&&!hidden)changeTrack((track+1)%queue.length,true);});
+   on(audio,'error',mediaError);
+   on(audio,'playing',()=>{if(wants){failures=0;playing=true;buttons();}});
    return true;
   }catch{audio=null;note('Odtwarzanie muzyki nie jest dostępne w tej przeglądarce.');return false;}
  }
@@ -72,16 +100,21 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   if(muted||master===0){note('Uwaga: dźwięk gry jest wyciszony. Włącz go w ustawieniach gry, aby usłyszeć muzykę.');}
   const id=++nonce;
   try{
-   if(reload||loadedFile!==TRACKS[track].file){audio.pause();audio.src=source(TRACKS[track].file);loadedFile=TRACKS[track].file;audio.currentTime=0;}
+   const file=queue[track].file;
+   if(reload||loadedFile!==file){
+    audio.pause();releaseUrl();
+    if(local())blobUrl=root.URL.createObjectURL(file);
+    audio.src=blobUrl||source(file);loadedFile=file;audio.currentTime=0;
+   }
    wants=true;playing=false;gain=0;audio.volume=0;applyVolume(false,0);buttons();
    if(!muted&&master>0)note('Włączono muzykę. Możesz zamknąć okno i grać dalej.');
-   const result=audio.play();if(result&&typeof result.then==='function')result.then(()=>{if(id===nonce&&wants){playing=true;buttons();}}).catch(()=>{if(id===nonce)halt('Przeglądarka nie uruchomiła muzyki. Kliknij Odtwórz ponownie.');});
+   const result=audio.play();if(result&&typeof result.then==='function')result.then(()=>{if(id===nonce&&wants){playing=true;buttons();}}).catch(()=>{if(id!==nonce)return;if(local()&&audio.error){mediaError();return;}halt('Przeglądarka nie uruchomiła muzyki. Kliknij Odtwórz ponownie.');});
    else{playing=true;buttons();}
    return true;
   }catch{halt('Nie udało się uruchomić muzyki.');return false;}
  }
  function changeTrack(i,resume=wants){
-  if(!Number.isInteger(i)||i<0||i>=TRACKS.length)return;
+  if(!Number.isInteger(i)||i<0||i>=queue.length)return;
   if(i===track&&!resume){buttons();return;}
   track=i;nonce++;if(audio){try{audio.pause();}catch{}}
   if(resume)play(true);else{wants=playing=false;note('Wybrano utwór. Kliknij Odtwórz.');buttons();}
@@ -185,25 +218,39 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   const congrats=el('div',{class:'party-congrats',hidden:true},el('strong',{text:'Szczęśliwego Nowego Roku 2027!'}),el('span',{text:'Niech to będzie dobry rok, pełen pomysłów, nauki i zabawy.'}));
   const tryDemo=button('Próba odliczania · 10 s'),fullDemo=button('Próba: przemowa + pokaz (60 s)'),demo=el('p',{class:'party-demo',text:'Próba jest osobną zabawą, nie zmienia prawdziwego odliczania.'});
   const select=el('select',{id:'party-track','aria-label':'Wybór muzyki'});
-  TRACKS.forEach((t,i)=>{const label=typeof trackTitles?.[i]==='string'&&trackTitles[i].trim()?trackTitles[i].trim().slice(0,70):t.label;select.append(el('option',{value:String(i),text:label+' · '+t.genre}));});
+  const files=el('input',{type:'file',multiple:'',accept:'audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac,.opus',hidden:true,id:'party-files'});
+  const add=button('Dodaj utwory'),reset=button('Muzyka gry');
+  add.id='party-add';reset.id='party-reset';
+  on(add,'click',()=>files.click());
+  on(reset,'click',()=>replaceQueue(TRACKS));
+  on(files,'change',()=>{
+   const batch=Array.from(files.files||[]);files.value='';
+   if(!batch.length)return;
+   const songs=batch.filter(f=>f.type.startsWith('audio/')||/\.(mp3|m4a|wav|ogg|flac|aac|opus)$/i.test(f.name))
+    .map(file=>({file,label:file.name.replace(/\.[^.]+$/,'')||file.name}));
+   if(!songs.length){note('Wybierz pliki audio, np. MP3.');return;}
+   if(local()){queue.push(...songs);refreshQueue();note('Dodano do kolejki: '+songs.length+'.');}
+   else replaceQueue(songs);
+  });
   const nowText=el('p',{class:'party-track-name'}),badge=el('p',{class:'party-play-status'}),playButton=button('Odtwórz'),next=button('Następny utwór');
   playButton.className='party-primary';playButton.setAttribute('aria-pressed','false');
   const volume=el('input',{type:'range',min:'0',max:'100',step:'1',value:String(Math.round(own*100)),'aria-label':'Głośność muzyki'}),vol=el('output',{text:Math.round(own*100)+'%'});
   const statusEl=el('p',{class:'party-status',role:'status','aria-live':'polite',text:'Muzyka odtwarzana wyłącznie po kliknięciu.'});
-  const controls=el('section',{class:'party-section'},el('h3',{text:'Muzyka na imprezę'}),nowText,select,el('div',{class:'party-actions'},playButton,next),el('label',{class:'party-volume'},el('span',{text:'Głośność'}),volume,vol),badge,statusEl);
+  const controls=el('section',{class:'party-section'},el('h3',{text:'Muzyka na imprezę'}),nowText,select,el('div',{class:'party-actions'},playButton,next),files,el('div',{class:'party-actions party-files'},add,reset),el('p',{class:'party-local-note',text:'Wybierz kilka plików z urządzenia. Zagrają po kolei w pętli, tylko u Ciebie, do odświeżenia strony.'}),el('label',{class:'party-volume'},el('span',{text:'Głośność'}),volume,vol),badge,statusEl);
   const countdown=el('section',{class:'party-section party-midnight'},el('h3',{text:'Prawdziwe odliczanie do północy'}),blocks,before,congrats,el('div',{class:'party-actions'},tryDemo,fullDemo),demo);
-  const footer=el('footer',{class:'party-foot'},el('p',{text:'Kliknij ‘Idź na imprezę’, aby włączyć muzykę i wybrać wielką arenę. Utwory są oryginalne, a głośność dostosowuje się do ustawień gry.'}));
+  const footer=el('footer',{class:'party-foot'},el('p',{text:'Kliknij ‘Idź na imprezę’, aby włączyć muzykę i wybrać wielką arenę. Muzyka gra także po zamknięciu tego okna.'}));
   if(typeof onJoin==='function'){const join=button('Idź na imprezę');join.className='party-primary';footer.append(join);on(join,'click',()=>{if(!wants)play();joining=true;closeParty();onJoin();});}
   const program=el('section',{class:'party-program','aria-label':'Program koncertu'},
     el('div',{class:'party-program-brand'},el('span',{class:'party-live-mark',text:'● NA ŻYWO W GRZE'}),el('strong',{text:'Wielka Arena 2027'}),el('p',{text:'Rozświetlona scena, muzyka i tańcząca publiczność.'})),
     el('div',{class:'party-program-list'},el('div',{},el('small',{text:'TERAZ'}),el('strong',{text:'Koncert i taniec'})),el('div',{},el('small',{text:'23:59'}),el('strong',{text:'Przemowa dyrektora'})),el('div',{},el('small',{text:'00:00'}),el('strong',{text:'Pokaz i wspólne SIUUUU!'}))));
   const confettiEl=el('div',{class:'party-confetti','aria-hidden':'true'});
   dialog.append(header,program,el('div',{class:'party-body'},countdown,controls),footer,confettiEl);doc.body.append(dialog);
-  ui={digits,before,congrats,tryDemo,fullDemo,demo,select,now:nowText,play:playButton,badge,status:statusEl,confetti:confettiEl};
+  ui={digits,before,congrats,tryDemo,fullDemo,demo,select,reset,now:nowText,play:playButton,badge,status:statusEl,confetti:confettiEl};
+  refreshQueue();
   on(close,'click',closeParty);
   on(dialog,'close',closed);
   on(select,'change',()=>changeTrack(Number(select.value)));
-  on(next,'click',()=>changeTrack((track+1)%TRACKS.length));
+  on(next,'click',()=>changeTrack((track+1)%queue.length));
   on(playButton,'click',()=>{if(wants)halt();else play();});
   on(volume,'input',()=>{own=clamp(Number(volume.value)/100);vol.textContent=Math.round(own*100)+'%';});
   on(tryDemo,'click',()=>startDemo('quick'));
@@ -243,8 +290,8 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   const interval=gameActive||wants||dialog?.open||celebrationUntil||demoEnd!==null?150:750;
   if(now-lastPaint>=interval||lastPaint<0){lastPaint=now;renderClock(wallNow(),now);}
  }
- function dispose(){if(disposed)return;disposed=true;halt();closeParty();if(audio){audio.removeAttribute?.('src');try{audio.load?.();}catch{}}hideCelebration();while(listeners.length)listeners.pop()();celebration?.remove();speechNotice?.remove();dialog?.remove();dialog=ui=audio=celebration=null;}
- return Object.freeze({open,isOpen:()=>!!dialog?.open,update,dispose,status:()=>({track,wants,playing,muted,volume:gain,timeSec:Number.isFinite(audio?.currentTime)?audio.currentTime:0,durationSec:Number.isFinite(audio?.duration)?audio.duration:0,remaining,afterMidnight,celebrating:!!celebrationUntil,demoRemaining:demoEnd===null?null:demoLeft})});
+ function dispose(){if(disposed)return;disposed=true;halt();closeParty();if(audio){audio.removeAttribute?.('src');try{audio.load?.();}catch{}}releaseUrl();queue=TRACKS;loadedFile=null;hideCelebration();while(listeners.length)listeners.pop()();celebration?.remove();speechNotice?.remove();dialog?.remove();dialog=ui=audio=celebration=null;}
+ return Object.freeze({open,isOpen:()=>!!dialog?.open,update,dispose,status:()=>({track,local:local(),count:queue.length,wants,playing,muted,volume:gain,timeSec:Number.isFinite(audio?.currentTime)?audio.currentTime:0,durationSec:Number.isFinite(audio?.duration)?audio.duration:0,remaining,afterMidnight,celebrating:!!celebrationUntil,demoRemaining:demoEnd===null?null:demoLeft})});
 }
 const api=Object.freeze({create,TARGET,TRACKS,split});root.SchoolNewYearParty=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;

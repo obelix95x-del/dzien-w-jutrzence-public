@@ -11,7 +11,7 @@ html=(d/'index.html').read_text(encoding='utf-8')
 html=html.replace('<link rel="stylesheet" href="style.css">','<style>\n'+(d/'style.css').read_text(encoding='utf-8')+'\n</style>')
 html=html.replace('<link rel="stylesheet" href="break-game.css">','<style>\n'+(d/'break-game.css').read_text(encoding='utf-8')+'\n</style>')
 html=html.replace('<link rel="stylesheet" href="football-break.css">','<style>\n'+(d/'football-break.css').read_text(encoding='utf-8')+'\n</style>')
-html=html.replace('<link rel="stylesheet" href="newyear-party.css">','<style>\n'+(d/'newyear-party.css').read_text(encoding='utf-8')+'\n</style>')
+html=html.replace('<link rel="stylesheet" href="newyear-party.css?v=42">','<style>\n'+(d/'newyear-party.css').read_text(encoding='utf-8')+'\n</style>')
 scripts_order=re.findall(r'<script defer src="([^"]+)"></script>',html)
 html=re.sub(r'<script defer src="([^"]+)"></script>', '', html)
 clip_data={}
