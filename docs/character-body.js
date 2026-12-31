@@ -90,7 +90,7 @@
   for(const row of torsoRows){const y=row[0],mid=Math.exp(-Math.pow((y-1.005)/.185,2));row[1]*=1+.22*fullness*mid;row[2]*=1+.38*fullness*mid;row[4]+=.025*fullness*mid;if(profile.special==='snacks'){row[1]*=.91+.13*mid;row[2]*=1+.11*mid;}}
   const tq=outfit==='blazer'?.84:hood?.93:.89;
   // Gentle trapezius slope and rounded deltoid transitions in full close-ups.
-  const crafted=!!profile.design&&fine;
+  const crafted=(!!profile.design&&fine)||!!profile.formalPortrait;
   if(crafted){
    for(const row of torsoRows){const y=row[0];
     const t=Math.max(0,1-Math.abs(y-1.383)/.089);
@@ -123,7 +123,7 @@
    const reverse=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0;
    function at(i,j){const u=i/n,v=j/n;return front(w(a[0]+u*(b[0]-a[0])+v*(c[0]-a[0])),a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]),Math.max(.009,off+.004));}
    function patch(points){
-    if(!crafted){face(points,col);return;}
+    if(!crafted||!fine){face(points,col);return;}
     // Blend the analytic garment curvature instead of flat shading each overlay
     // triangle; reduce highlights across invisible tessellation edges.
     for(const v of points){const x=v[0],y=v[1],e=.0018;

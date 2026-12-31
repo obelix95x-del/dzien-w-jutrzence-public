@@ -268,6 +268,65 @@
  return{mesh:vertices,profile:a,scale:personScale(p,i,a)};}
  function makeAtlas(gl,signs,staff){if(typeof document==='undefined')return null;const el=document.createElement('canvas'),s=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE)),tw=256,th=64,cols=Math.floor(s/tw);if(cols<1)return null;const capacity=cols*Math.floor(s/th),badges=staff.slice(0,Math.max(1,capacity-1)),count=Math.min(signs.length,Math.max(0,capacity-badges.length)),slots=count+badges.length,rows=Math.ceil(slots/cols);el.width=Math.min(s,Math.max(1,slots)*tw);el.height=Math.min(s,Math.pow(2,Math.ceil(Math.log2(rows*th))));let ct=el.getContext('2d');if(!ct)return null;let meshes=new Map(),badgeUV=new Map();for(let i=0;i<slots;i++){const offx=i%cols*tw,offy=Math.floor(i/cols)*th;if(i>=count){let badge=badges[i-count];paintStaffBadge(ct,offx,offy,tw,th,badge.name);badgeUV.set(badge.key,[(offx+.5)/el.width,(offy+.5)/el.height,(offx+tw-.5)/el.width,(offy+th-.5)/el.height]);continue;}const sg=signs[i];let w=sg.width||1.7,h=sg.height||.38,bg=sg.bg||'#235f62',fc=sg.color||'#ffffff';ct.fillStyle=bg;ct.fillRect(offx,offy,tw,th);ct.fillStyle=fc;ct.textAlign='center';ct.textBaseline='middle';let font=44;let label=String(sg.text);ct.font='bold '+font+'px system-ui, sans-serif';font=Math.min(font,font*(tw-20)/Math.max(1,ct.measureText(label).width));ct.font='bold '+Math.max(8,Math.floor(font))+'px system-ui,sans-serif';ct.fillText(label,offx+tw/2,offy+th/2,tw-16);const n=sg.normal||{x:0,z:-1},len=Math.hypot(n.x,n.z)||1,nx=n.x/len,nz=n.z/len,rx=-nz*w/2,rz=nx*w/2;const pp=[[sg.x-rx+nx*.022,sg.y-h/2,sg.z-rz+nz*.022],[sg.x+rx+nx*.022,sg.y-h/2,sg.z+rz+nz*.022],[sg.x+rx+nx*.022,sg.y+h/2,sg.z+rz+nz*.022],[sg.x-rx+nx*.022,sg.y+h/2,sg.z-rz+nz*.022]],u0=(offx+.5)/el.width,u1=(offx+tw-.5)/el.width,v0=(offy+.5)/el.height,v1=(offy+th-.5)/el.height,uv=[[u0,v1],[u1,v1],[u1,v0],[u0,v0]];const floor=objectFloor(sg);if(!meshes.has(floor))meshes.set(floor,[]);const arr=meshes.get(floor);for(const k of tri)arr.push(...pp[k],...uv[k]);}
  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);return {tex,meshes,badgeUV};}
+ // The distant tier is a solid, rigged 3D silhouette, not a billboard. It keeps
+ // the actor's precise height, build, major hair shape, clothes and props. Only
+ // use it below a screen-size threshold; close conversations and gallery keep
+ // their detailed production models. Distinct in/out thresholds avoid flicker.
+ function distantActor(p,i,a){
+  const mesh=[],sides=8,width=clamp(a.build||1,.8,1.64),upper=['shirt','polo'].includes(a.outfit)?a.shirt:a.jacket;
+  function rings(x,z,rows,color,kind,bone=0){
+   const col=rgb(color),arr=rows.map(([y,rx,rz])=>Array.from({length:sides},(_,i)=>{const u=(i+.5)*Math.PI*2/sides;return [x+rx*Math.sin(u),y,z+rz*Math.cos(u)];}));
+   for(let j=1;j<rows.length;j++)for(let n=0;n<sides;n++){const m=(n+1)%sides,q=[arr[j-1][n],arr[j-1][m],arr[j][m],arr[j][n]],slope=-(rows[j][1]-rows[j-1][1])/Math.max(.005,rows[j][0]-rows[j-1][0]),d=Math.hypot(1,slope);
+    for(const k of tri){const u=((k===1||k===2?m:n)+.5)*Math.PI*2/sides;put(mesh,q[k],[Math.sin(u)/d,slope/d,Math.cos(u)/d],col,kind,.92,bone);}
+   }
+   for(const j of [0,arr.length-1]){const n=[0,j?1:-1,0];for(let i=1;i<sides-1;i++)for(const ix of [0,i,i+1])put(mesh,arr[j][ix],n,col,kind,.92,bone);}
+  }
+  const hw=.113*(a.headWidth||1),hd=.107*(a.headDepth||1),wa=.193*width,side=.20*width+.014;
+  rings(0,0,[[.80,wa*.91,.119*width],[.96,wa*1.03,.136*width],[1.22,wa*1.03,.139*width],[1.36,wa*1.08,.12*width],[1.425,.09,.08]],upper,27);
+  rings(0,.009,[[1.39,.062,.060],[1.515,.064,.064]],a.skin,24);
+  const headRows=[[1.465,hw*.50,hd*.62],[1.535,hw*.91,hd],[1.64,hw*1.04,hd*1.03],[1.738,hw*.72,hd*.78]];
+  rings(0,.008,headRows,a.skin,24);
+  // A far actor is intentionally coarse, but must never become faceless.
+  // Project a handful of opaque facial markers onto the real octagonal head
+  // surface. No new draw calls, textures or per-frame CPU work.
+  function headZ(x,y){let i=1;while(i<headRows.length-1&&headRows[i][0]<y)i++;
+   const u=headRows[i-1],v=headRows[i],t=clamp((y-u[0])/(v[0]-u[0]),0,1),rx=u[1]+(v[1]-u[1])*t,rz=u[2]+(v[2]-u[2])*t;
+   const nearX=rx*Math.sin(Math.PI/8),farX=rx*Math.sin(3*Math.PI/8),r=clamp((Math.abs(x)-nearX)/Math.max(.0001,farX-nearX),0,1);
+   return .008+rz*(Math.cos(Math.PI/8)+(Math.cos(3*Math.PI/8)-Math.cos(Math.PI/8))*r);
+  }
+  function markPoint(x,y,off=.0018){return[x,y,headZ(x,y)+off];}
+  function markTri(t,c,kind=24){const color=Array.isArray(c)?c:rgb(c);for(const q of t)put(mesh,q,[0,0,1],color,kind,.97,0);}
+  function markOval(x,y,rx,ry,c,off,kind=22){const pt=markPoint(x,y,off);for(let n=0;n<6;n++){const t=n*Math.PI/3,u=(n+1)*Math.PI/3;markTri([pt,markPoint(x+rx*Math.cos(t),y+ry*Math.sin(t),off),markPoint(x+rx*Math.cos(u),y+ry*Math.sin(u),off)],c,kind);}}
+  function markLine(x,y,X,Y,w,c,off,kind){const l=Math.hypot(X-x,Y-y)||1,dx=-(Y-y)*w/l/2,dy=(X-x)*w/l/2;
+   let b=[markPoint(x-dx,y-dy,off),markPoint(X-dx,Y-dy,off),markPoint(X+dx,Y+dy,off),markPoint(x+dx,y+dy,off)];markTri([b[0],b[1],b[2]],c,kind);markTri([b[0],b[2],b[3]],c,kind);
+  }
+  const eyeX=hw*.34,eyeY=1.611,eyeWidth=hw*.135;
+  for(const s of [-1,1]){
+   const x=s*eyeX;markOval(x,eyeY,eyeWidth,.0065,'#f1e7d8',.003,22);markOval(x,eyeY,.0062,.0054,a.eyes||'#514940',.0042,22);
+   markOval(x,eyeY,.0035,.0044,'#293039',.0053,22);
+   markLine(x-.012,1.631,x+.012,1.632,.0038,a.brow||a.hair,.0032,23);
+   if(a.glasses){
+    const c=a.frameColor||'#4b403c',rx=eyeWidth+.005,ry=.0118,L=x-rx,R=x+rx,B=eyeY-ry,T=eyeY+ry;
+    for(const z of [[L+.002,B,R-.002,B],[R-.002,B,R,T],[R,T,L,T],[L,T,L+.002,B]])markLine(...z,.0028,c,.008,26);
+   }
+  }
+  if(a.glasses)markLine(-eyeX+eyeWidth+.005,eyeY+.002,eyeX-eyeWidth-.005,eyeY+.002,.0028,a.frameColor||'#4b403c',.008,26);
+  const nose=markPoint(0,1.566,.013),nl=markPoint(-.010,1.563,.002),nr=markPoint(.010,1.563,.002),nt=markPoint(0,1.595,.002);
+  markTri([nl,nose,nt],a.skin);markTri([nose,nr,nt],a.skin);markTri([nl,nr,nose],rgb(a.skin).map(v=>v*.77));
+  markLine(-.018,1.535,0,1.533,.003,a.lip||'#986960',.003,24);markLine(0,1.533,.018,1.535,.003,a.lip||'#986960',.003,24);
+  rings(0,-.004,[[1.648,hw*1.04,hd],[1.718,hw*1.08,hd*1.08],[1.768,hw*.73,hd*.76],[1.78,hw*.3,hd*.36]],a.hair,25);
+  if(['long','wavy','bob','tied'].includes(a.hairStyle))rings(0,-.074,[[a.hairStyle==='long'?1.26:1.45,hw*.65,.05],[1.56,hw*1.06,.07],[1.69,hw,.06]],a.hair,25);
+  for(const z of [-1,1]){const leg=z<0?1:2,arm=leg+2;
+   rings(z*.094*width,-.005,[[.07,.062,.072],[.46,.075,.08],[.80,.095*width,.099*width],[.86,.091*width,.09]],a.pants,27,leg);
+   rings(z*.094*width,.035,[[.018,.072,.118],[.075,.076,.122],[.115,.065,.093]],a.shoes,28,leg);
+   rings(z*side,0,[[.91,.042,.048],[1.14,.057,.063],[1.31,.074,.073],[1.37,.056,.06]],upper,27,arm);
+   rings(z*side,.004,[[.826,.034,.033],[.865,.044,.043],[.926,.039,.037]],a.skin,24,arm);
+  }
+  if(a.formalTie)rings(0,.132*width,[[1.10,.014,.006],[1.17,.029,.010],[1.36,.017,.007]],a.formalTie,27);
+  if(a.accessory==='bag')rings(0,-.123*width,[[.94,.104,.053],[1.14,.134,.067],[1.29,.109,.045]],a.accent,27);
+  if(['book','folder','clipboard','snacks'].includes(a.accessory))rings(side+.035,.083,[[.84,.055,.025],[.90,.081,.037],[1.015,.065,.027]],a.accessory==='snacks'?'#d69852':a.accent,27,4);
+  return{mesh,profile:a,scale:personScale(p,i,a)};
+ }
  function createCanvas(canvas,world){const map=world.physical;if(map)world={...world,boxes:world.boxes.map(map),signs:world.signs.map(map)};const wrapRender=api=>{if(map){const draw=api.render;api.render=(c,people=[],time=0)=>draw(map(c),people.map(map),time);}return api;};const groups=groupWorld(world.boxes||[]),signs=signData(world);let api,gl,version=2;const prefs=preferences(),windows=windowSources(world);const governor=pixelGovernor(),solids=solidOccluders(world.boxes||[]);let frameStats={};let poolDay=-1,pools=[],poolData=new Float32Array(32);const settings={alpha:false,antialias:true,depth:true,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false};try{gl=canvas.getContext('webgl2',settings);}catch(e){}if(!gl){version=1;try{gl=canvas.getContext('webgl',settings)||canvas.getContext('experimental-webgl',settings);}catch(e){}}
  function resize(scale=prefs.profile().gpuScale*governor.scale){const q=prefs.profile(),safe=(n,d)=>Number.isFinite(Number(n))&&Number(n)>0?Number(n):d;const dr=clamp(safe(global.devicePixelRatio,1),.75,q.dpr),w=safe(canvas.clientWidth,safe(global.innerWidth,800)),h=safe(canvas.clientHeight,safe(global.innerHeight,480));let r=Math.min(dr*scale,Math.sqrt(q.pixels/(w*h)),4096/w,4096/h);if(gl&&limits){r=Math.min(r,limits[0]/w,limits[1]/h);}let W=Math.max(2,Math.floor(w*r)),H=Math.max(2,Math.floor(h*r));if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}}
  let limits=null;if(gl){try{let v=gl.getParameter(gl.MAX_VIEWPORT_DIMS);if(v&&Number(v[0])>0&&Number(v[1])>0)limits=v;}catch(e){}}
@@ -308,36 +367,6 @@
  // Weight the cache by bytes, not just entries. LRU evicts far/old character detail rather than
  // reserving all three LODs for every actor on startup; buffers are deleted on eviction and restore.
  let characterBytes=0;
- // The distant tier is a solid, rigged 3D silhouette, not a billboard. It keeps
- // the actor's precise height, build, major hair shape, clothes and props. Only
- // use it below a screen-size threshold; close conversations and gallery keep
- // their detailed production models. Distinct in/out thresholds avoid flicker.
- function distantActor(p,i,a){
-  const mesh=[],sides=8,width=clamp(a.build||1,.8,1.64),upper=['shirt','polo'].includes(a.outfit)?a.shirt:a.jacket;
-  function rings(x,z,rows,color,kind,bone=0){
-   const col=rgb(color),arr=rows.map(([y,rx,rz])=>Array.from({length:sides},(_,i)=>{const u=(i+.5)*Math.PI*2/sides;return [x+rx*Math.sin(u),y,z+rz*Math.cos(u)];}));
-   for(let j=1;j<rows.length;j++)for(let n=0;n<sides;n++){const m=(n+1)%sides,q=[arr[j-1][n],arr[j-1][m],arr[j][m],arr[j][n]],slope=-(rows[j][1]-rows[j-1][1])/Math.max(.005,rows[j][0]-rows[j-1][0]),d=Math.hypot(1,slope);
-    for(const k of tri){const u=((k===1||k===2?m:n)+.5)*Math.PI*2/sides;put(mesh,q[k],[Math.sin(u)/d,slope/d,Math.cos(u)/d],col,kind,.92,bone);}
-   }
-   for(const j of [0,arr.length-1]){const n=[0,j?1:-1,0];for(let i=1;i<sides-1;i++)for(const ix of [0,i,i+1])put(mesh,arr[j][ix],n,col,kind,.92,bone);}
-  }
-  const hw=.113*(a.headWidth||1),hd=.107*(a.headDepth||1),wa=.193*width,side=.20*width+.014;
-  rings(0,0,[[.80,wa*.91,.119*width],[.96,wa*1.03,.136*width],[1.22,wa*1.03,.139*width],[1.36,wa*1.08,.12*width],[1.425,.09,.08]],upper,27);
-  rings(0,.009,[[1.39,.062,.060],[1.515,.064,.064]],a.skin,24);
-  rings(0,.008,[[1.465,hw*.50,hd*.62],[1.535,hw*.91,hd],[1.64,hw*1.04,hd*1.03],[1.738,hw*.72,hd*.78]],a.skin,24);
-  rings(0,-.004,[[1.648,hw*1.04,hd],[1.718,hw*1.08,hd*1.08],[1.768,hw*.73,hd*.76],[1.78,hw*.3,hd*.36]],a.hair,25);
-  if(['long','wavy','bob','tied'].includes(a.hairStyle))rings(0,-.074,[[a.hairStyle==='long'?1.26:1.45,hw*.65,.05],[1.56,hw*1.06,.07],[1.69,hw,.06]],a.hair,25);
-  for(const z of [-1,1]){const leg=z<0?1:2,arm=leg+2;
-   rings(z*.094*width,-.005,[[.07,.062,.072],[.46,.075,.08],[.80,.095*width,.099*width],[.86,.091*width,.09]],a.pants,27,leg);
-   rings(z*.094*width,.035,[[.018,.072,.118],[.075,.076,.122],[.115,.065,.093]],a.shoes,28,leg);
-   rings(z*side,0,[[.91,.042,.048],[1.14,.057,.063],[1.31,.074,.073],[1.37,.056,.06]],upper,27,arm);
-   rings(z*side,.004,[[.826,.034,.033],[.865,.044,.043],[.926,.039,.037]],a.skin,24,arm);
-  }
-  if(a.formalTie)rings(0,.132*width,[[1.10,.014,.006],[1.17,.029,.010],[1.36,.017,.007]],a.formalTie,27);
-  if(a.accessory==='bag')rings(0,-.123*width,[[.94,.104,.053],[1.14,.134,.067],[1.29,.109,.045]],a.accent,27);
-  if(['book','folder','clipboard','snacks'].includes(a.accessory))rings(side+.035,.083,[[.84,.055,.025],[.90,.081,.037],[1.015,.065,.027]],a.accessory==='snacks'?'#d69852':a.accent,27,4);
-  return{mesh,profile:a,scale:personScale(p,i,a)};
- }
  function gpuCharacter(p,i,lod,a){const key=characterKey(p,i,a)+':'+lod;let row=characterBuffers.get(key);if(row){characterBuffers.delete(key);characterBuffers.set(key,row);return row;}
  const model=lod<0?distantActor(p,i,a):characterMesh(p,i,characterDetails[lod],a),bytes=model.mesh.length*4;
  while(characterBuffers.size&&(characterBuffers.size>=75||characterBytes+bytes>40*1024*1024)){const [k,v]=characterBuffers.entries().next().value;characterBuffers.delete(k);characterBytes-=v.bytes;dropVAOs(v.b);gl.deleteBuffer(v.b);const j=res.indexOf(v.b);if(j>=0)res.splice(j,1);}
@@ -461,7 +490,7 @@
      for(let y=ty*q.tile;y<bottom&&lo>0;y++)for(let x=tx*q.tile,idx=y*W+x;x<right;x++,idx++){lo=Math.min(lo,depth[idx]);if(!lo)break;}
      q.data[slot]=lo;
     }if(lo<=limit)return false;}return true;}
-   for(let i=0;i<people.length;i++){let n=people[i];if(!Number.isFinite(n.x)||!Number.isFinite(n.z))continue;let id=n.id||i;let index=profileIndex(n,i),st=motionState(old.get(id)||{x:n.x,z:n.z,ph:index*2.7,a:0,stamp:start},n,start,reduced);old.set(id,st);const personY=Number.isFinite(n.y)?n.y:baseY;let cent=project([n.x,personY+.87,n.z]);if(!sphereVisible(cent,1.25)||cent[2]>45||hiddenActor(cent,1.25))continue;const char=appearance(n,i),mesh=personLOD(characterLOD(cent[2],profile.level,true),n,i,char);
+   for(let i=0;i<people.length;i++){let n=people[i];if(!Number.isFinite(n.x)||!Number.isFinite(n.z))continue;let id=n.id||i;let index=profileIndex(n,i),st=motionState(old.get(id)||{x:n.x,z:n.z,ph:index*2.7,a:0,stamp:start},n,start,reduced);old.set(id,st);const personY=Number.isFinite(n.y)?n.y:baseY;let cent=project([n.x,personY+.87,n.z]);if(!sphereVisible(cent,1.25)||cent[2]>45||hiddenActor(cent,1.25))continue;const char=appearance(n,i),mesh=personLOD(n.galleryPreview===true&&n.galleryFinePortrait===true?2:characterLOD(cent[2],profile.level,true),n,i,char);
     const yaw=n.yaw||0,cy=Math.cos(yaw),sy=Math.sin(yaw),coat=mesh.profile?[1,1,1]:rgb(n.color||'#6d9490'),amp=st.a,ph=st.ph,scale=mesh.scale,teacher=characterGrip(n,mesh.profile),expr=actorExpression(time,index,amp,reduced,teacher,ph),special=actorSpecial(n,mesh.profile,time,index,reduced),boneRot=gaitRotations(ph,amp,teacher,special[0]),bob=expr[3];let hx=cam.x-n.x,hy=cam.y-(personY+1.0),hz=cam.z-n.z,hl=Math.hypot(hx,hy,hz)||1;const viewDir=[hx/hl,hy/hl,hz/hl];hx=viewDir[0]-.5326;hy=viewDir[1]+.6389;hz=viewDir[2]-.5551;hl=Math.hypot(hx,hy,hz)||1;const halfLight=[hx/hl,hy/hl,hz/hl];
     const pv=[],nv=[],worldV=[];for(let v of mesh.verts){const br=boneRot[v[11]|0],b=v[11],p=[v[0],v[1],v[2]],normal=[v[3],v[4],v[5]];if(v[9]===22)p[1]=1.61+(p[1]-1.61)*(1-.91*expr[0]);else if(v[9]===23)p[1]+=.003*expr[0];if(b){if(b===4&&special[0]>0)p[0]-=.35*special[0]*smooth01((1.37-p[1]-.10)/.40);let t=clamp((br[5]+.055-p[1])/.11,0,1);t=t*t*(3-2*t);let bc=1+(br[3]-1)*t,bs=br[4]*t,yy=p[1]-br[5];p[1]=br[5]+bc*yy-bs*p[2];p[2]=bs*yy+bc*p[2];yy=normal[1];normal[1]=bc*yy-bs*normal[2];normal[2]=bs*yy+bc*normal[2];const q=p[1]-br[2];p[1]=br[2]+q*br[0]-p[2]*br[1];p[2]=q*br[1]+p[2]*br[0];yy=normal[1];normal[1]=br[0]*yy-br[1]*normal[2];normal[2]=br[1]*yy+br[0]*normal[2];}if(special[1]>.001&&b===0&&p[1]>1.425)speechDeform(p,normal,v[9],b,special[1]);let breath=clamp((p[1]-.62)/.73,0,1);breath=breath*breath*(3-2*breath)*expr[1];const pp=[n.x+scale*(cy*p[0]+sy*p[2]),personY+scale*(p[1]+bob+breath),n.z+scale*(cy*p[2]-sy*p[0])],nn=[cy*normal[0]+sy*normal[2],normal[1],cy*normal[2]-sy*normal[0]];worldV.push(pp);nv.push(nn);pv.push(actorRGB(project(pp),nn,v,halfLight,viewDir,profile.level,coat));}
     for(let ids of mesh.tris){const n0=nv[ids[0]],v0=worldV[ids[0]],nz=n0[0]*(cam.x-v0[0])+n0[1]*(cam.y-v0[1])+n0[2]*(cam.z-v0[2]);if(nz<-.22*cent[2])continue;poly(ids.map(id=>pv[id]),{type:'actor'});}
@@ -480,5 +509,5 @@
    if(surface!==canvas){ctx.imageSmoothingEnabled=true;if('imageSmoothingQuality'in ctx)ctx.imageSmoothingQuality=profile.level===0?'medium':'high';ctx.drawImage(surface,0,0,canvas.width,canvas.height);}const elapsed=clock()-start;avgMs=avgMs*.92+elapsed*.08;if(dynamic&&profile.level<2&&++frames%28===0){if(avgMs>profile.goal)adaptive=Math.max(profile.min,adaptive*.89);else if(avgMs<profile.goal*.58)adaptive=Math.min(profile.max,adaptive*1.065);}
   }
   return {mode:'Canvas 3D',getRenderStats:()=>({mode:'Canvas 3D',width:W,height:H,scale:adaptive,adaptive:dynamic&&prefs.getQuality()!=='high'}),setAdaptiveResolution(v){dynamic=v!==false;adaptive=1;frames=0;avgMs=15;return dynamic;},getQuality:()=>prefs.getQuality(),setQuality(name){const was=prefs.getQuality(),value=prefs.setQuality(name);if(was!==value){adaptive=1;frames=0;avgMs=15;activeQuality=value;}if(!ended)resize();return value;},getReducedMotion:()=>prefs.getReducedMotion(),setReducedMotion(value){return prefs.setReducedMotion(value);},getDaylight:()=>prefs.getDaylight(),setDaylight(value){return prefs.setDaylight(value);},resize(){if(!ended)resize();},render,dispose(){ended=true;old.clear();noteTrail.clear();palettes.clear();floorTextures.clear();badgeTextures.clear();personCache.clear();personCacheCost=0;bits=depth=img=null;}};}
- global.SchoolRenderer=Object.freeze({create:createCanvas,inspectCharacterMesh:(npc,detail=1,index=0)=>characterMesh(npc,index,detail),inspectCosmeticMotion:(npc,time=0,reduced=false)=>specialMotion(appearance(npc,0),time,reduced),inspectSpeechAmount:(actor,time=0,reduced=false)=>speechAmount(actor,time,profileIndex(actor,0),reduced),inspectBanknoteTrail:createBanknoteTrail});
+ global.SchoolRenderer=Object.freeze({create:createCanvas,inspectCharacterMesh:(npc,detail=1,index=0)=>characterMesh(npc,index,detail),inspectDistantCharacter:(npc,index=0)=>{const a=appearance(npc,index);return a?distantActor(npc,index,a):null;},inspectCosmeticMotion:(npc,time=0,reduced=false)=>specialMotion(appearance(npc,0),time,reduced),inspectSpeechAmount:(actor,time=0,reduced=false)=>speechAmount(actor,time,profileIndex(actor,0),reduced),inspectBanknoteTrail:createBanknoteTrail});
 })(typeof window!=='undefined'?window:globalThis);

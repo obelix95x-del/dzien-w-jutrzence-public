@@ -20,7 +20,8 @@ const skull=[
  [1.710,.067,.077,-.011],[1.730,.042,.049,-.011],[1.743,.010,.014,-.011]
 ];
 function build(api,p={},detail=1){
- const n=detail<.8?20:detail>1.2?(p.design?46:52):30, seg=detail<.8?8:detail>1.2?16:12;
+ const form=p.design||p.portraitForm||null,formal=!!p.formalPortrait;
+ const n=detail<.8?20:detail>1.2?(form?46:52):30, seg=detail<.8?8:detail>1.2?16:12;
  const hw=get(p,'headWidth',1),hd=get(p,'headDepth',1),len=get(p,'faceLength',1,.9,1.1),nw=get(p,'noseWidth',1),nl=get(p,'noseLength',1),ew=get(p,'eyeWidth',1);
  const skin=p.skin||'#cfa88b',hair=p.hair||'#514137',iris=p.eyes||p.iris||'#65594e',brow=p.brow||tint(hair,.8),lip=p.lip||blend(skin,'#944a42',.38);
  const style=p.hairStyle||'short', shape=p.faceShape||'oval';
@@ -41,11 +42,10 @@ function build(api,p={},detail=1){
  if(shape==='round')x*=1+.065*low;
  else if(shape==='square')x*=1+.09*Math.sin(low*Math.PI*.85);
  else if(shape==='narrow')x*=.96-.10*low;
- if(p.design){x*=1+(p.design.jaw-1)*low*.85;z*=1+.035*(p.design.jaw-1)*low;}
+ if(form){x*=1+(form.jaw-1)*low*.85;z*=1+.035*(form.jaw-1)*low;}
  const r=[x*hw*(1+(jawWidth-1)*low),z*hd,oz*hd];if(rings.size<640)rings.set(y,r);return r;}
  function facialZ(x,y){const ax=Math.abs(x)/hw;
  // Nose is supported by the same continuous facial mesh, rather than a detached block.
- const form=p.design;
  // Soft, continuous facial landmarks: tapered nasal fold, malar plane and the
  // hollow beneath the lip. Minimal asymmetry, not a row of pasted-on decals.
  let relief=0;
@@ -70,7 +70,7 @@ function build(api,p={},detail=1){
  function faceZ(x,y){const [rx,rz,oz]=ring(y);const cs=Math.sqrt(Math.max(0,1-(x/rx)**2));return oz+rz*cs**.77+facialZ(x,y)*clamp(cs*2,0,1);}
  function pos(t,y){const [rx,rz,oz]=ring(y),s=Math.sin(t),c=Math.cos(t),x=rx*s,z=c>=0?faceZ(x,y):oz+rz*c;return [x,yWorld(y),z];}
  function grad(t,y,fn=pos){const ds=sub(fn(t+.002,y),fn(t-.002,y)),dy=sub(fn(t,y+.001),fn(t,y-.001));const v=norm(cross(ds,dy));return Math.hypot(...v)>.01?v:[Math.sin(t),0,Math.cos(t)];}
- const arc=u=>u-(p.design&&detail>1.2?.495:.43)*Math.sin(u); // Put sampling density under the eyes and nose, rather than under the hair at the back.
+ const arc=u=>u-(form&&detail>1.2?.495:.43)*Math.sin(u); // Put sampling density under the eyes and nose, rather than under the hair at the back.
  const rows=detail<.8?skull.filter((v,i)=>i%2===0||i===skull.length-1||i===7||i===9).map(v=>v[0]):skull.map(v=>v[0]);
  if(detail>=.8)rows.push(1.510,1.527,1.539,1.545,1.557,1.563,1.574,1.589,1.600,1.613,1.628,1.644);else rows.push(1.539,1.557,1.589,1.613);if(detail>1.2){for(let y=1.485;y<1.705;y+=.0045)if(!rows.some(k=>Math.abs(k-y)<.00125))rows.push(y);}rows.sort((a,b)=>a-b);
  const frontArc=Array.from({length:Math.floor(n/3)+1},(_,i)=>arc(TAU*i/n));
@@ -163,7 +163,7 @@ function build(api,p={},detail=1){
   strip(browPath,.0031*get(p,'browFullness',1,.85,1.2),.0026,blend(brow,skin,.08),23);
   if(detail>1.2)for(let j=0;j<8;j++){const u=(j+.5)/8,x=cx+side*(-.015+u*.030),y=by+.002*Math.sin(u*Math.PI);strip([[x,y-.0007],[x+side*.0019,y+.0010]],.00055,.0033,tint(brow,.94+(j%3)*.035),23);}
  }
- if(detail>=.8){for(const s of [-1,1]){
+ if(detail>=.8||formal){for(const s of [-1,1]){
   const cx=s*.0097*nw,y=1.5583;
   patch(cx,y,.0045,.0021,.0008,blend(skin,'#8a6152',.21),24,10,.0002);
   patch(cx,y,.0028,.00105,.00135,blend(skin,'#705146',.32),24,8,.0002);
@@ -187,7 +187,7 @@ function build(api,p={},detail=1){
    const pts3=pts.map((z,j)=>point(...z,j<2?.0017:.0008)),normals=pts.map((z,j)=>{const a=faceNormal(...z);a[1]+=(1-(z[0]/mouthHalf)**2)*(hi?-.22:.19);return norm(a);});
    quad(pts3,normals,hi?blend(lip,skin,.22):blend(lip,skin,.38),mouthTag(hi?34:35));
   }seam.push([u*mouthHalf,crease(u),.18+.82*(1-u*u)]);
- }seam.push([mouthHalf,crease(1),.18]);strip(seam,.00085,.0027,blend(lip,brow,.18),mouthTag(35));
+ }seam.push([mouthHalf,crease(1),.18]);strip(seam,formal?.00135:.00085,.0027,blend(lip,brow,formal?.30:.18),mouthTag(35));
  // A dark inner-mouth surface is zero-area at rest. The very same vertices
  // separate into an aperture at speech time; upper/lower lips move with it.
  const cavity=blend(lip,'#2c1e23',.87);
@@ -199,7 +199,7 @@ function build(api,p={},detail=1){
  }
  // Hair cap varies the hairline, strand direction, volume, parting and shoulder length by style.
  const long=style==='long'||style==='wavy',bob=style==='bob',tied=style==='tied',buzz=style==='buzz',part=style==='sidepart',short=!(long||bob||tied);
- const finish=p.design?.hairFinish||'', fringeDir=p.design?.sweep||(signature(13)<0?-1:1);
+ const finish=form?.hairFinish||'', fringeDir=form?.sweep||(signature(13)<0?-1:1);
  function hairBase(t){const c=Math.cos(t),s=Math.sin(t),a=Math.acos(clamp(c,-1,1)),v=s*fringeDir;
   // A broad frontal hairline, independent of the length at the nape. Bob and long hairstyles
   // have a real temple/side-lock transition, not a helmet sloping from the scalp to the jaw.
@@ -262,7 +262,7 @@ function build(api,p={},detail=1){
    for(const a of [rootL,midL,midR,rootL,midR,rootR,midL,tip,midR])emit(a[0],a[1],c,25,.97);
   }
  }
- if(!buzz && detail>=.8 && !p.design){ // slender opaque flyaways tracing near the silhouette; grouped, not full-head stripes
+ if(!buzz && detail>=.8 && !form){ // slender opaque flyaways tracing near the silhouette; grouped, not full-head stripes
   const locks=long||bob?8:4,steps=6;
   for(let i=0;i<locks;i++){
    const sign=i%2?1:-1,start=sign*(.94+.08*Math.floor(i/2)),end=.54+.038*(i%3),drop=long?.027:bob?.010:.004,w=.027+.005*(i%3);
@@ -276,7 +276,7 @@ function build(api,p={},detail=1){
  // Broad locks change direction around a part or toward the gather. They are
  // curved opaque ribbons on the existing cap, *not* hair cards in front of
  // the face. Keep the distant mesh unchanged and avoid per-frame animation.
- if(p.design && detail>=.8){
+ if(form && detail>=.8){
   const sections=6, count=buzz?10:detail>1.2?23:18;
   const split=fringeDir*(.20+.12*(signature(6)+.5)),wavy=finish==='layered'||finish==='loose-wave',cropped=buzz||finish==='textured'||finish==='quiff';
   function fibrePoint(t,f,d){
@@ -326,11 +326,11 @@ function build(api,p={},detail=1){
  if(p.glasses){
  const frame=p.frameColor||'#4b403c';
  for(let s of [-1,1]){const cx=s*eyeDist,points=[];
-  for(let i=0;i<=12;i++){const t=i*TAU/12,cos=Math.cos(t),sin=Math.sin(t),r=.019;points.push([cx+r*Math.sign(cos)*Math.abs(cos)**.65,1.610+.012*Math.sign(sin)*Math.abs(sin)**.65]);}
-  strip(points,.0017,.0117,frame,26);
-  const outer=point(cx+s*.018,1.61,.012),back=[s*.095*hw,1.61,-.005],w=.0015,normal=[s,0,0];quad([[outer[0],outer[1]-w,outer[2]],[back[0],back[1]-w,back[2]],[back[0],back[1]+w,back[2]],[outer[0],outer[1]+w,outer[2]]],[normal,normal,normal,normal],frame,26);
+  for(let i=0;i<=12;i++){const t=i*TAU/12,cos=Math.cos(t),sin=Math.sin(t),r=formal?.0228:.019;points.push([cx+r*Math.sign(cos)*Math.abs(cos)**(formal?.55:.65),1.610+(formal?.0142:.012)*Math.sign(sin)*Math.abs(sin)**(formal?.62:.65)]);}
+  strip(points,formal?.00225:.0017,.0117,frame,26);
+  const outer=point(cx+s*(formal?.022:.018),1.61,.012),back=[s*.095*hw,1.61,-.005],w=.0015,normal=[s,0,0];quad([[outer[0],outer[1]-w,outer[2]],[back[0],back[1]-w,back[2]],[back[0],back[1]+w,back[2]],[outer[0],outer[1]+w,outer[2]]],[normal,normal,normal,normal],frame,26);
  }
- strip([[-.018*hw,1.612,.8],[0,1.615,1],[.018*hw,1.612,.8]],.0018,.0112,frame,26);
+ strip([[formal?-.018*hw-.001:-.018*hw,1.612,.8],[0,1.615,1],[formal?.018*hw+.001:.018*hw,1.612,.8]],formal?.0021:.0018,.0112,frame,26);
  }
 }
 global.SchoolCharacterHead=Object.freeze({build});

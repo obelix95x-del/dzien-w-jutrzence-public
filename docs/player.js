@@ -489,27 +489,175 @@
     }
     const npcs=(world.npcs||[]).map((p,i)=>({id:p.id,name:p.name,role:p.role,color:p.color,kind:p.kind,staffName:p.staffName,teacherKey:p.teacherKey,subjects:Array.isArray(p.subjects)?p.subjects.slice():undefined,appearance:p.appearance,x:num(p.x),z:num(p.z),y:floorZones.length?baseY(num(p.x),num(p.z)):num(p.y),floor:zoneAt(num(p.x),num(p.z))?.id??num(p.floor,0),yaw:num(p.yaw),stride:i*.87,moving:false,walkPhase:(i*.87)%TAU,walkBlend:0,moveSpeed:0,turning:0}));
     const npcById=new Map(npcs.map(p=>[p.id,p]));
-    const walkers=(world.npcs||[]).map((p,i)=>{const route=[{x:num(p.x),z:num(p.z)},...(p.waypoints||[]).filter(q=>Number.isFinite(q.x)&&Number.isFinite(q.z))];return {route,defaultRoute:route,routeKey:'default',index:route.length>1?1:0,dir:1,speed:clamp(num(p.speed,.58+(i%4)*.105),.35,1.2),wait:.35+(i%5)*.49,speedNow:0,legDistance:0};});
+    // NPC trips are local to the invented campus. Unlike the navigation hint's
+    // dense distance fields, this planner explores a small sparse lattice on
+    // demand in bounded batches. Neither the player pose nor NPC sources change.
+    const NPC_R=.19,NPC_STEP=.56;
+    const navCaches=new Map();
+    function navCache(zone){
+      if(!zone)return null;
+      let g=navCaches.get(zone.id);if(g)return g;
+      const left=zone.minX+.03,top=zone.minZ+.03,width=Math.floor((zone.maxX-left)/NPC_STEP)+1,height=Math.floor((zone.maxZ-top)/NPC_STEP)+1;
+      g={zone,left,top,width,height,count:width*height,free:new Map(),edges:new Map()};
+      g.pos=k=>({x:left+k%width*NPC_STEP,z:top+Math.floor(k/width)*NPC_STEP});
+      g.ok=k=>{if(!g.free.has(k)){const p=g.pos(k);g.free.set(k,zoneAt(p.x,p.z)===zone&&!blocked(p.x,p.z,NPC_R));}return g.free.get(k);};
+      navCaches.set(zone.id,g);return g;
+    }
+    function navSnap(g,p){
+      const ix=Math.round((p.x-g.left)/NPC_STEP),iz=Math.round((p.z-g.top)/NPC_STEP);
+      let winner=-1,best=Infinity;
+      for(let j=Math.max(0,iz-2);j<=Math.min(g.height-1,iz+2);j++)for(let i=Math.max(0,ix-2);i<=Math.min(g.width-1,ix+2);i++){
+        const k=j*g.width+i;if(!g.ok(k))continue;const q=g.pos(k),d=Math.hypot(p.x-q.x,p.z-q.z);
+        if(d<best&&pathClear(p.x,p.z,q.x,q.z,NPC_R)){winner=k;best=d;}
+      }return winner;
+    }
+    function navLinks(g,k){
+      if(g.edges.has(k))return g.edges.get(k);
+      const x=k%g.width,z=Math.floor(k/g.width),a=g.pos(k),rows=[];
+      for(let i=0;i<8;i++){const [dx,dz]=navDirs[i],ix=x+dx,iz=z+dz;if(ix<0||iz<0||ix>=g.width||iz>=g.height)continue;
+        const id=iz*g.width+ix;if(!g.ok(id))continue;
+        if(dx&&dz&&(!g.ok(k+dx)||!g.ok(k+dz*g.width)))continue;
+        const b=g.pos(id);if(pathClear(a.x,a.z,b.x,b.z,NPC_R))rows.push([id,i<4?NPC_STEP:NPC_STEP*Math.SQRT2]);
+      }g.edges.set(k,rows);return rows;
+    }
+    function navSearch(start,target){
+      if(pathClear(start.x,start.z,target.x,target.z,NPC_R))return {step:()=>[target]};
+      const zone=zoneAt(start.x,start.z),g=navCache(zone);if(!g||zoneAt(target.x,target.z)!==zone)return null;
+      const from=navSnap(g,start),to=navSnap(g,target);if(from<0||to<0)return null;
+      const end=g.pos(to),cost=new Map([[from,0]]),prior=new Map(),heap=[];let expanded=0;
+      const heuristic=k=>{const p=g.pos(k);return Math.hypot(p.x-end.x,p.z-end.z)*1.09;};
+      function push(id,c){const row={id,c,rank:c+heuristic(id)};heap.push(row);let a=heap.length-1;while(a){const b=(a-1)>>1;if(heap[b].rank<=row.rank)break;heap[a]=heap[b];a=b;}heap[a]=row;}
+      function pop(){const a=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let j=i*2+1;if(j+1<heap.length&&heap[j+1].rank<heap[j].rank)j++;if(heap[j].rank>=last.rank)break;heap[i]=heap[j];i=j;}heap[i]=last;}return a;}
+      push(from,0);
+      function route(){
+        const raw=[target];let k=to;
+        for(let i=0;i<g.count;i++){raw.push(g.pos(k));if(k===from)break;k=prior.get(k);if(k===undefined)return null;}raw.reverse();
+        // Keep only segments with exact swept disk visibility. Bound the lookahead.
+        const out=[];let p=start,i=0;
+        while(i<raw.length){let j=i;
+          if(!pathClear(p.x,p.z,raw[j].x,raw[j].z,NPC_R))return null;
+          for(let n=i+1;n<Math.min(raw.length,i+16);n++){if(pathClear(p.x,p.z,raw[n].x,raw[n].z,NPC_R))j=n;else if(n-j>3)break;}
+          out.push(raw[j]);p=raw[j];i=j+1;
+        }return out;
+      }
+      return {step(budget){
+        while(budget-->0&&heap.length&&expanded<3600){const {id,c}=pop();if(c!==cost.get(id))continue;expanded++;if(id===to)return route();
+          for(const [j,d] of navLinks(g,id)){const next=c+d;if(next+1e-8<(cost.get(j)??Infinity)){cost.set(j,next);prior.set(j,id);push(j,next);}}
+        }return heap.length&&expanded<3600?undefined:null;
+      }};
+    }
+    function unitSeed(id){let n=2166136261;for(const c of String(id))n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0||1;}
+    function rnd(w){let n=w.seed;n^=n<<13;n^=n>>>17;n^=n<<5;w.seed=n>>>0||1;return w.seed/4294967296;}
+    let planning=null,plannerTick=0,plannerCursor=0;
+    function mobileKind(p){return p.kind==='teacher'||/^nauczyciel/.test(String(p.role||'').toLowerCase())?'teacher':p.kind==='adult'||/^opiekun/.test(String(p.role||'').toLowerCase())?'staff':'student';}
+    const walkers=(world.npcs||[]).map((p,i)=>{
+      const route=[{x:num(p.x),z:num(p.z)},...(p.waypoints||[]).filter(q=>Number.isFinite(q.x)&&Number.isFinite(q.z))],dynamic=route.length>1&&!!zoneAt(p.x,p.z);
+      const w={route:dynamic?[]:route,defaultRoute:route,routeKey:'default',index:route.length>1?1:0,dir:1,speed:clamp(num(p.speed,.58+(i%4)*.105),.35,1.2),wait:.35+(i%5)*.49,speedNow:0,legDistance:0,
+        dynamic,kind:mobileKind(p),seed:unitSeed(p.id||i),goal:null,portal:null,crossing:false,request:0,recent:[],settled:0,stuck:0,home:route[0],lessonRoute:null};
+      if(dynamic){w.wait=.4+2.2*rnd(w);w.speed=clamp(w.speed*(.9+.20*rnd(w)),.38,1.2);}return w;
+    });
     let teachingSubject=null;
+    function invalidateNPC(w){w.request++;w.route=[];w.index=1;w.goal=null;w.portal=null;w.crossing=false;w.speedNow=0;w.stuck=0;w.legDistance=0;}
     function setTeachingSubject(subject){
       subject=typeof subject==='string'&&subject.length>0&&subject.length<80?subject:null;if(dead||subject===teachingSubject)return 0;teachingSubject=subject;
       let changed=0;
-      // Virtual school lesson transitions only. Alternate symbolic routes are authored
-      // for this fictional game; no real-world time, tracking or location is consulted.
-      for(let i=0;i<npcs.length;i++){const source=world.npcs[i],n=npcs[i],w=walkers[i];if(n.kind!=='teacher'||!source.subjectRoutes)continue;
-        const alternate=subject&&Object.prototype.hasOwnProperty.call(source.subjectRoutes,subject)&&Array.isArray(source.subjectRoutes[subject])?source.subjectRoutes[subject]:null;
-        const key=alternate?'subject:'+subject:'default';if(w.routeKey===key)continue;
+      for(let i=0;i<npcs.length;i++){const source=world.npcs[i],n=npcs[i],w=walkers[i];if(n.kind!=='teacher'||!w.dynamic)continue;
+        const teaches=!!subject&&Array.isArray(source.subjects)&&source.subjects.includes(subject);
+        const alternate=teaches&&Array.isArray(source.subjectRoutes?.[subject])?source.subjectRoutes[subject]:null,key=teaches?'subject:'+subject:'default';
+        if(w.routeKey===key)continue;
         const route=alternate?alternate.map(q=>({x:q?.x,z:q?.z})):w.defaultRoute;
-        if(!route.length||route.some((q,j)=>!Number.isFinite(q.x)||!Number.isFinite(q.z)||(!world.stair&&!sameZone(source.x,source.z,q.x,q.z))||blocked(q.x,q.z,.20)||(j>0&&!lineClear(route[j-1].x,route[j-1].z,q.x,q.z,.20))))continue;
-        const start=route[0];w.route=route;w.routeKey=key;w.index=route.length>1?1:0;w.dir=1;w.wait=.3+(i%5)*.11;w.speedNow=0;w.legDistance=0;
-        n.x=start.x;n.z=start.z;n.y=baseY(n.x,n.z);n.floor=zoneAt(n.x,n.z)?.id??num(source.floor,0);n.moving=false;n.moveSpeed=n.walkBlend=n.turning=0;n.stride=i*.87;n.walkPhase=n.stride%TAU;n.teachingSubject=alternate?subject:null;
-        if(route.length>1)n.yaw=Math.atan2(route[1].x-n.x,route[1].z-n.z);
-        if(navTarget?.id===n.id)stopAssist();for(const k of fields.keys())if(k.startsWith(n.id+':mobile:'))fields.delete(k);routeMemo=null;changed++;
+        if(!route.length||route.some(q=>!Number.isFinite(q.x)||!Number.isFinite(q.z)||!zoneAt(q.x,q.z)||blocked(q.x,q.z,NPC_R)))continue;
+        w.routeKey=key;w.lessonRoute=teaches?route:null;n.teachingSubject=teaches?subject:null;
+        // Switching lessons changes a destination, never the character's position,
+        // heading, gait phase, or an active player navigation target.
+        invalidateNPC(w);w.wait=.2+rnd(w)*1.5;changed++;
       }return changed;
+    }
+    function goalKey(p){return Math.round(p.x/1.35)+':'+Math.round(p.z/1.35);}
+    function chooseNPCGoal(p,w,i){
+      const lesson=w.lessonRoute,anchor=lesson?lesson[Math.floor(rnd(w)*lesson.length)]:w.home,zone=zoneAt(anchor.x,anchor.z);
+      if(!zone)return null;
+      const r=lesson?2.45:w.kind==='teacher'?8.1:w.kind==='staff'?13.5:15.5;
+      const options=[];
+      function add(q,bias=1){
+        if(!q||zoneAt(q.x,q.z)!==zone||blocked(q.x,q.z,NPC_R)||(!lesson&&Math.hypot(q.x-anchor.x,q.z-anchor.z)>r+1))return;
+        if(Math.hypot(q.x-p.x,q.z-p.z)<(lesson?1.05:2.05))return;
+        const key=goalKey(q);if(w.recent.includes(key)||options.some(g=>g.key===key))return;
+        // Don't choose an occupied endpoint or one already reserved by another trip.
+        for(let j=0;j<npcs.length;j++){if(j===i)continue;const n=npcs[j],goal=walkers[j].goal;
+          if(n.floor===zone.id&&Math.hypot(n.x-q.x,n.z-q.z)<.60||goal&&Math.hypot(goal.x-q.x,goal.z-q.z)<.82)return;
+        }
+        options.push({x:q.x,z:q.z,key,bias});
+      }
+      const authored=lesson||w.defaultRoute;for(const q of authored)add(q,lesson?3:1.6);
+      // Sample actual collision-free points, not imaginary doors. Home areas keep
+      // teachers discoverable, while students and cleaners can take longer routes.
+      for(let j=0;j<20;j++){
+        const angle=rnd(w)*TAU,range=(lesson?.35:2.2)+rnd(w)*(r-(lesson?.35:2.2));
+        const q={x:anchor.x+Math.sin(angle)*range,z:anchor.z+Math.cos(angle)*range};add(q,lesson?1.4:1);
+      }
+      if(!options.length){if(w.recent.length>1){w.recent.shift();}return null;}
+      let cursor=rnd(w)*options.reduce((sum,g)=>sum+g.bias,0);
+      for(const q of options){cursor-=q.bias;if(cursor<=0)return q;}return options[options.length-1];
+    }
+    function localNPCGoal(p,w){
+      const goal=w.goal,here=zoneAt(p.x,p.z),there=zoneAt(goal?.x,goal?.z),st=world.stair;
+      if(!goal||!here||!there)return null;if(here===there)return {target:goal,portal:null};
+      if(!st?.stacked)return null;
+      const up=here.id===0||(here.id===2&&there.id===1);
+      const center=here.id===0?st.lowerX:here.id===1?st.upperX:st.stairX;
+      const seam=here.id===0?st.entryZ:here.id===1?st.exitZ:up?st.exitZ:st.entryZ,dir=up?1:-1;
+      const target={x:center,z:seam-dir*.30};
+      return {target,portal:{dir,seam,center,to:here.id===2?(up?1:0):2,shift:here.id===0?st.stairX-st.lowerX:here.id===1?st.stairX-st.upperX:up?st.upperX-st.stairX:st.lowerX-st.stairX}};
+    }
+    function planner(dt){
+      plannerTick+=dt;if(plannerTick<.025)return;plannerTick=0;
+      if(planning){
+        const {w,p,request,search,portal}=planning;if(w.request!==request||!w.goal){planning=null;return;}
+        const result=search.step(96);if(result===undefined)return;
+        planning=null;
+        if(!result?.length){w.recent.push(goalKey(w.goal));if(w.recent.length>4)w.recent.shift();invalidateNPC(w);w.wait=.5+1.6*rnd(w);return;}
+        w.route=[{x:p.x,z:p.z},...result];w.index=1;w.dir=1;w.portal=portal;w.legDistance=0;w.stuck=0;return;
+      }
+      for(let count=0;count<walkers.length;count++){
+        const i=plannerCursor++%walkers.length,p=npcs[i],w=walkers[i];
+        if(!w.dynamic||w.wait>0||w.route.length>1||w.crossing)continue;
+        if(p.kind==='teacher'&&Math.hypot(p.x-camera.x,p.z-camera.z)<.95&&sameZone(p.x,p.z,camera.x,camera.z))continue;
+        w.goal??=chooseNPCGoal(p,w,i);if(!w.goal){w.wait=1.2+3*rnd(w);return;}
+        const local=localNPCGoal(p,w);if(!local){invalidateNPC(w);w.wait=6+3*rnd(w);return;}
+        const search=navSearch(p,local.target);if(!search){w.recent.push(goalKey(w.goal));if(w.recent.length>4)w.recent.shift();invalidateNPC(w);w.wait=.7+1.4*rnd(w);return;}
+        planning={w,p,request:w.request,search,...local};return;
+      }
+    }
+    function finishNPCTrip(p,w){
+      if(w.portal&&!w.crossing){
+        w.crossing=true;w.route=[{x:p.x,z:p.z},{x:w.portal.center,z:w.portal.seam+w.portal.dir*.31}];w.index=1;return;
+      }
+      if(w.goal){w.recent.push(goalKey(w.goal));if(w.recent.length>4)w.recent.shift();}
+      invalidateNPC(w);w.settled++;w.wait=(w.lessonRoute?7:2.4)+rnd(w)*(w.lessonRoute?14:7.6);
+    }
+    function portalMove(p,w,i,xx,zz){
+      const q=w.portal;if(!w.crossing||!q)return false;
+      const cross=q.dir*(zz-q.seam)>0&&q.dir*(p.z-q.seam)<=0;if(!cross)return false;
+      const t=(q.seam-p.z)/(zz-p.z),x=p.x+t*(xx-p.x),dest=xx+q.shift;
+      if(Math.abs(x-q.center)>world.stair.width*.5-NPC_R-.12||zoneAt(dest,zz)?.id!==q.to||!lineClear(p.x,p.z,x,q.seam,NPC_R)||!lineClear(x+q.shift,q.seam,dest,zz,NPC_R))return false;
+      for(let j=0;j<npcs.length;j++){const n=npcs[j];if(j!==i&&n.floor===q.to&&Math.hypot(n.x-dest,n.z-zz)<.48)return 'wait';}
+      p.x=dest;p.z=zz;p.floor=q.to;p.y=baseY(dest,zz);w.route=[];w.index=1;w.portal=null;w.crossing=false;w.speedNow=0;w.stuck=0;w.wait=.13;return true;
+    }
+    function roomToMove(p,i,x,z){
+      const close=.47*.47;
+      // The player remains free to move (no NPC collision added to player physics),
+      // but pedestrians don't intentionally approach through the player's camera.
+      const cd=(x-camera.x)**2+(z-camera.z)**2;
+      if(cd<close&&cd<(p.x-camera.x)**2+(p.z-camera.z)**2-1e-8&&sameZone(p.x,p.z,camera.x,camera.z))return false;
+      for(let j=0;j<npcs.length;j++){if(i===j)continue;const q=npcs[j];if(q.floor!==p.floor)continue;const dx=x-q.x,dz=z-q.z,d=dx*dx+dz*dz;
+        if(d<close&&d<(p.x-q.x)**2+(p.z-q.z)**2-1e-8)return false;
+      }
+      return true;
     }
     // Fictional pedestrian animation: accelerate/brake, turn before walking, and
     // advance the gait from actual distance. No use of any real person's gait.
-    function stepNPCs(dt){if(dt<=0)return;for(let i=0;i<npcs.length;i++){
+    function stepNPCs(dt){if(dt<=0)return;planner(dt);for(let i=0;i<npcs.length;i++){
       const p=npcs[i],w=walkers[i];p.moving=false;p.moveSpeed=0;p.turning=0;
       function turn(want,limit){const old=p.yaw,err=wrap(want-old),delta=clamp(err*(1-Math.exp(-9*dt)),-limit*dt,limit*dt);p.yaw=wrap(old+delta);p.turning=delta/dt;}
       function gait(distance){
@@ -522,14 +670,15 @@
         p.walkBlend+=(blend-p.walkBlend)*(1-Math.exp(-(blend>p.walkBlend?12:15)*dt));
         if(blend===0&&p.walkBlend<.002)p.walkBlend=0;
       }
-      if(w.route.length<2){w.speedNow=0;gait(0);continue;}
       const cx=p.x-camera.x,cz=p.z-camera.z,cd2=cx*cx+cz*cz;
       if(p.kind==='teacher'&&cd2<.95*.95&&sameZone(p.x,p.z,camera.x,camera.z)&&lineClear(p.x,p.z,camera.x,camera.z,.028)){
         w.speedNow=0;if(cd2>.14*.14)turn(Math.atan2(camera.x-p.x,camera.z-p.z),2.6);gait(0);continue;
       }
       if(w.wait>0){w.wait=Math.max(0,w.wait-dt);w.speedNow=0;gait(0);continue;}
+      if(w.route.length<2){w.speedNow=0;gait(0);continue;}
       const t=w.route[w.index],dx=t.x-p.x,dz=t.z-p.z,dist=Math.hypot(dx,dz);
       if(dist<.012){
+        if(w.dynamic){if(w.index===w.route.length-1){finishNPCTrip(p,w);}else{w.index++;w.legDistance=0;}gait(0);continue;}
         // Both ends pause briefly, but a straight intermediate segment can be
         // traversed continuously. Duplicate start waypoints are harmless.
         if(w.index===w.route.length-1||w.index===0){w.dir=w.index===0?1:-1;w.wait=.8+((i+w.index)%3)*.51;w.speedNow=0;}
@@ -550,7 +699,26 @@
       // Do not slide sideways/backwards while turning in place.
       const step=Math.min(dist,(before+w.speedNow)*.5*dt*alignment);
       if(step<1e-7){gait(0);continue;}
-      const xx=p.x+dx/dist*step,zz=p.z+dz/dist*step;
+      let xx=p.x+dx/dist*step,zz=p.z+dz/dist*step;
+      if(w.dynamic){
+        const transition=w.crossing&&portalMove(p,w,i,xx,zz);
+        if(transition==='wait'){w.stuck+=dt;w.speedNow=0;if(w.stuck>4){invalidateNPC(w);w.wait=.5+rnd(w)*2;}gait(0);continue;}
+        if(transition===true){w.legDistance+=step;gait(step);continue;}
+        const validMove=(x,z)=>sameZone(p.x,p.z,x,z)&&pathClear(p.x,p.z,x,z,NPC_R);
+        if(!roomToMove(p,i,xx,zz)){
+          // Pass to the right if another walker occupies the lane, with a short
+          // alternative sidestep on narrow passages. No pushing through anyone.
+          let passed=false;
+          if(!w.crossing)for(const angle of [1.05,-1.05,1.40,-1.40]){const x=p.x+Math.sin(heading+angle)*step*.74,z=p.z+Math.cos(heading+angle)*step*.74;
+            if(validMove(x,z)&&roomToMove(p,i,x,z)){xx=x;zz=z;passed=true;break;}
+          }
+          if(!passed){w.stuck+=dt;w.speedNow=0;if(w.stuck>2.6){invalidateNPC(w);w.wait=.5+rnd(w)*2.5;}gait(0);continue;}
+          w.stuck+=dt*.35;
+        }else w.stuck=Math.max(0,w.stuck-dt*2);
+        if(!validMove(xx,zz)){invalidateNPC(w);w.wait=.3+rnd(w)*1.2;gait(0);continue;}
+        if(w.stuck>3.7){invalidateNPC(w);w.wait=.8+rnd(w)*2;gait(0);continue;}
+        const actual=Math.hypot(xx-p.x,zz-p.z);p.x=xx;p.z=zz;p.y=baseY(xx,zz);p.floor=zoneAt(xx,zz)?.id??p.floor;w.legDistance+=actual;gait(actual);continue;
+      }
       if(!sameZone(p.x,p.z,xx,zz)||!lineClear(p.x,p.z,xx,zz,.17)){
         w.dir*=-1;w.index=clamp(w.index+w.dir,0,w.route.length-1);w.wait=.65;w.speedNow=0;w.legDistance=0;gait(0);continue;
       }
