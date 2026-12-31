@@ -24,4 +24,4 @@ const student=W.npcs.find(n=>n.id==='student-k'),station=W.interactables.find(n=
 assert(student?.fictional&&student.kind==='student'&&station?.npcId===student.id);
 const profile=SchoolCharacterProfiles.get(student);assert(!profile.adult&&profile.build>1.10);
 assert(p.goToInteraction(station));assert.equal(p.getNear().id,student.id);
-p.dispose();console.log('33 actors; cook, two walking cleaners, fictional student, interactions and meal credit verified');
+p.dispose();console.log('Actors; cook, two walking cleaners, fictional student, interactions and meal credit verified');

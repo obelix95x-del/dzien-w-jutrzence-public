@@ -10,7 +10,8 @@ const eyePalette=['#617277','#646649','#584234','#708086','#796b45','#474b48','#
 // [height, build, head shape, hair style, skin index, hair index, iris index, glasses, wardrobe, shirt, outerwear, trousers, footwear, highlight, accessory, optional formal tie]
 // These creative assignments are intentionally independent of an actual person's appearance.
 const cast={
- 'student-k':[1.64,1.36,'round','crop',0,2,4,false,'hoodie','#e1e4dc','#6e8498','#394d5c','#d6d3cb','#7a9d92','bag'],
+ 'student-k':[1.64,1.62,'round','crop',0,2,4,false,'hoodie','#e1e4dc','#6e8498','#394d5c','#d6d3cb','#7a9d92','snacks'],
+ 'student-bolek':[1.39,.84,'narrow','sidepart',3,2,0,false,'blazer','#fbf3e5','#303c55','#4d4a47','#e3dfd7','#d6b66e','watch','#a98636'],
 
  'canteen-worker':[1.78,1.10,'square','short',0,6,2,false,'shirt','#eee7d7','#dfded3','#4d5b5e','#4a4b45','#7d9c8b','none'],
  'cleaner-one':[1.63,1.02,'round','tied',3,4,0,false,'polo','#72988b','#62887d','#455257','#53615a','#b8c5a5','none'],
@@ -88,7 +89,7 @@ function get(npc={},index=0){
  const ratio=(salt,center,variation)=>Math.round((center+(rand(salt)-.5)*variation)*1000)/1000;
  const faceWidth={square:1.04,round:1.06,oval:1,narrow:.94}[faceShape];
  const profile=Object.freeze({
-  id,seed,adult,fictional:true,height,build,faceShape,hairStyle,skin,hair,eyes,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,formalTie:validColor(formalTie)?formalTie:null,
+  id,seed,adult,fictional:true,height,build,special:id==='student-k'?'snacks':id==='student-bolek'?'money':null,faceShape,hairStyle,skin,hair,eyes,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,formalTie:validColor(formalTie)?formalTie:null,
   brow:mixColor(hair,'#493b34',.16+rand(38)*.13),lip:mouthHue,
   skinFlush:mixColor(skin,'#b37170',.17),hairHighlight:mixColor(hair,'#b6a48c',.12+rand(39)*.07),
   fabric:textile[outfit]||'oxford',seam:mixColor(outer,'#282831',.17),lining:mixColor(shirt,accent,.19),
