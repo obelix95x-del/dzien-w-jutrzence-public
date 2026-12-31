@@ -78,3 +78,7 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 ## v31 — 31 grudnia 2026
 - Dwa fikcyjne awatary uczniów: pełniejsze, bardziej zaokrąglone proporcje, stylizowane przekąski i cykliczna animacja jedzenia oraz niski, szczupły Bolek w eleganckim stroju, z dekoracyjnymi banknotami. Banknoty są rekwizytami, bez zbierania, waluty i wpływu na zapis. Dwa dialogi, trasy i galeria. Tryb ograniczonego ruchu zatrzymuje efekty.
 - Testy profili, animacji CPU, nawigacji, galerii i dotychczasowych lekcji. Wszystkie postacie i wnętrza pozostają fikcyjne.
+
+## v32 — 31 grudnia 2026
+- Banknoty fikcyjnego ucznia spadają z kieszeni jako osobne rekwizyty. Po uderzeniu płasko w podłogę pozostają w stałym położeniu przez około 3 sekundy i znikają stopniowo; maksymalnie 8 naraz, bez zbierania, waluty i zapisu. Działa ograniczony ruch i galeria. Dialog odpowiada animacji.
+- Testy trwałości położenia, opadania, usuwania, limitu obiektów i renderowania CPU przeszły.
