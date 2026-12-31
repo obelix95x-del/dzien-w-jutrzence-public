@@ -835,6 +835,8 @@ const stair={stacked:true,lowerX:0,upperX:43,stairX:72,entryZ:34.0,exitZ:40.95,s
 function cutRect(list,filter,x0,x1,z0,z1){for(let i=list.length-1;i>=0;i--){const o=list[i];if(!filter(o))continue;const l=o.x-o.w/2,r=o.x+o.w/2,n=o.z-o.d/2,f=o.z+o.d/2;const a=Math.max(l,x0),c=Math.min(r,x1),d=Math.max(n,z0),e=Math.min(f,z1);if(c<=a||e<=d)continue;const pieces=[];for(const [xl,xr,zl,zr] of [[l,a,n,f],[c,r,n,f],[a,c,n,d],[a,c,e,f]])if(xr-xl>.005&&zr-zl>.005)pieces.push({...o,x:rnd((xl+xr)/2),z:rnd((zl+zr)/2),w:rnd(xr-xl),d:rnd(zr-zl)});list.splice(i,1,...pieces);}}
 // Open the ceiling and the upper floor slab above the fully internal stair flight.
 cutRect(boxes,o=>o.floor===0&&o.kind==='roof'&&o.y<4,-1.47,1.47,stair.entryZ,stair.exitZ);
+// Remove the fixture with no ceiling above the open virtual stairwell.
+for(let i=boxes.length-1;i>=0;i--){const o=boxes[i];if(o.floor===0&&o.kind==='light'&&o.y>H-.35&&o.y<4&&Math.abs(o.x-stair.lowerX)+o.w/2<1.47&&o.z-o.d/2>=stair.entryZ&&o.z+o.d/2<=stair.exitZ)boxes.splice(i,1);}
 cutRect(boxes,o=>o.floor===1&&o.kind==='floor'&&o.y<4.10,43-1.47,43+1.47,stair.entryZ,stair.endZ);
 // Exterior appearance only: use the photograph's cream plaster, salmon-colored vertical
 // accents, dark pitched left roof and taller flat right block. The invented interior,

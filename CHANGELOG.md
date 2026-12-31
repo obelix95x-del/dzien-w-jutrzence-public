@@ -101,3 +101,7 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Zmiana lekcji wyznacza nowy cel właściwemu nauczycielowi zamiast teleportować go, a zmiana poziomu odbywa się po wirtualnych schodach. Lokalna symulacja fikcyjnego świata, nie odtwarza rzeczywistego planu i ruchu ludzi.
 - Uzupełniono gestykulację twarzy o czytelne cechy modelu w trybie Eco i dokładniejszy detal w galerii; poprawiono awatar dyrektora, zachowując fikcyjną twarz, garnitur i okulary. W prywatnym wydaniu zachowano poprzednią kadrę i nazwiska, publiczne pozostaje anonimowe.
 - Nagrania i sceny rozmów z v35, tryby grafiki, sterowanie, lekcje, multiplayer i zapisy pozostają kompatybilne. Testy obejmują długą symulację, schody, podchodzenie do rozmów i regresje twarzy.
+
+## v38
+
+- Usunięto lewitującą oprawę oświetleniową nad otwartymi wirtualnymi schodami, zachowując cztery sąsiednie oprawy i schody.

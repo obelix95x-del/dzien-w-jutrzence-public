@@ -1,0 +1,11 @@
+"use strict";
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+global.window=global;const root=path.resolve(__dirname,'..'),dist=fs.existsSync(path.join(root,'dist','world.js'))?path.join(root,'dist'):path.join(root,'docs');
+for(const f of ['faculty.js','world.js'])require(path.join(dist,f));
+const world=SchoolWorld,stair=world.stair,lights=world.boxes.filter(o=>o.kind==='light');
+assert.equal(stair.steps,24);assert.equal(lights.length,104);
+const near=lights.filter(o=>o.floor===0&&o.y>3&&o.y<4&&Math.abs(o.x-stair.lowerX)+o.w/2<1.47);
+const open=near.filter(o=>o.z-o.d/2>=stair.entryZ&&o.z+o.d/2<=stair.exitZ);
+assert.equal(open.length,0,'no unsupported fixture in the virtual stair opening');
+assert.equal(near.length,8,'all four neighboring two-box fixtures remain');
+console.log('PASS: 104 lights; no unsupported light in open stairwell; neighboring four fixtures remain; 24 stairs.');
