@@ -55,3 +55,22 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 
 ## v26 — 30 grudnia 2026
 - Dwie fikcyjne postacie uzyskały pełniejsze, naturalne proporcje: większa objętość tułowia, bioder i talii oraz dopasowanie ubrań. Pozostałe profile, twarze, lekcje i zapis bez zmian.
+
+## v27 — 30 grudnia 2026
+- Odnowiony dekoracyjny dach fikcyjnej szkoły: ciągłe grafitowe połacie, rąbki stojące, kalenica, przestrzenny szczyt i metalowe obróbki. 34 bryły mniej; bez zmian kolizji, planu, stacji i zapisów. Nowy subtelny materiał minerału i dachu dla WebGL oraz programowego renderera.
+- Eksperymentalny wspólny spacer 2 osób tylko w zanonimizowanej kopii publicznej: zaproszenie i odpowiedź, bez logowania, czatu i mediów; osobne oceny i zapisy. Bezpośrednie połączenie WebRTC może ujawnić adres IP zaufanemu znajomemu, opcjonalny STUN może pomóc przy innych sieciach. Testy transportu i interfejsu ze sztucznymi danymi przeszły; zarządzana przeglądarka nie zestawiła rzeczywistej sesji (brak kandydatów w próbie lokalnej). Beta, nie potwierdzono połączeń między fizycznymi komputerami ani przez różne sieci.
+
+## v28 — 30 grudnia 2026
+- Krótki, jednorazowy kod pokoju w publicznej, fikcyjnej szkole: opcjonalny przekaźnik HTTPS pozwala na wspólny spacer dwóch osób także bez zestawiania WebRTC. Bez kont, otwartego czatu i mediów; 20 minut na sesję, tymczasowe pozycje, prywatny kod. Bezpośredni WebRTC pozostaje opcją awaryjną.
+- Serwer został sprawdzony przez dwa niezależne klienty HTTP na opublikowanym anonimowym endpointcie: utworzenie pokoju, dołączenie, pozycje obu graczy na dwóch poziomach i rozłączenie. Przeszły lokalne testy klienta, UI, walidacji danych, wygasania, limitów, osieroconych sesji i regresje szkoły. Nie testowano jeszcze na dwóch fizycznych komputerach ani rzeczywistej rozgrywki publicznej po wdrożeniu.
+
+## v29 — 30 grudnia 2026
+- „Kredowe echo” na placu zabaw: trzy kolejne rundy pamięciowe (3, 4, 5 znaków), przyciski i klawisze 1–4, bez zegara i ocen; zachowano klasy i odpoczynek. Symulator przyznaje zwykłe +2 XP tylko raz za dzienną aktywność. W przeglądarce ukończono wszystkie trzy rundy i wrócono do gry.
+- Ogród z trzema dekoracyjnymi rabatami, dwiema odnowionymi ławkami i czterema mozaikami roślinnymi: +45 elementów netto, bez zmian kolizji, stacji, miejsc siedzących i układu. Ogród obejrzano w działającej scenie.
+- Sterowanie i rysowanie rozdzielone: Eco do 30, zrównoważona do 60, wysoka do 90 klatek/s (maksymalna częstotliwość renderowania, nie gwarantowany FPS), brak rysowania w niewidocznej karcie lub niezmienionym dialogu, natychmiastowe odświeżenie po zmianie rozmiaru. Próby matematyczne 60–240 Hz oraz test UI przeszły. Po chwilowym błędzie renderera następuje ograniczona ponowna próba, zamiast zatrzymać od razu całą grę.
+- W multiplayerze przez relay zwykły ruch znajomego płynnie dochodzi do ostatniej otrzymanej pozycji zamiast przeskakiwać co sekundę. Bez ekstrapolacji, zmiana piętra lub duża różnica pozycji odświeżana od razu. Test symulowanego interfejsu i pozycji przeszedł; publiczna wersja na GitHub Pages nadal czeka na synchronizację.
+
+## v30 — 30 grudnia 2026
+- Dziennik umożliwia wyszukiwanie kilku słów niezależnie (również bez polskich znaków), filtr kondygnacji i typu miejsca, podpowiedzi pojęć (np. „rzuty karne”), liczbę wyników, czytelny brak wyników i czyszczenie filtrów. Zachowano prowadzenie G i przechodzenie między piętrami po schodach. Sprawdzono rzeczywisty wynik 1/57, 0/57 po zmianie poziomu i ponownie 1/57 na parterze.
+- „Pięć okienek” na sali gimnastycznej: pięć rzutów karnych, sześć sektorów, wyznaczane cele, dwa zwody, sterowanie klawiaturą 1–6 lub przyciskiem, animacja piłki i bramkarza oraz uczciwy wynik do 10 punktów. Dobrowolna przerwa, bez ocen i limitu czasu; dla całości niezmienne XP aktywności WF tylko raz dziennie. Zachowano „Próbę Kane’a: zatrzymaj piłkę”.
+- Testy 60 kombinacji strzałów, wykorzystania zwodów, powtórek i zapisu oraz pełna runda 10/10 w rzeczywistej grze przeszły. Działanie multiplayer potwierdzone wcześniej na poziomie serwera i testów interfejsu; nadal potrzebna synchronizacja publicznego GitHub Pages i test dwóch fizycznych klientów.

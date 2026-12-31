@@ -52,7 +52,7 @@ function soundPanel(host){
 }
 let nextAmbientAt=0;
 function ambientTick(now){
- if(!running||modal||document.hidden||muted||!ambientSound||soundVolume===0){nextAmbientAt=now+3500;return;}
+ if(!running||modal||$("mp-dialog")?.open||document.hidden||muted||!ambientSound||soundVolume===0){nextAmbientAt=now+3500;return;}
  if(now<nextAmbientAt)return;
  const room=currentRoom(),p=player.camera;const outdoors=!room&&floorID()===0&&p.z<0;const kind=outdoors?"ambienceOutdoor":!room||/korytarz|hol|przejście|schody/i.test(room.label)?"ambienceHall":"ambienceClass";
  sound?.play(kind);nextAmbientAt=now+5500+Math.random()*5500;
@@ -61,9 +61,10 @@ function updateSteps(){const p=world.physical?world.physical(player.camera):play
 function toast(text){const el=$("toast");el.textContent=text;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3200);}
 let renderer;
 try {renderer=SchoolRenderer.create(canvas,world);}catch(error){console.error(error);toast("Nie udało się uruchomić grafiki 3D.");return;}
-const canInput=()=>running&&!modal;
+const canInput=()=>running&&!modal&&!$("mp-dialog")?.open;
 const player=SchoolPlayer.create(canvas,world,{onInteract:interact,onPause:()=>{if(!running)return;if(modal)closeModal();else showMenu();},onToast:toast,canInput});
 player.setSettings?.(controlPrefs);
+const framePolicy=SchoolFramePolicy.create();
 renderer.setQuality?.(qualityPrefs);
 renderer.setReducedMotion?.(motionPrefs);
 player.setReducedMotion?.(motionPrefs);
@@ -82,7 +83,7 @@ function showScreen(){
  $("start-screen").hidden=!(!running);
  $("hud").hidden=!running;
  const isTouch=matchMedia("(pointer:coarse)").matches||navigator.maxTouchPoints>0;
- $("touch-pad").hidden=!(running&&!modal&&isTouch);
+ $("touch-pad").hidden=!(canInput()&&isTouch);
  if(!running){$("interact-hint").hidden=true;const st=sim.getStats();$("continue-btn").hidden=!(st.completedCount||st.xp||sim.state.day>1||sim.state.period>0||sim.persistence==="saved");$("start-btn").hidden=!$("continue-btn").hidden;}
 }
 function updateHUD(){
@@ -149,7 +150,8 @@ function showMenu(){if(!running)return;activeLesson=null;quest=null;showModal("m
  m.innerHTML=`<div class="eyebrow">MÓJ DZIENNIK</div><nav id="journal-tabs" class="lesson-tabs" aria-label="Sekcje dziennika"></nav><h2>Dzień ${safe(s.day)} · ${safe(stats.dayName||"")} • ${s.mode==="free"?"Swobodna eksploracja":"Plan szkolny"}</h2><p class="inline-note">To fikcyjna symulacja szkolna. Oceny są wyłącznie w grze, bez konsekwencji dla prawdziwego dziennika.</p><div class="panel"><div class="action-row"><span class="pill">${safe(stats.xp??s.xp??0)} XP</span><span class="pill">Średnia ${safe(avg)}</span><span class="pill">Lekcje ${safe(stats.completedCount??0)}</span></div></div><h3>Dzisiejsze cele</h3><div class="daily-goals">${(sim.getDailyGoals?.()||[]).map(g=>`<div class="goal-row ${g.done?"good":""}"><span>${g.done?"✓":"○"}</span><div><strong>${safe(g.label)}</strong><small>${safe(g.description)}</small></div></div>`).join("")}</div><h3 id="journal-plan" tabindex="-1">Plan lekcji</h3><ol class="schedule-list">${schedule()}</ol><div class="action-row" id="day-actions"></div>${dayTimelineHTML()}<h3 id="journal-homework" tabindex="-1">Praca domowa</h3><div id="homework-list" class="homework-list"></div><h3 id="journal-review" tabindex="-1">Co warto powtórzyć?</h3><div id="review-list" class="study-review"></div>${subjectProgressHTML()}<h3>Ostatnie oceny</h3><ul class="schedule-list">${rows}</ul>${weekHTML}<h3>Osiągnięcia</h3><div class="action-row">${(stats.achievements||[]).map(a=>`<span class="pill" title="${safe(a.description)}">${a.earned?"★":"○"} ${safe(a.title)}</span>`).join("")}</div><h3 id="journal-options" tabindex="-1">Ustawienia i sterowanie</h3><p>WASD lub strzałki: ruch • mysz: rozglądanie • Shift: szybszy krok • Spacja: skok • E: interakcja • przytrzymaj G: prowadzenie do wybranej sali • Esc: menu. Pad: lewy drążek — ruch, prawy — kamera, A / X — interakcja, B / ○ — skok, LB / L1 — bieg, Y / △ — prowadzenie, Start — menu. Dotyk: przytrzymaj Prowadź, aby dojść do celu. Dwuklik w grę włącza sterowanie myszą, jeśli przeglądarka na to pozwala.</p><div class="action-row" id="prefs-actions"></div><div id="control-settings"></div><div id="graphics-settings"></div><div id="sound-settings"></div><p class="inline-note">Tryb grafiki: ${safe(renderer.mode||"3D")}. Zapis jest lokalny; kopia ułatwia przeniesienie go do innej przeglądarki. Układ sal jest fikcyjną wizją, nie mapą prawdziwego budynku.</p>${facultyDirectory()}`;
  const tabs=$("journal-tabs");
  for(const [text,id] of [["Plan lekcji","journal-plan"],["Praca domowa","journal-homework"],["Powtórki","journal-review"],["Postępy","journal-subject-progress"],["Kadra","journal-faculty"],["Ustawienia","journal-options"],["Sale i warsztaty","room-list"]])button(text,()=>{const el=$(id);if(el){el.scrollIntoView({block:"start",behavior:"auto"});if(el.hasAttribute("tabindex"))el.focus({preventScroll:true});}},"secondary",tabs);
- const teacherShortcuts=$("teacher-shortcuts");if(teacherShortcuts)button("Znajdź chodzącego nauczyciela",()=>{const el=$("room-filter");if(el){el.value="awatar kadry";el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"start"});el.focus({preventScroll:true});}},"primary",teacherShortcuts);
+ const teacherShortcuts=$("teacher-shortcuts");if(teacherShortcuts)button("Znajdź chodzącego nauczyciela",()=>{const el=$("room-filter");if(el){$("room-floor").value="all";$("room-category").value="teachers";el.value="awatar kadry";el.dispatchEvent(new Event("input",{bubbles:true}));el.scrollIntoView({block:"start"});el.focus({preventScroll:true});}},"primary",teacherShortcuts);
+ button("Wspólny spacer · beta",meeting.open,"secondary",tabs);
  const actions=$("day-actions");
  const hList=$("homework-list");
  const tasks=sim.getHomework?.()||[];
@@ -194,7 +196,7 @@ function showMenu(){if(!running)return;activeLesson=null;quest=null;showModal("m
  for(const [key,title] of [["invertY","Odwróć pionową oś myszy"],["sprintToggle","Shift przełącza bieg (zamiast przytrzymywania)"]]){const l=document.createElement("label");l.className="control-field";const box=document.createElement("input");box.type="checkbox";box.checked=!!cfg[key];box.addEventListener("change",()=>{player.setSettings({[key]:box.checked});controlPrefs={...player.getSettings()};prefs()});l.append(box,document.createTextNode(title));controlBox.append(l)}
  }
  if(sim.exportSave&&sim.importSave){button("Pobierz kopię zapisu",()=>{
- try{const blob=new Blob([sim.exportSave()],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="Trojka-zapis-dzien-"+sim.state.day+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);toast("Kopia Twojego zapisu przygotowana.");}catch{toast("Nie udało się przygotować kopii.");}
+ try{const blob=new Blob([sim.exportSave()],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="Jutrzenka-zapis-dzien-"+sim.state.day+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);toast("Kopia Twojego zapisu przygotowana.");}catch{toast("Nie udało się przygotować kopii.");}
  },"secondary",prefsActions);
  const file=document.createElement("input");file.type="file";file.accept=".json,application/json";file.hidden=true;prefsActions.appendChild(file);
  button("Wczytaj kopię zapisu",()=>file.click(),"secondary",prefsActions);
@@ -203,13 +205,21 @@ function showMenu(){if(!running)return;activeLesson=null;quest=null;showModal("m
  });
  }
  button("Powrót do ekranu startowego",()=>{saveProgress();closeModal();running=false;showScreen();$("continue-btn").hidden=false;},"secondary",prefsActions);
- const rlist=$("room-list");rlist.innerHTML="<h3>Miejsca i sale</h3><p class='inline-note'>Wybierz cel. Między piętrami przechodzisz pieszo po schodach; G prowadzi do celu.</p><label class='control-field'>Szukaj sali, rozmowy lub warsztatu<input id='room-filter' type='search' placeholder='np. matematyka, czytelnia' autocomplete='off'></label><div id='room-rows'></div>";
- const search=$("room-filter"),rowsEl=$("room-rows");const norm=t=>String(t||"").toLocaleLowerCase("pl").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l");
- search.addEventListener("input",()=>{const key=norm(search.value.trim());for(const row of rowsEl.children)row.hidden=!norm(row.dataset.search).includes(key);});
+ const rlist=$("room-list");rlist.innerHTML="<h3>Miejsca i sale</h3><p class='inline-note'>Wybierz cel. Między piętrami przechodzisz pieszo po schodach; G prowadzi do celu.</p><div class='room-filter-panel'><label class='control-field wide'>Szukaj sali, rozmowy lub warsztatu<input id='room-filter' type='search' placeholder='np. matematyka piętro, rzuty karne' autocomplete='off'></label><label class='control-field'>Poziom<select id='room-floor'><option value='all'>Wszystkie poziomy</option><option value='0'>Parter</option><option value='1'>Piętro 1</option><option value='2'>Schody</option></select></label><label class='control-field'>Rodzaj miejsca<select id='room-category'><option value='all'>Wszystkie miejsca</option><option value='lessons'>Lekcje</option><option value='teachers'>Nauczyciele</option><option value='workshops'>Warsztaty i WF</option><option value='breaks'>Przerwa i rozmowy</option><option value='places'>Pozostałe miejsca</option></select></label><div class='room-filter-summary'><span id='room-count' role='status'></span><button type='button' id='room-clear' class='secondary'>Wyczyść filtry</button></div></div><div id='room-rows'></div><p id='room-empty' class='panel' hidden>Nie ma pasujących miejsc. Zmień filtr lub wyczyść wyszukiwanie.</p>";
+ const search=$("room-filter"),rowsEl=$("room-rows"),level=$("room-floor"),category=$("room-category");
+ function updateRoomFilter(){
+  const filter={query:search.value,floor:level.value,category:category.value};let count=0;
+  for(const row of rowsEl.children){const found=SchoolRoomFilter.match({search:row.dataset.search,kind:row.dataset.kind,floor:row.dataset.floor},filter);row.hidden=!found;if(found)count++;}
+  $("room-count").textContent="Wyniki: "+count+" / "+rowsEl.children.length;$("room-empty").hidden=count!==0;
+  $("room-clear").disabled=!search.value&&level.value==="all"&&category.value==="all";
+ }
+ search.addEventListener("input",updateRoomFilter);level.addEventListener("change",updateRoomFilter);category.addEventListener("change",updateRoomFilter);
+ $("room-clear").addEventListener("click",()=>{search.value="";level.value="all";category.value="all";updateRoomFilter();search.focus();});
  const rooms=(world.interactables||[]).filter(i=>["lesson","gym","library","npc","snack","rest","activity","director","stairs","teacher","washroom","toilet","assembly","playground","staffroom"].includes(i.kind));
- for(const item of rooms){const row=document.createElement("div");row.className="action-row"+(item.kind==="teacher"?" teacher-row":"");const badge=document.createElement("span");badge.className="floor-badge";badge.textContent=floorName(item.floor||0);row.append(badge);row.dataset.search=[item.label,item.subject,label(item.subject),floorName(item.floor||0),facultyText(item.subject),item.staffName,item.kind==="teacher"?"awatar kadry nauczyciel":null,item.subjects?.map(label).join(" "),item.kind==="director"?"Dyrektor Alfa dyrektor dyrekcja":null,item.activitySlug,item.description].filter(Boolean).join(" ");button(item.label,()=>{selectedTarget=item;closeModal();toast("Cel: "+item.label);},"secondary",row);
+ for(const item of rooms){const row=document.createElement("div");row.className="action-row"+(item.kind==="teacher"?" teacher-row":"");row.dataset.kind=item.kind;row.dataset.floor=String(item.floor||0);const badge=document.createElement("span");badge.className="floor-badge";badge.textContent=floorName(item.floor||0);row.append(badge);row.dataset.search=[item.label,item.subject,label(item.subject),floorName(item.floor||0),facultyText(item.subject),item.staffName,item.kind==="teacher"?"awatar kadry nauczyciel":null,item.subjects?.map(label).join(" "),item.kind==="director"?"Dyrektor Alfa dyrektor dyrekcja":null,item.activitySlug,item.description].filter(Boolean).join(" ");button(item.label,()=>{selectedTarget=item;closeModal();toast("Cel: "+item.label);},"secondary",row);
  if(item.kind==="teacher"){const note=document.createElement("small");const pos=player.getInteractionPosition?.(item)||item;const room=(world.rooms||[]).find(r=>Math.abs(pos.x-r.x)<=r.w/2&&Math.abs(pos.z-r.z)<=r.d/2);note.textContent="Awatar • "+(room?.label||"Korytarz")+" • "+(item.subjects||[]).map(label).join(", ");row.append(note);}
  if(autoAdvance)button(item.kind==="teacher"?"Podejdź do awatara":"Przejdź do sali",()=>{selectedTarget=item;const dest=player.getInteractionPosition?.(item)||item;if(world.stair&&(dest.floor!==floorID()||item.kind==="stairs")){closeModal();toast("Idź po schodach lub przytrzymaj G, aby dojść do celu.");return;}let result=item.kind==="teacher"&&player.goToInteraction?player.goToInteraction(item):item.kind==="washroom"&&player.restorePose?player.restorePose({x:dest.x,z:dest.z-.54,yaw:0,pitch:-.13}).restored:item.kind==="toilet"&&player.restorePose?player.restorePose({x:dest.x,z:dest.z,yaw:-.76,pitch:-.32}).restored:item.kind==="playground"&&player.restorePose?player.restorePose({x:dest.x,z:dest.z-1.10,yaw:-Math.PI/2,pitch:-.10}).restored:player.setRoom(dest.x,dest.z,player.camera.yaw);closeModal();toast(result===false?"Nie można przejść w to miejsce. Podejdź do sali.":item.label);},"secondary",row).setAttribute("aria-label","Przejdź do: "+item.label);rowsEl.appendChild(row)}
+ updateRoomFilter();
 }
 function openLesson(item,selectIndex){
  chime("page");
@@ -345,6 +355,18 @@ function finishLesson(){
 }
 function openGym(item){
   activeLesson=null;quest=null;showModal("lesson");
+  const host=$("lesson-content");host.innerHTML='<div class="eyebrow">SALA GIMNASTYCZNA • PRZERWA</div><h2>Aktywna przerwa</h2><p>Wybierz ćwiczenie. To dobrowolny trening, nie ocena z WF-u.</p><div id="gym-break-choices" class="choices"></div><div class="action-row" id="gym-break-controls"></div>';
+  button("Próba Kane’a · fizyka ruchu",()=>openGymPhysics(item),"choice",$("gym-break-choices"));
+  button("Rzuty karne · trening celności",()=>openFootballBreak(item),"choice",$("gym-break-choices"));
+  button("Wróć na salę",closeModal,"secondary",$("gym-break-controls"));
+}
+function openFootballBreak(item){
+ if(!window.SchoolFootballBreak?.mount){toast("Trening piłkarski jest chwilowo niedostępny.");return;}
+ activeLesson=null;quest=null;showModal("lesson");
+ gymWorkshop=SchoolFootballBreak.mount($("lesson-content"),{onComplete:r=>{const credited=sim.markActivity("gym");updateHUD();chime("correct");return credited;},onClose:closeModal});
+}
+function openGymPhysics(item){
+  activeLesson=null;quest=null;showModal("lesson");
   gymWorkshop=SchoolPEPhysics.mount($("lesson-content"),{onComplete:r=>{const credited=sim.markActivity("gym");updateHUD();chime(r.correct?"correct":"wrong");if(credited?.newlyCompleted)toast("Aktywna przerwa: +"+(credited.xpEarned||0)+" XP.");},onClose:closeModal});
 }
 function openPractical(item){
@@ -442,6 +464,11 @@ function openDirector(){
  $("lesson-content").innerHTML=`<div class="eyebrow">SZKOŁA • DYREKCJA</div><h2>Gabinet dyrekcji w grze</h2><div class="teacher-attribution"><span class="faculty-role">Dyrektor w grze</span><strong>${safe(head?.name||"Nie ustalono")}</strong><small>${safe(head?.role||"")}</small></div><p class="source-note">Fikcyjne stanowisko informacyjne, nie odwzorowanie prawdziwego gabinetu ani rozmowy z dyrektorem. Fikcyjny punkt informacyjny.</p><div class="panel"><h3>Sprawy szkolne w symulatorze</h3><p>Tu możesz sprawdzić swój plan, postępy i nauczycieli. Wszystkie oceny dotyczą gry.</p><p>Witaj w fikcyjnej społeczności szkolnej.</p></div><div class="action-row" id="director-actions"></div>`;
  const actions=$("director-actions");button("Otwórz dziennik",showMenu,"primary",actions);button("Zobacz kadrę",()=>{showMenu();$("journal-faculty")?.scrollIntoView({block:"start"});$("journal-faculty")?.focus({preventScroll:true});},"secondary",actions);button("Wróć na korytarz",closeModal,"secondary",actions);
 }
+function openBreakGame(){
+ if(!window.SchoolBreakGame?.mount){toast("Gra pamięciowa jest chwilowo niedostępna.");return;}
+ activeLesson=null;quest=null;showModal("lesson");
+ gymWorkshop=SchoolBreakGame.mount($("lesson-content"),{onComplete:()=>{const r=sim.markActivity("playground");updateHUD();chime("correct");return r;},onClose:closeModal});
+}
 function openPlayground(){
  showModal("lesson");chime("interaction");let next=1,errors=0;
  const host=$("lesson-content");host.innerHTML='<div class="eyebrow">PRZERWA • REKREACJA</div><h2>Plac zabaw</h2><p>Odpocznij na świeżym powietrzu albo zagraj w wirtualne klasy. Wybierz pola od 1 do 8 we właściwej kolejności, bez limitu czasu.</p><div id="playground-count" class="panel" role="status">Znajdź pole 1.</div><div id="playground-tiles" class="choices" aria-label="Pola do gry w klasy"></div><div class="action-row" id="playground-actions"></div>';
@@ -449,7 +476,7 @@ function openPlayground(){
  const seq=[4,7,1,6,3,8,2,5];
  const reset=()=>{next=1;errors=0;status.textContent="Znajdź pole 1.";for(const b of tiles.children){b.disabled=false;b.classList.remove("good");}};
  for(const value of seq){const b=button(String(value),()=>{if(value!==next){errors++;chime("interaction");status.textContent="Szukamy pola "+next+". Spróbuj jeszcze raz.";return;}b.disabled=true;b.classList.add("good");chime("correct");next++;if(next<=8)status.textContent="Świetnie! Teraz pole "+next+".";else{const r=sim.markActivity("playground");status.textContent="Ukończono klasy! "+(errors===0?"Bez pomyłki. ":"Pomyłki: "+errors+". ")+(r?.message||"");updateHUD();}},"choice",tiles);b.setAttribute("aria-label","Pole "+value);}
- button("Jeszcze raz",reset,"secondary",actions);button("Odpocznij",()=>{const r=sim.markActivity("playground");status.textContent=r?.message||"Odpoczywasz na placu zabaw.";updateHUD();},"primary",actions);button("Wróć na dziedziniec",closeModal,"secondary",actions);
+ button("Jeszcze raz",reset,"secondary",actions);button("Kredowe echo · gra pamięciowa",openBreakGame,"primary",actions);button("Odpocznij",()=>{const r=sim.markActivity("playground");status.textContent=r?.message||"Odpoczywasz na placu zabaw.";updateHUD();},"primary",actions);button("Wróć na dziedziniec",closeModal,"secondary",actions);
 }
 function interact(item){
  if(!canInput()||!item)return;
@@ -476,6 +503,123 @@ function interact(item){
  }
  toast(item.description||item.label);
 }
+// The meeting has its own lifecycle. Neither connection codes nor another player's pose
+// belong in SchoolSim, NPC AI, saved poses, lessons, or the classroom journal.
+const meeting=(()=>{
+ const dlg=$("mp-dialog");
+ if(!dlg)return {open(){},isOpen:()=>false,actors:()=>player.npcs,tick(){},badge(){}};
+ const q=id=>$("mp-"+id);
+ let session=null,sessionTransport=null,mode=null,role=null,ver=0,busy=false,state="idle",detail="",lastTx=-Infinity,txPos=null,ghost=null;
+ const publicBuild=document.documentElement.dataset.multiplayer==="public";
+ const RELAY_ENDPOINT="https://jutrzenka-wspolny-spacer.aliveprimrose64.chatgpt.site";
+ const relaySupported=()=>publicBuild&&!!window.SchoolRelay&&typeof window.fetch==="function";
+ const directSupported=()=>publicBuild&&typeof window.RTCPeerConnection==="function"&&!!window.SchoolMultiplayer&&!!window.crypto?.getRandomValues;
+ const supported=()=>relaySupported()||directSupported();
+ let transport=relaySupported()?"relay":"direct";
+ q("transport").value=transport;
+ function chooseTransport(next){transport=next==="relay"&&relaySupported()?"relay":directSupported()?"direct":"relay";q("transport").value=transport;}
+ const statusText={idle:"Nie jesteś połączony.",gathering:"Przygotowywanie prywatnego kodu…","waiting-answer":"Zaproszenie gotowe. Czekasz na kod zwrotny.",connecting:"Oczekiwanie na połączenie z drugą osobą…",connected:"Połączono · 2 osoby w sesji.",closed:"Sesja zakończona.",error:"Połączenie nie powiodło się."};
+ function note(text=""){q("message").textContent=text;q("message").hidden=!text;}
+ function wipe(){q("input").value=q("output").value="";}
+ function display(){
+  const connected=state==="connected",setup=!mode&&!connected,netPick=(setup||mode==="join")&&!busy&&!["gathering","connecting","waiting-answer"].includes(state);
+  dlg.dataset.state=state;
+  q("public-link").hidden=publicBuild;
+  q("state").textContent=!publicBuild?"Wspólny spacer działa w publicznej szkole z fikcyjną obsadą. Wyślij znajomemu ten sam link.":!supported()?"Ta przeglądarka nie obsługuje wspólnej gry. Nadal możesz grać samodzielnie.":detail||(transport==="relay"&&state==="waiting-answer"?"Pokój gotowy. Czekasz, aż znajomy dołączy.":statusText[state])||statusText.idle;
+  q("setup").hidden=!netPick||!publicBuild;q("net").disabled=!netPick;q("choose").hidden=!setup;
+  q("transport-box").hidden=!relaySupported()||!directSupported()||!setup;
+  q("transport").disabled=!setup||busy;
+  q("relay-help").hidden=transport!=="relay";
+  q("direct-settings").hidden=transport!=="direct";q("host").disabled=q("join").disabled=!supported()||busy;
+  q("output-box").hidden=connected||!q("output").value;
+  q("output-label").textContent=transport==="relay"?"Kod zaproszenia · tylko dla znajomego":role==="guest"?"2. Kod zwrotny dla gospodarza":"1. Twój kod zaproszenia";
+  q("output-help").textContent=transport==="relay"?"Wyślij kod znajomemu. Wybiera „Mam zaproszenie”, wkleja kod i od razu dołącza. Zostaw tę kartę otwartą.":role==="guest"?"Odeślij ten kod osobie zapraszającej. Zostaw tę kartę otwartą.":"Wyślij kod znajomemu. Niech otworzy tę samą grę i wybierze „Mam zaproszenie”.";
+  q("input-box").hidden=connected||!(mode==="join"&&(state==="idle"||state==="closed"||state==="error")||mode==="host"&&state==="waiting-answer"&&transport==="direct");
+  q("input-label").textContent=role==="guest"?"1. Zaproszenie od znajomego":"2. Wklej kod zwrotny od znajomego";
+  q("apply").textContent=role==="guest"?(transport==="relay"?"Dołącz do pokoju":"Przygotuj kod zwrotny"):"Połącz ze znajomym";q("apply").disabled=busy||!q("input").value.trim();
+  q("reset").hidden=!mode&&!connected;q("reset").textContent=connected?"Rozłącz":state==="error"?"Spróbuj od nowa":"Anuluj";
+  q("play").hidden=!connected;q("play").textContent=running?"Wróć do wspólnej gry":"Wejdź do wspólnej gry";
+  q("hud").hidden=!connected;
+ }
+ function stateChanged(s,msg){
+  const wasConnected=state==="connected";state=s;detail=msg||"";
+  if(s==="connected"||s==="error"||s==="closed"){if(!(s==="error"&&mode==="join"))wipe();else q("output").value="";note();ghost=txPos=null;lastTx=-Infinity;}
+  if(s==="closed"){mode=role=null;session=null;sessionTransport=null;}
+  display();
+  if(!dlg.open&&running){if(s==="connected")toast("Znajomy dołączył do wspólnej gry.");else if(wasConnected)toast("Znajomy rozłączył się. Możesz dalej grać solo.");}
+ }
+ function reset(){ver++;busy=false;mode=role=null;ghost=txPos=null;lastTx=-Infinity;session?.close();session=null;sessionTransport=null;state="idle";detail="";wipe();note();display();}
+ function getSession(){
+  if(!session){sessionTransport=transport;session=transport==="relay"?window.SchoolRelay.create({endpoint:RELAY_ENDPOINT,onState:stateChanged}):SchoolMultiplayer.create({onState:stateChanged});}
+  return session;
+ }
+ async function action(kind){
+  if(busy||!supported())return;
+  const revision=++ver,config={internet:q("net").checked},input=q("input").value.trim();
+  if(kind==="join"&&(input.startsWith("RELAY1.")||input.startsWith("KLASA1."))){
+   const desired=input.startsWith("RELAY1.")?"relay":"direct";
+   if(desired==="relay"&&!relaySupported()||desired==="direct"&&!directSupported()){note("Ten sposób połączenia jest niedostępny w tej przeglądarce.");return;}
+   if(session&&sessionTransport!==desired){session.close();session=null;sessionTransport=null;mode="join";role="guest";state="idle";}
+   chooseTransport(desired);
+  }
+  if(kind==="host"){if(session&&sessionTransport!==transport){session.close();session=null;sessionTransport=null;}mode="host";role="host";}busy=true;note();display();
+  try{
+   const api=getSession();
+   const code=kind==="host"?await api.createOffer(config):kind==="join"?await api.acceptOffer(input,config):await api.acceptAnswer(input);
+   if(revision!==ver)return;
+   if(code&&state!=="connected")q("output").value=code;
+   q("input").value="";
+  }catch(e){if(revision===ver){const msg=e instanceof Error?e.message:"";note(msg&&msg.length<180?msg:"Nie udało się połączyć. Zacznij od nowego zaproszenia.");}}
+  finally{if(revision===ver){busy=false;display();}}
+ }
+ function open(){if(dlg.open)return;if(modal)closeModal();player.clearInput?.();releasePointer();display();dlg.showModal();showScreen();q("close").focus();}
+ function badge(){
+  if(state!=="connected")return;
+  const r=session.getRemote(),c=player.camera;let hint="Znajomy · czekam na pozycję";
+  if(r){if(r.floor!==floorID())hint="Znajomy · "+floorName(r.floor);
+   else{const dx=r.x-c.x,dz=r.z-c.z,range=Math.hypot(dx,dz),a=Math.atan2(dx,dz)-c.yaw,dir=Math.atan2(Math.sin(a),Math.cos(a));hint=range<.7?"Znajomy · obok ciebie":("Znajomy "+(Math.abs(dir)<.6?"↑":Math.abs(dir)>2.5?"↓":dir>0?"→":"←")+" "+Math.round(range)+" m");}}
+  if(q("hud").textContent!==hint)q("hud").textContent=hint;
+ }
+ function tick(now,dt){
+  if(state!=="connected"||!running||document.hidden)return;
+  const c=player.camera,floor=floorID(),zone=world.floorZones?.find(f=>f.id===floor),st=world.stair;
+  // Send feet, not the height of the camera: seated/crouching players stay on their floor,
+  // jumping players rise, and the continuous stair uses its actual height.
+  if(now-lastTx>=125){
+   const ground=st&&floor===2?st.rise*Math.max(0,Math.min(1,(c.z-st.startZ)/(st.endZ-st.startZ))):zone?.y||0;
+   const moving=!!txPos&&floor===txPos.floor&&Math.hypot(c.x-txPos.x,c.z-txPos.z)>.02;
+   session.sendSnapshot({x:c.x,y:Math.max(ground,c.y-1.65),z:c.z,yaw:c.yaw,floor,moving});
+   lastTx=now;txPos={x:c.x,z:c.z,floor};
+  }
+  const r=session.getRemote();if(!r){ghost=null;return;}
+  // Relay receives at about 1 Hz, so an ordinary running step spans multiple
+  // metres. Ease to the latest reported position instead of teleporting each tick.
+  // Never extrapolate, and reset instantly if the friend changes floor or jumps far.
+  const rel=sessionTransport==="relay",jump=rel?7.5:2.2;
+  if(!ghost||ghost.floor!==r.floor||Math.hypot(ghost.x-r.x,ghost.z-r.z)>jump){
+   ghost={id:"guest-on-campus",name:"Znajomy",kind:"student",role:"Gość",color:"#328c81",x:r.x,y:r.y,z:r.z,floor:r.floor,yaw:r.yaw,moving:r.moving};return;
+  }
+  const k=1-Math.exp(-(rel?5.5:16)*dt);for(const n of ["x","z","y"])ghost[n]+=(r[n]-ghost[n])*k;
+  const angle=r.yaw-ghost.yaw;ghost.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-(rel?9:16)*dt));ghost.moving=r.moving||(rel&&Math.hypot(ghost.x-r.x,ghost.z-r.z)>.1);
+ }
+ function actors(){if(!ghost||state!=="connected")return player.npcs;
+  // Friends often start at the identical spawn point: never draw a face over your own camera.
+  const c=player.camera;if(ghost.floor===floorID()&&Math.hypot(c.x-ghost.x,c.z-ghost.z)<.43)return player.npcs;
+  return [...player.npcs,ghost];
+ }
+ q("open").addEventListener("click",open);q("hud").addEventListener("click",open);
+ q("close").addEventListener("click",()=>dlg.close());dlg.addEventListener("close",()=>{showScreen();if(running)canvas.focus({preventScroll:true});});
+ q("host").addEventListener("click",()=>action("host"));q("join").addEventListener("click",()=>{mode="join";role="guest";state="idle";detail="";note();display();q("input").focus();});
+ q("transport").addEventListener("change",()=>{if(!mode&&!busy){chooseTransport(q("transport").value);display();}});
+ q("input").addEventListener("input",()=>{const v=q("input").value.trim();if(mode==="join"&&!busy){if(relaySupported()&&v.startsWith("RELAY1."))chooseTransport("relay");else if(directSupported()&&v.startsWith("KLASA1."))chooseTransport("direct");display();}q("apply").disabled=busy||!v;});
+ q("apply").addEventListener("click",()=>action(role==="guest"?"join":"reply"));
+ q("copy").addEventListener("click",async()=>{const out=q("output");if(!out.value)return;try{await navigator.clipboard.writeText(out.value);note("Kod skopiowany. Prześlij go prywatnie.");}catch{out.focus();out.select();note("Kod zaznaczony. Skopiuj go skrótem Ctrl+C lub z menu kopiowania.");}});
+ q("play").addEventListener("click",()=>{dlg.close();if(!running)go(sim.state.mode||"free");else canvas.focus({preventScroll:true});});
+ q("reset").addEventListener("click",reset);
+ window.addEventListener("pagehide",()=>{if(session||mode)reset();});
+ return {open,isOpen:()=>dlg.open,tick,actors,badge};
+})();
+
 $("start-btn").addEventListener("click",enterSchool);
 $("free-btn").addEventListener("click",()=>go("free"));
 $("facade-btn").addEventListener("click",showFacade);
@@ -489,10 +633,23 @@ document.addEventListener("keydown",ev=>{
  if(ev.code==="Escape"&&modal&&!ev.defaultPrevented){ev.preventDefault();closeModal();}
  if(ev.code==="Tab"&&modal){const root=$(modal==="menu"?"menu-modal":"lesson-modal");const focusables=[...root.querySelectorAll("button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),summary,[tabindex='0']")].filter(x=>!x.hidden&&x.getClientRects().length);if(focusables.length){const first=focusables[0],last=focusables[focusables.length-1];if(ev.shiftKey&&document.activeElement===first){ev.preventDefault();last.focus()}else if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();first.focus()}}}
 });
-window.addEventListener("resize",()=>renderer.resize());
+window.addEventListener("resize",()=>{renderer.resize();rendered=false;});
 window.addEventListener("pagehide",saveProgress);
-document.addEventListener("visibilitychange",()=>{if(document.hidden){saveProgress();classroomSession?.clock.pause();stopReading();updateClassroomClock();}});
-function loop(now){try{let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;player.update(dt,canInput());updateSteps();ambientTick(now);if(running&&!document.hidden&&(!modal||!rendered)){renderer.render(player.camera,player.npcs,now/1000);rendered=true;}if(running&&now-lastHUD>=180){lastHUD=now;updateHUD();}if(running&&!modal&&now-lastPoseSave>=6000){lastPoseSave=now;savePose();}}catch(e){if(!rendered){console.error(e);toast("Błąd uruchamiania sceny. Odśwież stronę.");}else console.error(e);return}requestAnimationFrame(loop)}
+document.addEventListener("visibilitychange",()=>{if(document.hidden){player.clearInput?.();saveProgress();classroomSession?.clock.pause();stopReading();updateClassroomClock();}framePolicy.reset();rendered=false;});
+let renderRetry=0,renderErrors=0;
+function loop(now){
+ try{
+  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+  if(!document.hidden){player.update(dt,canInput());updateSteps();ambientTick(now);meeting.tick(now,dt);}
+  if(framePolicy.shouldRender(now,{running,hidden:document.hidden,paused:!!modal||meeting.isOpen(),quality:qualityPrefs,dirty:!rendered})&&now>=renderRetry){
+   try{renderer.render(player.camera,meeting.actors(),now/1000);rendered=true;renderErrors=0;}
+   catch(e){if(!renderErrors){console.error(e);toast("Błąd grafiki. Ponawiam próbę wyświetlenia; dziennik nadal działa.");}renderErrors++;renderRetry=now+Math.min(8000,1000*2**Math.min(3,renderErrors-1));rendered=false;}
+  }
+  if(running&&!document.hidden&&now-lastHUD>=180){lastHUD=now;updateHUD();meeting.badge();}
+  if(running&&!document.hidden&&!modal&&now-lastPoseSave>=6000){lastPoseSave=now;savePose();}
+ }catch(e){console.error(e);toast("Błąd gry. Odśwież stronę, zapis powinien pozostać.");return}
+ requestAnimationFrame(loop);
+}
 showScreen();renderer.resize();requestAnimationFrame(loop);
 window.SchoolGame={world,lessons,sim,player,renderer,debug:{openLesson,beginQuiz,chooseAnswer,finishLesson,showMenu,closeModal,openHomework,openPractical},get running(){return running},get modal(){return modal}};
 })();
