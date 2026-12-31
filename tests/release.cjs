@@ -1,6 +1,6 @@
 const assert=require("node:assert/strict"),path=require("node:path"),fs=require("node:fs");
 global.window=global;
-const root=path.resolve(__dirname,".."),dist=path.join(root,"dist");
+const root=path.resolve(__dirname,".."),dist=path.join(root,"docs");
 for(const file of ["faculty.js","world.js","lessons.js","classroom.js","classroom-clock.js","teacher-help.js","sim.js","pe-physics.js","activities.js"])require(path.join(dist,file));
 const W=SchoolWorld,L=SchoolLessons,S=SchoolSim,C=SchoolPEPhysics;
 assert.equal(L.subjects.length,16);
