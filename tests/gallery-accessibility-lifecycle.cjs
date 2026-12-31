@@ -24,7 +24,7 @@ let now=1000,raf=null,serial=0,outcome='drawn',created=0,disposed=0,frames=[],mo
 window.SchoolRenderer={create(){created++;return {setQuality(){},setDaylight(){},setReducedMotion(value){motions.push(value);},resize(){},renderFrame(cam,p,t){frames.push({cam,p,t});return outcome;},dispose(){disposed++;}}}};
 vm.runInNewContext(fs.readFileSync(require.resolve('../dist/character-gallery.js'),'utf8'),{document,window,SchoolRenderer:window.SchoolRenderer,performance:{now:()=>now},
  requestAnimationFrame:f=>{assert.equal(raf,null,'duplicate RAF');raf=f;return ++serial;},cancelAnimationFrame:()=>{raf=null;}});
-const tick=time=>{now=time;assert(raf,'expected requested frame');const f=raf;raf=null;f(time);};
+const tick=(time,rafTime=time)=>{now=time;assert(raf,'expected requested frame');const f=raf;raf=null;f(rafTime);};
 const expectAngle=value=>{assert.equal(Number(angle.value),value);assert.equal(angleValue.textContent,value+'°');assert.equal(angle['aria-valuetext'],value+' stopni');};
 const pointer=(kind,pointerId,clientX,clientY,extra={})=>stage.emit(kind,{pointerId,clientX,clientY,button:0,pointerType:'touch',isPrimary:true,target:stage,...extra});
 trigger.emit('click');assert.equal(stage.children.length,2);assert.equal(stage.children[0],error);expectAngle(20);assert.equal(motions.at(-1),true,'still preview uses reduced motion');tick(1000);assert.equal(raf,null);
@@ -50,7 +50,9 @@ const resumed=frames.at(-1);assert.equal(resumed.p[0].walkPhase,beforeHidden.p[0
 tick(72230);assert(Math.abs(frames.at(-1).p[0].walkPhase-1.2)<1e-8);
 const beforeLoss=frames.at(-1),canvas=stage.children[1];canvas.emit('webglcontextlost');assert(error.hidden===false);assert.equal(raf,null);
 now=82230;document.hidden=true;document.emit('visibilitychange');canvas.emit('webglcontextrestored');assert.equal(raf,null,'restored context in hidden page does not schedule');
-now=92230;document.hidden=false;document.emit('visibilitychange');tick(92230);assert(error.hidden);assert.equal(frames.at(-1).p[0].walkPhase,beforeLoss.p[0].walkPhase);assert.equal(frames.at(-1).t,beforeLoss.t);
+// Restoration callback samples performance.now(); the next RAF can carry an
+// earlier shared document-frame timestamp (observed browser clock regression).
+now=92230;document.hidden=false;document.emit('visibilitychange');tick(92231,92229.5);assert(error.hidden);assert.equal(frames.at(-1).p[0].walkPhase,beforeLoss.p[0].walkPhase);assert.equal(frames.at(-1).t,beforeLoss.t);
 // A renderer-reported unavailable frame (rather than a DOM loss event) also
 // sleeps, keeps its adjacent status notice, and resumes without catch-up.
 outcome='unavailable';tick(92330);assert(!raf);assert(!error.hidden);const beforeUnavailable=frames.at(-1);

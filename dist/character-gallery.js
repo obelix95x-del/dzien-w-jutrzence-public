@@ -58,7 +58,12 @@ function reconcileClock(now=performance.now()){
  if(d.hidden||unavailable){if(clockPausedAt===null)clockPausedAt=now;}
  else if(clockPausedAt!==null){clockOffset+=Math.max(0,now-clockPausedAt);clockPausedAt=null;}
 }
-function studioTime(now){return now-clockOffset-(clockPausedAt===null?0:Math.max(0,now-clockPausedAt));}
+function studioTime(now){
+ const time=now-clockOffset-(clockPausedAt===null?0:Math.max(0,now-clockPausedAt));
+ // RAF shares a frame timestamp, which can precede a restore event's
+ // performance.now(). Never rewind an already accepted animation frame.
+ return lastDraw===null?time:Math.max(lastDraw,time);
+}
 function updateAngle(){const value=Number(angle.value);if(!Number.isFinite(value))return;
  if(angleValue)angleValue.textContent=value+"°";angle.setAttribute("aria-valuetext",value+" stopni");}
 function abortDrag(){const id=drag?.id;drag=null;if(id!==undefined&&stage.hasPointerCapture?.(id))try{stage.releasePointerCapture(id);}catch{}}
