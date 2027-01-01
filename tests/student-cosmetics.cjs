@@ -29,8 +29,9 @@ assert.deepEqual(trail.update([actor],600,true),[],'reduced motion must clear fa
 assert(trail.update([actor],601,false).length===1,'resume starts with one note; no backlog');
 assert.deepEqual(trail.update([snacker],602,false),[],'switching gallery actor must clear notes');
 assert(trail.update([actor],603,false).length===1,'new gallery selection starts fresh');
-const dialogue=W.interactables.find(q=>q.npcId===bol.id)?.dialogue?.[0]?.choices;
-assert(dialogue.some(o=>o.label==='Uważaj na kieszeń!'&&o.reply.includes('znikną z podłogi')),'dialogue should accurately describe the cosmetic effect');
+const bolStation=W.interactables.find(q=>q.npcId===bol.id),dialogue=bolStation?.dialogue?.[0]?.choices;
+assert(dialogue.some(o=>o.label==='Uważaj na kieszeń!'&&o.reply),'dialogue choice remains available');
+assert(bolStation.dialogueNote?.includes('znikną z podłogi')&&bolStation.dialogueNote.includes('ozdobami w grze'),'separate visible note accurately describes the cosmetic effect');
 
 const eventTarget={addEventListener(){},removeEventListener(){}};
 const doc={...eventTarget,hidden:false,getElementById:()=>null,defaultView:{...eventTarget,navigator:{getGamepads:()=>[]},performance:{now:()=>1000},matchMedia:()=>({matches:false})}};

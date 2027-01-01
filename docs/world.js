@@ -597,7 +597,7 @@ conversation('feliks','Feliks','English Club',10,.81,-.03,'#7f9cb4','Fikcyjny cz
     {label:'Jak ćwiczyć mówienie?',reply:'Codziennie spróbuj opisać trzy czynności z dnia. Krótkie poprawne zdania są dobrym początkiem.'}
   ]);
 conversation('nela','Nela','Zespół szkolnych wydarzeń',4.15,-3.0,-2.61,'#b7777b','Fikcyjna uczennica organizująca zajęcia dodatkowe i zabawy integracyjne.',
-  'Witaj w naszym wirtualnym szkolnym świecie! Co chcesz robić dziś poza lekcjami?',[
+  'Cześć! Co dziś wybierasz?',[
     {label:'Koła zainteresowań',reply:'Spróbuj koła mat-fiz w sali 01 lub English Club w sali 02. Oba czekają na Ciebie.'},
     {label:'Aktywna przerwa',reply:'W sali ruchu 08 możesz zrobić krótką aktywność. Pamiętaj, że przerwa ma odświeżyć głowę.'},
     {label:'Potrzebuję chwili ciszy',reply:'Czytelnia ma wygodne stoliki, a dziedziniec ławki. Sam wybierasz tempo szkolnego dnia.'}
@@ -866,7 +866,7 @@ Object.assign(canteenCounter,{label:'Stołówka — Pan Marek',description:'Wybi
 npcs.push({id:'canteen-worker',kind:'adult',staffName:'Pan Marek',name:'Pan Marek',role:'Pracownik stołówki • fikcyjny awatar',x:-12.75,z:37.8,yaw:Math.PI/2,color:'#e6dfc9',floor:0,fictional:true,waypoints:[]});
 function cleaningStaff(id,name,x,z,floor,ends,color){
   npcs.push({id,kind:'adult',staffName:name,name,role:'Sprzątaczka • fikcyjny awatar',x,z,yaw:0,color,floor,fictional:true,waypoints:ends.map(([x,z])=>({x,z})),speed:.55});
-  interactables.push({id,kind:'npc',npcId:id,label:'Porozmawiaj: '+name,x,z,floor,radius:1.55,role:'Sprzątaczka • fikcyjna postać',description:'Pracownica porządkowa w świecie gry.',dialogue:[{line:'Dzień dobry! Dbam o porządek w naszej wirtualnej szkole.',choices:[{label:'W czym mogę pomóc?',reply:'Odłóż śmieci do kosza i zostaw po sobie czysty stolik. Dziękuję!'},{label:'Miłego dnia!',reply:'Dziękuję, Tobie również!'}]}]});
+  interactables.push({id,kind:'npc',npcId:id,label:'Porozmawiaj: '+name,x,z,floor,radius:1.55,role:'Sprzątaczka • fikcyjna postać',description:'Pracownica porządkowa w świecie gry.',dialogue:[{line:'Dzień dobry, miłego dnia!',choices:[{label:'W czym mogę pomóc?',reply:'Odłóż śmieci do kosza i zostaw po sobie czysty stolik. Dziękuję!'},{label:'Miłego dnia!',reply:'Dziękuję, Tobie również!'}]}]});
 }
 cleaningStaff('cleaner-one','Pani Ada',-1.2,15,0,[[-1.2,15],[-1.2,17],[-1.2,19]],'#64877d');
 cleaningStaff('cleaner-two','Pani Ewa',43,8,1,[[43,8],[43,11],[43,14]],'#957388');
@@ -875,7 +875,7 @@ npcs.push({id:'student-k',kind:'student',name:'Kozłowski',role:'Uczeń • fikc
 interactables.push({id:'student-k',kind:'npc',npcId:'student-k',label:'Porozmawiaj: Kozłowski',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,floor:0,radius:1.5,description:'Całkowicie wymyślona postać gry, bez odniesienia do prawdziwego ucznia. Lubi przekąski i piłkę nożną.',dialogue:[{line:'Cześć! Mam przekąski na przerwę. Jak mija dzień?',choices:[{label:'Pogadajmy o piłce',reply:'Chętnie! Harry Kane świetnie ustawia się do strzału.'},{label:'Co masz na przekąskę?',reply:'Chipsy, burger i frytki. Potem idę na zajęcia.'},{label:'Idę na lekcję',reply:'Powodzenia na zajęciach!'}]}]});
 // An original fictional student; fantasy banknotes are visual props, not a game economy.
 npcs.push({id:'student-bolek',kind:'student',name:'Bolek',role:'Uczeń • fikcyjna postać',x:-1.05,z:20.8,yaw:0,color:'#303c55',floor:0,fictional:true,waypoints:[{x:-1.05,z:20.8},{x:-1.05,z:23.1},{x:-1.05,z:25.4}],speed:.72});
-interactables.push({id:'student-bolek',kind:'npc',npcId:'student-bolek',label:'Porozmawiaj: Bolek',role:'Uczeń • fikcyjna postać',x:-1.05,z:20.8,floor:0,radius:1.5,description:'Całkowicie wymyślona postać gry. Lubi elegancję i fascynuje się oszczędzaniem.',dialogue:[{line:'Cześć! Mam dziś wyjątkowo dużo kolorowych banknotów z gry.',choices:[{label:'Uważaj na kieszeń!',reply:'Dzięki za przypomnienie! Ciągle wypadają mi z kieszeni. To tylko ozdoby w grze, po chwili znikną z podłogi.'},{label:'Pogadajmy o finansach',reply:'Jasne! Planowanie wydatków i oszczędzanie to świetne nawyki.'}]}]});
+interactables.push({id:'student-bolek',kind:'npc',npcId:'student-bolek',label:'Porozmawiaj: Bolek',role:'Uczeń • fikcyjna postać',x:-1.05,z:20.8,floor:0,radius:1.5,description:'Całkowicie wymyślona postać gry. Lubi elegancję i fascynuje się oszczędzaniem.',dialogueNote:'Kolorowe banknoty są wyłącznie ozdobami w grze; po chwili znikną z podłogi.',dialogue:[{line:'Cześć, jak mija dzień?',choices:[{label:'Uważaj na kieszeń!',reply:'Dzięki za pomoc.'},{label:'Pogadajmy o finansach',reply:'Jasne! Planowanie wydatków i oszczędzanie to świetne nawyki.'}]}]});
 // Assign teaching rooms evenly, five per level. Retain the former lower rooms as recreation and study spaces.
 const relocated={agora:extension[0],kod:extension[1],sztuka:extension[2]};
 for(const [id,dest] of Object.entries(relocated)){

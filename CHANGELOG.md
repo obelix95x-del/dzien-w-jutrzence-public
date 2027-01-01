@@ -125,3 +125,7 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Optymalizacja renderera przez ponowne wykorzystanie danych cieni oraz wiązań buforów indeksów; zachowane tryby grafiki, płynność tras i wygląd klatek w testach.
 - W fikcyjnej hali renderer może pominąć całkowicie zasłonięte przez pełną nieprzezroczystą ścianę fragmenty statycznej sceny; w przypadku braku pewności rysuje wszystko. Bez zmiany widoku, kolizji ani animacji.
 - Po próbie gry poprawiono kontrast przycisków widoku i zamykania finału po najechaniu i naciśnięciu oraz wykończenie osłon okien w czterech fikcyjnych salach. Przejścia i kolizje pozostały bez zmian.
+
+## v50 - natural everyday NPC conversations
+- Replaced four meta phrases with existing natural Polish utterances in three fictional character types; the same bundled voices play the corresponding new words. Cosmetic banknote explanation is shown separately instead of spoken.
+- All fictional/synthetic identity, source and educational-model notices remain present, and no assets or game geometry were changed.

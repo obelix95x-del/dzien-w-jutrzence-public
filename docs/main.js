@@ -559,8 +559,9 @@ function openCanteen(){
 }
 function openDialogue(item){
   activeLesson=null;quest=null;showModal("lesson");
-  const host=$("lesson-content");host.innerHTML=`<div class="eyebrow">ŻYCIE SZKOLNE • ROZMOWA</div><h2>${safe(item.label)}</h2><p class="inline-note">${safe(item.role||"Fikcyjna postać szkolna")}</p><div class="dialogue-card panel" id="dialogue-lines"></div><div id="dialogue-choices" class="dialogue-choices choices"></div><div class="action-row" id="dialogue-controls"></div>`;
-  const lines=Array.isArray(item.dialogue)&&item.dialogue.length?item.dialogue:[{line:item.description||"Cześć, Gracz! Miłego dnia w szkole!"}];
+  const hasDialogue=Array.isArray(item.dialogue)&&item.dialogue.length, note=item.dialogueNote||(!hasDialogue?item.description:null);
+  const host=$("lesson-content");host.innerHTML=`<div class="eyebrow">ŻYCIE SZKOLNE • ROZMOWA</div><h2>${safe(item.label)}</h2><p class="inline-note">${safe(item.role||"Fikcyjna postać szkolna")}</p>${note?`<p class="inline-note" id="dialogue-note">${safe(note)}</p>`:""}<div class="dialogue-card panel" id="dialogue-lines"></div><div id="dialogue-choices" class="dialogue-choices choices"></div><div class="action-row" id="dialogue-controls"></div>`;
+  const lines=hasDialogue?item.dialogue:[{line:"Dzień dobry!"}];
   let step=0,credited=false;
   function credit(){if(!credited){credited=true;const c=sim.markActivity("npc",item.id);updateHUD();if(c?.newlyCompleted&&c.xpEarned>0)toast("Rozmowa: +"+c.xpEarned+" XP.");}}
   const l=$("dialogue-lines"),choices=$("dialogue-choices"),controls=$("dialogue-controls"),actor=actorFor(item);let lastSpoken="";
