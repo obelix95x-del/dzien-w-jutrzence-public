@@ -283,7 +283,7 @@ function schedule(){
 }
 function dayTimelineHTML(){
  const events=sim.getDayEvents?.();if(!Array.isArray(events)||!events.length)return "";
- const statuses={past:"Minęło",current:"Teraz",upcoming:"Przed Tobą",paused:"Tryb swobodny"};
+ const statuses={optional:"Dla chętnych",past:"Minęło",current:"Teraz",upcoming:"Przed Tobą",paused:"Tryb swobodny"};
  return '<section class="panel day-timeline"><h3>Przebieg dnia</h3><p class="inline-note">Fikcyjny przebieg dnia w grze. Możesz przejść do następnego etapu bez czekania. To nie jest rzeczywisty plan szkoły.</p><ol class="schedule-list">'+events.map(e=>{const done=e.attended===true?" · ukończono lekcję":e.activity?" · aktywność wykonana":"";return `<li class="${e.status==="current"?"current":""}"${e.status==="current"?' aria-current="step"':''}><span>${safe(e.time)}${e.end&&e.end!==e.time?"–"+safe(e.end):""}</span><strong>${safe(e.title||label(e.subject))}</strong><small>${safe(statuses[e.status]||"")}${e.durationMinutes?" · "+safe(e.durationMinutes)+" min":""}${done}${e.description?" · "+safe(e.description):""}</small></li>`;}).join("")+'</ol></section>';
 }
 function subjectProgressHTML(){
@@ -346,6 +346,11 @@ function showMenu(){if(!running)return;activeLesson=null;quest=null;showModal("m
  else button("Wróć do lekcji",closeModal,"primary",actions);
  button("Swobodna eksploracja",()=>{sim.setMode("free");closeModal();toast("Tryb swobodny.");},"secondary",actions);
  }else button("Wróć do planu szkolnego",()=>{sim.setMode("school");closeModal();},"primary",actions);
+ const coach=world.interactables.find(t=>t.id==='chess-coach');
+ if(coach){
+  button('Szachy · 15:00–16:00',openChessClub,'primary',actions);
+  button('Znajdź instruktora w czytelni',()=>{selectedTarget=coach;closeModal();toast('Przytrzymaj G, aby podejść do pana Ziółkowskiego.');},'secondary',actions);
+ }
  const prefsActions=$("prefs-actions");
  const gBox=$("graphics-settings");
  graphicsControl(gBox);
@@ -680,12 +685,17 @@ function openStaffRoom(){
  button("Porozmawiaj z wybraną postacią",()=>{const a=roomActor();if(a)speakNPC(greetActor(a,"break"),a,"direct",undefined,true);},"primary",actions);
  button("Wróć do gry",closeModal,"secondary",actions);
 }
+function openChessClub(){
+ showModal('lesson');
+ window.SchoolChessClub.open({host:$('lesson-content'),dayNumber:sim.state.day,exit:closeModal});
+}
 function interact(item){
  if(!canInput()||!item)return;
  if(selectedTarget?.id===item.id)selectedTarget=null;
  if(item.kind==="stairs"){toast("Idź pieszo po stopniach — nie musisz naciskać E.");return;}if(item.kind==="staffroom"){openStaffRoom();return;}
  if(item.kind==="gym"&&window.SchoolPEPhysics){openGym(item);return;}
  if(item.kind==="teacher"){openTeacher(item);return;}
+ if(item.id==="chess-coach"){openChessClub();return;}
  if(item.kind==="npc"){openDialogue(item);return;}
  if(item.kind==="snack"){openCanteen();return;}
  if(item.kind==="activity"){openPractical(item);return;}

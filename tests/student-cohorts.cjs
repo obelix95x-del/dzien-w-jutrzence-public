@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const D=path.resolve(__dirname,'../docs');global.window=global;for(const f of ['faculty','world','character-profiles','face-material','character-head','character-body','renderer','player'])require(path.join(D,f+'.js'));
 const W=SchoolWorld,groups=W.studentGroups,R=SchoolRenderer,P=SchoolCharacterProfiles;
-assert.equal(groups.length,9);assert.deepEqual(groups.map(g=>g.id),[0,1,2,3,4,5,6,7,8]);assert.equal(W.npcs.length,34);assert.equal(W.interactables.length,61);
+assert.equal(groups.length,9);assert.deepEqual(groups.map(g=>g.id),[0,1,2,3,4,5,6,7,8]);assert.equal(W.npcs.length,35);assert.equal(W.interactables.length,62);
 const samples=groups.flatMap(g=>g.samples);assert.equal(new Set(samples.map(s=>s.id)).size,samples.length);let preview=0,active=0,means=[];
 for(const group of groups){assert(group.samples.length>=6&&group.samples.length<=9);assert(group.samples.some(s=>s.active));assert.equal(Boolean(group.homeroom),group.id>=4);if(group.homeroom)assert(/^Wychowawca grupy (IV|V|VI|VII|VIII) • fikcyjna rola$/.test(group.homeroom));let h=[];
  for(const row of group.samples){assert(!('staffName'in row)&&!('room'in row)&&!('schedule'in row)&&!('attendance'in row));const live=W.npcs.find(n=>n.id===row.id);assert.equal(!!live,row.active);const a=live||{id:row.id,name:row.alias,kind:'student',role:'Przykładowy model ucznia',fictional:true,color:row.color};const p=P.get(a);assert(p.fictional&&!p.adult);assert.equal(p.studentCohort,group.id);
@@ -16,7 +16,7 @@ assert(means.every((n,i)=>i===0||n>means[i-1]+.03),'age bands should grow progre
 assert(active===14&&preview===50);for(const id of ['student-k','student-bolek']){assert.equal(samples.filter(a=>a.id===id).length,1);assert(groups[8].samples.some(a=>a.id===id&&a.active));assert(!groups[7].samples.some(a=>a.id===id));const it=W.interactables.find(q=>q.id===id);assert.equal(it.cohortLabel,'Klasa VIII');}
 const e={addEventListener(){},removeEventListener(){}},doc={...e,hidden:false,getElementById:()=>null,defaultView:{...e,navigator:{getGamepads:()=>[]},performance:{now:()=>1000},matchMedia:()=>({matches:false})}};
 const player=SchoolPlayer.create({...e,ownerDocument:doc},W,{canInput:()=>true});for(const n of player.npcs.filter(a=>a.cohortLabel))assert.equal(n.cohortLabel,groups[n.cohortId].label);assert.equal(player.npcs.length,W.npcs.length);player.dispose();
-const entry=fs.readFileSync(path.join(D,'index.html'),'utf8'),main=fs.readFileSync(path.join(D,'main.js'),'utf8');assert(entry.includes('Modele, głosy, dialogi i plan dnia są fikcyjne.'));assert(main.includes('nie prawdziwy wykaz uczniów, klas ani frekwencji'));
+const entry=fs.readFileSync(path.join(D,'index.html'),'utf8'),main=fs.readFileSync(path.join(D,'main.js'),'utf8');assert(entry.includes('Głosy, dialogi i plan dnia stworzono na potrzeby gry.'));assert(main.includes('nie prawdziwy wykaz uczniów, klas ani frekwencji'));
 console.log(`PASS ${groups.length} fictional cohorts, ${active} existing pupil representatives, ${preview} gallery-only samples, 5 generic homeroom roles, no added walkers or stations.`);
 if(process.argv.includes('--browser'))(async()=>{
  const {chromium}=require('playwright');const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});

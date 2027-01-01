@@ -10,7 +10,8 @@ const eyePalette=['#617277','#646649','#584234','#708086','#796b45','#474b48','#
 // [height, build, head shape, hair style, skin index, hair index, iris index, glasses, wardrobe, shirt, outerwear, trousers, footwear, highlight, accessory, optional formal tie]
 // These creative assignments are intentionally independent of an actual person's appearance.
 const cast={
- 'student-k':[1.64,1.62,'round','crop',0,2,4,false,'hoodie','#e1e4dc','#6e8498','#394d5c','#d6d3cb','#7a9d92','snacks'],
+ 'chess-coach':[1.83,1.02,'oval','buzz',0,10,0,false,'sweater','#c6d0dc','#303c49','#25262f','#2a2726','#a8b2bc','watch'],
+ 'student-k':[1.72,1.18,'round','buzz',0,2,4,false,'hoodie','#f2f4fb','#1b3457','#161e2d','#224771','#e8eef7','none'],
  'student-bolek':[1.39,.84,'narrow','sidepart',3,2,0,false,'blazer','#fbf3e5','#303c55','#4d4a47','#e3dfd7','#d6b66e','watch','#a98636'],
 
  'canteen-worker':[1.78,1.10,'square','short',0,6,2,false,'shirt','#eee7d7','#dfded3','#4d5b5e','#4a4b45','#7d9c8b','none'],
@@ -29,7 +30,7 @@ const cast={
  'rozmowa-radosz':[1.82,1.12,'square','buzz',4,0,5,false,'sports','#9db1b0','#365c65','#3e4955','#718487','#c7cfc2','watch'],
  'rozmowa-melania':[1.68,1.08,'round','wavy',5,6,4,true,'cardigan','#e9dbbd','#946f5d','#4b5956','#604e44','#bdad83','book'],
  'pietro-mila':[1.59,.94,'narrow','tied',6,9,3,false,'hoodie','#e0dfd0','#80925d','#545950','#ebe1cd','#b1b694','bag'],
- 'teacher-alfa':[1.81,1.38,'square','sidepart',0,7,0,true,'blazer','#f2f1e8','#24344b','#24344b','#654837','#b8a27a','clipboard','#71303e'],
+ 'teacher-alfa':[1.80,1.35,'square','sidepart',0,7,0,true,'blazer','#f2f1e8','#24344b','#24344b','#654837','#b8a27a','clipboard','#71303e'],
  'teacher-theta':[1.65,.98,'round','bob',3,3,1,false,'cardigan','#ede3d0','#997961','#4a5050','#645043','#c1a989','book'],
  'teacher-iota':[1.72,1.01,'oval','tied',1,4,2,true,'sweater','#e8ddca','#5c827c','#4a5058','#53483f','#b9a471','watch'],
  'teacher-kappa':[1.70,1.05,'narrow','long',6,5,6,false,'cardigan','#e6dfca','#61775b','#4c5156','#594b3d','#b59861','book'],
@@ -68,7 +69,7 @@ function genericProfile(npc,rand,adult){
 }
 // A known actor must not become a pupil if the gallery requests it by ID
 // before the world instance (which carries role metadata) has been visited.
-const otherAdultIds=new Set(['tamara','jan','rozmowa-radosz','rozmowa-melania','canteen-worker','cleaner-one','cleaner-two']);
+const otherAdultIds=new Set(['chess-coach','tamara','jan','rozmowa-radosz','rozmowa-melania','canteen-worker','cleaner-one','cleaner-two']);
 // Costume design sheets are original artwork, not observations about people. Existing
 // costume swatches, not personal names, bind the original cast to a design; stable
 // neutral slots bind the additional gallery models in both editions.
@@ -150,7 +151,10 @@ function get(npc={},index=0){
   headWidth:formalPortrait?1.13:ratio(12,faceWidth,.08)*(design?Math.sqrt(design.jaw):1)*(1+.075*childShape),headDepth:formalPortrait?1.03:ratio(13,1,.12)*(1+.04*childShape),faceLength:formalPortrait?1.00:ratio(14,faceShape==='narrow'?1.04:faceShape==='round'?.95:1,.08)*(design?.faceHeight||1)*(1-.025*childShape),
   eyeWidth:formalPortrait?1.015:ratio(15,1,.2)*(design?.eye||1),noseWidth:formalPortrait?1.015:ratio(16,1,.2)*(design?.nose||1),noseLength:formalPortrait?1.00:ratio(17,1,.2),
   eyeSpacing:formalPortrait?1.02:ratio(52,1,.12),eyeOpening:formalPortrait?1.005:ratio(53,1,.21),noseBridge:formalPortrait?1.015:ratio(54,1,.25),noseProjection:formalPortrait?1.025:ratio(55,1,.22),
-  chinProjection:formalPortrait?1.02:ratio(56,1,.22),mouthWidth:formalPortrait?1.025:ratio(57,1,.20),lipFullness:formalPortrait?1.02:ratio(58,1,.30)*(design?.lip||1),browFullness:formalPortrait?1.03:ratio(59,1,.32),frameColor:formalPortrait?'#485965':null
+  chinProjection:formalPortrait?1.02:ratio(56,1,.22),mouthWidth:formalPortrait?1.025:ratio(57,1,.20),lipFullness:formalPortrait?1.02:ratio(58,1,.30)*(design?.lip||1),browFullness:formalPortrait?1.03:ratio(59,1,.32),frameColor:formalPortrait?'#485965':null,
+  ...(id==='teacher-alfa'?{portrait:1,skin:'#c58b76',hair:'#654836',hairHighlight:'#98877a',faceLength:1,headWidth:1.145,jawWidth:1.06,cheekbone:1.05,shoulderRatio:.91,waistRatio:1.02,hipRatio:1.02,accessory:'watch',formalTie:'#831e3a'}:
+      id==='chess-coach'?{portrait:2,skin:'#bd8169',hair:'#d8cbbd',hairHighlight:'#f5f1ed',brow:'#aba59c',headWidth:1.01,faceLength:1.04,noseLength:1.02,noseProjection:.90,eyeOpening:.86}:
+      id==='student-k'?{portrait:3,skin:'#d99f83',hair:'#725441',hairHighlight:'#9b7a60',headWidth:1.07,faceLength:1,jawWidth:1.06}:{})
  });
  // Avoid an unbounded cache if this is called by another client with arbitrary IDs.
  if(cache.size>=128){const disposable=[...cache.keys()].find(k=>!Object.prototype.hasOwnProperty.call(cast,k));if(disposable)cache.delete(disposable);}

@@ -1,4 +1,4 @@
-/* The formal profile is original geometry, independent of anyone's appearance. */
+/* Check fallback geometry and the reference-based dashboard. */
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const D=path.resolve(__dirname,'../docs');global.window=global;for(const f of ['faculty','world','character-profiles','face-material','character-head','character-body','renderer'])require(path.join(D,f+'.js'));
@@ -6,8 +6,8 @@ const actor=SchoolWorld.npcs.find(n=>SchoolCharacterProfiles.get(n).formalPortra
 assert.equal(profile.portraitForm.artwork,'neutral-procedural-v51');assert.equal(profile.portraitForm.seed,318197);assert.equal(profile.faceShape,'oval');assert.equal(profile.hairStyle,'short');assert(profile.formalTie&&profile.glasses);assert(profile.headWidth>=1.12&&profile.headWidth<=1.15);
 assert.equal(SchoolCharacterProfiles.get({id:actor.id,name:'Unrelated invented role',role:'Teacher'}),profile);
 for(const detail of [.52,.83,1.34]){const {mesh}=SchoolRenderer.inspectCharacterMesh(actor,detail);assert(mesh.every(Number.isFinite));assert(mesh.length/12<47000);assert(mesh.some((x,i)=>i%12===9&&x===26),'eyewear missing');assert(mesh.some((x,i)=>i%12===9&&x===22),'eyes missing');}
-const entry=fs.readFileSync(path.join(D,'index.html'),'utf8');assert(entry.includes('Modele, twarze i głosy postaci są fikcyjne.'));assert(entry.includes('a nie odtworzone wizerunki prawdziwych osób'));assert(entry.includes('character-head.js?v=51'));
-console.log('PASS original neutral studio geometry and fiction disclosure at all three detailed tiers.');
+const entry=fs.readFileSync(path.join(D,'index.html'),'utf8');assert(entry.includes('opracowane na podstawie zdjęć'));assert(entry.includes('portraits.js?v=53'));assert(entry.includes('character-head.js?v=53'));
+console.log('PASS studio geometry and reference disclosure at all three detailed tiers.');
 if(process.argv.includes('--browser'))(async()=>{
  const {chromium}=require('playwright');const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});
  try{

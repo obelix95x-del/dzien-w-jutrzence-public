@@ -6,7 +6,7 @@ const PLAYER=path.resolve(process.argv[3]||path.join(DIST,'player.js'));
 const AUD=path.resolve(process.argv[4]||path.join(DIST,'concert-audience.js'));
 global.window=global;for(const f of ['faculty.js','world.js','concert-hall.js','newyear-concert.js'])require(path.join(DIST,f));
 const W=SchoolWorld,H=W.concertHall;assert(H);
-const existing=W.npcs.filter(n=>!n.stageOnly).slice();assert.equal(existing.length,34);
+const existing=W.npcs.filter(n=>!n.stageOnly&&n.id!=='chess-coach');assert.equal(existing.length,34);assert(W.npcs.find(n=>n.id==='chess-coach').ambientDisabled);
 const moduleApi=require(AUD);assert.equal(moduleApi.COUNT,12);assert.equal(moduleApi.install(W).length,12);
 require(PLAYER);
 const e={addEventListener(){},removeEventListener(){}},doc={...e,hidden:false,getElementById:()=>null,defaultView:{...e,navigator:{getGamepads:()=>[]},performance:{now:()=>1000},matchMedia:()=>({matches:false})}};

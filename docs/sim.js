@@ -199,6 +199,8 @@
       }
       out.push({id:'day-'+d+'-end',day:d,kind:'done',phase:'done',period:4,subject:null,title:'Koniec lekcji',time:ends[4],end:ends[4],durationMinutes:0,
         status:status(9),description:'Po lekcjach możesz odpocząć, wykonać dobrowolne zadanie lub rozpocząć kolejny dzień.'});
+      out.push({id:'day-'+d+'-chess',day:d,kind:'club',phase:'club',title:'Szachy · pan Ziółkowski',
+        time:'15:00',end:'16:00',durationMinutes:60,status:d<s.day?'past':'optional',description:'Biblioteka i czytelnia'});
       return out;
     }
     function getDaySummary(day=s.day){

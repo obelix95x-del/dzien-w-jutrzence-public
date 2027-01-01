@@ -87,10 +87,17 @@
   const torsoRows=[[hem,w(.176)*hipFit,.114,0,-.012,0,0,.0013],[hem+.037,w(.191)*hipFit,.127,0,-.008,0,0,.002],[.908,w(.187)*hipFit,.128,0,-.007],[.985,w(.166)*waistFit*roomy,.116*roomy,0,-.008],[1.078,w(.165)*waistFit*roomy,.116*roomy,0,-.005],[1.174,w(.187)*roomy,.134,0,-.002],[1.253,w(shoulder*.99),.137,0,.001],[1.319,w(shoulder*1.022),.119,0,-.002],[1.36,w(shoulder*.98),.10,0,-.008],[1.389,w(shoulder*.84),.088,0,-.008],[1.412,w(shoulder*.64),.077,0,-.004],[1.433,w(.072),.07,0,.002]];
   // A fuller silhouette has more volume at the waist, hips and lower chest,
   // rather than simply scaling the shoulders or stretching the head.
-  for(const row of torsoRows){const y=row[0],mid=Math.exp(-Math.pow((y-1.005)/.185,2));row[1]*=1+.22*fullness*mid;row[2]*=1+.38*fullness*mid;row[4]+=.025*fullness*mid;if(profile.special==='snacks'){row[1]*=.91+.13*mid;row[2]*=1+.11*mid;}}
+  for(const row of torsoRows){const y=row[0],mid=Math.exp(-Math.pow((y-1.005)/.185,2));row[1]*=1+.22*fullness*mid;row[2]*=1+.38*fullness*mid;row[4]+=.025*fullness*mid;if(profile.special==='snacks'&&!profile.portrait){row[1]*=.91+.13*mid;row[2]*=1+.11*mid;}}
+  if(profile.portrait===1){
+   for(const r of torsoRows){
+    const belly=Math.exp(-(((r[0]-1.07)/.18)**2));
+    r[2]*=1+.12*belly;r[4]+=.012*belly;
+    r[1]*=1-.04*belly;
+   }
+  }
   const tq=outfit==='blazer'?.84:hood?.93:.89;
   // Gentle trapezius slope and rounded deltoid transitions in full close-ups.
-  const crafted=(!!profile.design&&fine)||!!profile.formalPortrait;
+  const crafted=!!profile.portrait||(!!profile.design&&fine)||!!profile.formalPortrait;
   if(crafted){
    for(const row of torsoRows){const y=row[0];
     const t=Math.max(0,1-Math.abs(y-1.383)/.089);
@@ -99,11 +106,11 @@
    }
   }
   tube(0,0,torsoRows,outer,C.cloth,0,high?22:18,true,{q:tq});
-  const neckWidth=profile.special==='snacks'?Math.min(width,1.23):width;
+  const neckWidth=profile.portrait?Math.min(width,1.06):profile.special==='snacks'?Math.min(width,1.23):width;
   if(crafted){
    // The nape runs back into the skull; the chin extends in front of it. The
    // original top ring flared wider than the jaw and resembled a cylinder cap.
-   const nw=(Number(profile.headWidth)||1)*.52+neckWidth*.48,dy=(1-(Number(profile.faceLength)||1))*.051;
+   const nw=profile.portrait===1?1.26:profile.portrait===3?1.10:(Number(profile.headWidth)||1)*.52+neckWidth*.48,dy=(1-(Number(profile.faceLength)||1))*.051;
    const neckRows=[[1.394,.067*nw,.059,0,-.016],[1.432,.054*nw,.051,0,-.012],
     [1.459+dy*.3,.050*nw,.047,0,-.011],[1.481+dy*.74,.052*nw,.050,0,-.016],
     [1.509+dy,.057*nw,.052,0,-.023]];
@@ -135,7 +142,13 @@
    for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){const p=[at(i,j),at(i+1,j),at(i,j+1)];patch(reverse?p.reverse():p);if(i+j<n-1){const q=[at(i+1,j),at(i+1,j+1),at(i,j+1)];patch(reverse?q.reverse():q);}}
   }
   function frontQuad(a,b,c,d,col,off=.004){frontTri(a,b,c,col,off);frontTri(a,c,d,col,off);}
-  if(open){
+  if(profile.portrait===1){
+   tube(0,.002,[[1.404,.100,.084,0,-.006,0,0,0,-.012],[1.438,.082,.077,0,-.008,0,0,0,-.012],[1.463,.070,.069,0,-.009,0,0,0,-.014]],shirt,C.cloth,0,20);
+   for(const s of [-1,1]){
+    line([[s*.077,.95],[s*.144,.95]],shade(jacket,.73),C.cloth,0,.009);
+   }
+   for(const y of [1.052,.965]){const pt=front(.004,y,.005);oval(...pt,.009,.009,.005,'#19202a',C.metal,0,9);}
+  }else if(open){
    // Visible blouse/shirt, cut edge, lapels and lower pockets.
    for(let yy of [.87,.97,1.07,1.17,1.27,1.37]){const y2=Math.min(1.425,yy+.10),x1=yy<1.17?.032:.048+(yy-1.17)*.20,x2=y2<1.17?.032:.048+(y2-1.17)*.20;frontQuad([-x1,yy],[x1,yy],[x2,y2],[-x2,y2],shirt);}
    for(let s of [-1,1]){const lap=shade(jacket,outfit==='blazer'?.87:.91);frontTri([s*.055,1.424],[s*.131,1.37],[s*.088,1.28],lap,.012);frontTri([s*.055,1.424],[s*.088,1.28],[s*.036,1.15],lap,.012);
@@ -152,11 +165,12 @@
    }
    if(fine)for(const y of [.91,1.005,1.102]){let [x,yy,z]=front(w(.018),y,.020);oval(x,yy,z,.007,.007,.003,shade(accent,.70),C.metal,0,7);}
   }else if(knit||sport){
-   if(hood){tube(0,-.063,[[1.31,w(.104),.075],[1.35,w(.118),.086],[1.415,w(.093),.075]],shade(jacket,.87),C.cloth,0,14);if(fine){line([[-.055,1.414],[-.029,1.35],[-.022,1.255]],accent,C.cloth,0,.004);line([[.055,1.414],[.031,1.35],[.026,1.244]],accent,C.cloth,0,.004);}}
-   else if(knit){frontTri([-.058,1.425],[.058,1.425],[0,1.34],shirt,.006);line([[-.064,1.423],[0,1.331],[.064,1.423]],shade(jacket,.83),C.cloth,0,.011);}
+   if(profile.portrait===3){tube(0,-.04,[[1.33,.121,.092],[1.397,.127,.103],[1.445,.100,.096],[1.465,.074,.081]],jacket,C.cloth,0,22);}
+   else if(hood){tube(0,-.063,[[1.31,w(.104),.075],[1.35,w(.118),.086],[1.415,w(.093),.075]],shade(jacket,.87),C.cloth,0,14);if(fine){line([[-.055,1.414],[-.029,1.35],[-.022,1.255]],accent,C.cloth,0,.004);line([[.055,1.414],[.031,1.35],[.026,1.244]],accent,C.cloth,0,.004);}}
+   else if(knit&&profile.portrait!==2){frontTri([-.058,1.425],[.058,1.425],[0,1.34],shirt,.006);line([[-.064,1.423],[0,1.331],[.064,1.423]],shade(jacket,.83),C.cloth,0,.011);}
    if(sport){line([[0,.86],[0,1.421]],shade(accent,.8),C.cloth,0,.006);if(fine){line([[-.017,.86],[-.017,1.421]],shade(jacket,.72),C.cloth,0,.003);}}
    if(fullness<.01)tube(0,0,[[hem+.003,w(.178)*hipFit,.116,0,-.012],[hem+.024,w(.19)*hipFit,.126,0,-.009],[hem+.035,w(.191)*hipFit,.129,0,-.008]],shade(outer,.87),C.cloth,0,16,false,{q:tq});
-   if(hood){const c=shade(outer,.952);frontQuad([-.108,.913],[.108,.913],[.108,.965],[-.108,.965],c,.008);frontQuad([-.108,.964],[.108,.964],[.057,1.055],[-.057,1.055],c,.008);for(const s of [-1,1])line([[s*.106,.965],[s*.058,1.054]],seam,C.cloth,0,.005);}
+   if(hood&&!profile.portrait){const c=shade(outer,.952);frontQuad([-.108,.913],[.108,.913],[.108,.965],[-.108,.965],c,.008);frontQuad([-.108,.964],[.108,.964],[.057,1.055],[-.057,1.055],c,.008);for(const s of [-1,1])line([[s*.106,.965],[s*.058,1.054]],seam,C.cloth,0,.005);}
    if(sport){for(const s of [-1,1])line([[s*.07,1.421],[s*.116,1.35],[s*.164,1.293],[s*.186,1.26]],lining,C.cloth,0,.006);}
   }else{
    // Shirt or polo collar and placket. Unbuttoned neckline reveals a small neutral inset.
@@ -169,7 +183,13 @@
   // The collar sits against the throat, with a higher back than front.
   // Shallow relief (rather than painted black creases) lets folds change when
   // viewed from the side. The large triangles deliberately taper to nothing.
-  if(!open){const rib=hood?.008:.004;tube(0,.002,[[1.423,w(.091),.078,0,0,0,0,0,-rib],[1.432,w(.078),.074,0,0,0,0,0,-rib],[1.44,w(.066),.0645,0,0,0,0,0,-rib]],shade(outer,.88),C.cloth,0,15,false,{q:.96});}
+  if(profile.portrait===2){
+   tube(0,.002,[[1.409,.093,.081,0,-.008,0,0,0,-.021],[1.44,.074,.071,0,-.011,0,0,0,-.021],[1.47,.064,.066,0,-.012,0,0,0,-.022]],outer,C.cloth,0,18);
+  }
+  if(profile.portrait===3){
+   tube(0,0,[[1.406,.105,.087,0,-.004],[1.441,.076,.073,0,-.007],[1.454,.066,.070,0,-.007]],jacket,C.cloth,0,20);
+  }
+  if(!open&&!profile.portrait){const rib=hood?.008:.004;tube(0,.002,[[1.423,w(.091),.078,0,0,0,0,0,-rib],[1.432,w(.078),.074,0,0,0,0,0,-rib],[1.44,w(.066),.0645,0,0,0,0,0,-rib]],shade(outer,.88),C.cloth,0,15,false,{q:.96});}
   function pleat(ax,ay,bx,by,h,deep){let u=bx-ax,v=by-ay,l=Math.hypot(u,v)||1;const nx=-v/l*h,ny=u/l*h,mx=(ax+bx)/2,my=(ay+by)/2;
    let A=front(w(ax),ay,.0016),B=front(w(bx),by,.0016),R=front(w(mx),my,deep),L=front(w(mx+nx),my+ny,.0016),H=front(w(mx-nx),my-ny,.0016);
    // Front-facing winding on both sides of the raised ridge.

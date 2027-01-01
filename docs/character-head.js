@@ -213,6 +213,9 @@ function build(api,p={},detail=1){
   if(style==='short')front-=.0045*Math.sin(5*t+.9)+.003*Math.sin(13*t);
   if(style==='sidepart')front+=.006*Math.sin(3*t*fringeDir)-.0024*Math.cos(10*t);
   if(long||bob||style==='wavy')front+=.0025*Math.sin(6*t+fringeDir)*Math.cos(1.7*t);
+  if(p.portrait===1)front=1.682-.015*s*s+.003*Math.sin(5*t);
+  if(p.portrait===2)front=1.722-.048*s*s;
+  if(p.portrait===3)front=1.674-.009*s*s+.002*Math.cos(8*t);
   let edge=smooth((a-(tied?.75:.71))/(tied?.67:.57));
   const side=long?1.447:bob?1.504:tied?1.631:buzz?1.629:1.621;
   const back=long?1.386:bob?1.502:tied?1.591:buzz?1.584:1.576;
@@ -229,10 +232,10 @@ function build(api,p={},detail=1){
  function hp(t,f){const base=hairBase(t),y=mix(base,top,Math.sin(Math.PI*.5*clamp(f,0,1))),yy=clamp(y,1.50,1.743),[rx,rz,oz]=ring(yy);
   const swirl=(part?.56:style==='wavy'?.23:short?.29:.18)*fringeDir*f;
   const angle=t+swirl,s=Math.sin(angle),c=Math.cos(angle),root=Math.sin(Math.PI*f);
-  const thick=buzz?.0025:style==='crop'?.005:tied?.006:short?.0085:.0115;
+  const thick=p.portrait?.0045:buzz?.0025:style==='crop'?.005:tied?.006:short?.0085:.0115;
   const wave=(style==='wavy'?.0045:part?.0033:long||bob?.0030:buzz?.0003:.0016)*Math.sin(8*t+2*f);
   const envelope=finish==='loose-wave'?.006*Math.cos(9*t+5*f):finish==='lob'?.0045*(.5+.5*fringeDir*s):finish==='angular'?.0055*Math.max(0,-s*fringeDir):finish==='textured'?.0028*Math.sin(7*t+2*f):0;
-  const profVolume=(signature(5)*.005+(style==='bob'?.006:0)+envelope)*(1-c*c);
+  const profVolume=p.portrait?.001:(signature(5)*.005+(style==='bob'?.006:0)+envelope)*(1-c*c);
   const parted=(part||style==='short'||style==='wavy'),sweepLift=parted?(.011+.004*signature(14))*Math.sin(Math.PI*f)*Math.max(0,c)*(.55+.45*fringeDir*s):0;
   const crest=finish==='quiff'?.012*Math.max(0,c)*Math.sin(Math.PI*f)*(.70+.30*s*fringeDir):0;
   let xx=(rx+thick+wave+profVolume+sweepLift)*s,zz=oz+(rz+thick+wave+sweepLift+crest)*c;
@@ -241,6 +244,11 @@ function build(api,p={},detail=1){
   const shoulder=1.685;if(y>shoulder){const [bx,bz,bo]=ring(shoulder),q=clamp((y-shoulder)/(top-shoulder),0,1),rad=Math.sqrt(Math.max(.0006,1-q*q));
     const a=bx+thick+wave+profVolume,lift=(part||style==='wavy')?.005*root*(1+fringeDir*s):0;
     xx=(a+lift)*rad*s-.008*q*fringeDir;zz=bo+(bz+thick+wave+lift)*rad*c-.008*q;}
+  // Fit the cap to the actual cranial rings, including the temples and occiput.
+  if(p.portrait&&y<1.743){
+   const ratio=Math.hypot(xx/(rx+.0035),(zz-oz)/(rz+.0035));
+   if(ratio<1&&ratio>.001){xx/=ratio;zz=oz+(zz-oz)/ratio;}
+  }
   return [xx,yWorld(y),zz];}
  function hairNormal(t,f){const ds=sub(hp(t+.002,f),hp(t-.002,f)),dy=sub(hp(t,Math.min(1,f+.002)),hp(t,Math.max(0,f-.002))),nn=norm(cross(ds,dy));return Math.hypot(...nn)>.01?nn:[0,1,0];}
  const hRows=detail<.8?5:detail>1.2?11:8,hn=buzz?n:Math.min(42,n+6);
@@ -332,7 +340,7 @@ function build(api,p={},detail=1){
   const rimSteps=studio?(detail>1.2?20:detail>=.8?16:12):12;
   for(let i=0;i<=rimSteps;i++){const t=i*TAU/rimSteps,cos=Math.cos(t),sin=Math.sin(t),r=studio?.0217:formal?.0228:.019;points.push([cx+r*Math.sign(cos)*Math.abs(cos)**(studio?.80:formal?.55:.65),1.610+(studio?.0127:formal?.0142:.012)*Math.sign(sin)*Math.abs(sin)**(studio?.84:formal?.62:.65)]);}
   strip(points,studio?.00185:formal?.00225:.0017,studio?.0095:.0117,frame,26);
-  const outer=point(cx+s*(studio?.0217:formal?.022:.018),1.61,studio?.0098:.012),back=[s*.095*hw,1.61,-.005],w=.0015,normal=[s,0,0];quad([[outer[0],outer[1]-w,outer[2]],[back[0],back[1]-w,back[2]],[back[0],back[1]+w,back[2]],[outer[0],outer[1]+w,outer[2]]],[normal,normal,normal,normal],frame,26);
+  const outer=p.portrait===1?[s*.094,1.61,.066]:point(cx+s*(studio?.0217:formal?.022:.018),1.61,studio?.0098:.012),back=[s*(p.portrait===1?.098:.095)*hw,1.61,-.005],w=p.portrait===1?.0025:.0015,normal=[s,0,0];quad([[outer[0],outer[1]-w,outer[2]],[back[0],back[1]-w,back[2]],[back[0],back[1]+w,back[2]],[outer[0],outer[1]+w,outer[2]]],[normal,normal,normal,normal],frame,26);
  }
  const stem=studio?Math.max(.009,eyeDist-.0217):(formal?.018*hw+.001:.018*hw);
  strip([[-stem,1.612,.8],[0,1.615,1],[stem,1.612,.8]],studio?.0017:formal?.0021:.0018,studio?.0092:.0112,frame,26);

@@ -10,6 +10,9 @@ const select=$("gallery-person"),angle=$("gallery-angle"),zoom=$("gallery-zoom")
 const worldPreviews=window.SchoolWorld.npcs.map(p=>({...p,x:0,z:0,y:0,yaw:Math.PI,waypoints:[],floor:0,galleryPreview:true}));
 const director=worldPreviews.findIndex(a=>a.kind==='teacher'&&String(a.role||'').startsWith('Dyrektor'));
 if(director>0)worldPreviews.unshift(...worldPreviews.splice(director,1));
+const featured=['teacher-alfa','chess-coach','student-k'];
+const rank=p=>featured.includes(p.id)?featured.indexOf(p.id):featured.length;
+worldPreviews.sort((a,b)=>rank(a)-rank(b));
 const actors=worldPreviews.slice(), staffActors=new Map();
 const directorIndex=actors.findIndex(actor=>actor.kind==="teacher"&&actor.role?.startsWith("Dyrektor"));
 if(directorIndex>0)actors.unshift(...actors.splice(directorIndex,1));
@@ -25,15 +28,16 @@ function optionLabel(p,i){const name=p.name||p.staffName||"Postać "+(i+1);retur
 for(let i=0;i<actors.length;i++){const p=actors[i],o=d.createElement("option");o.value=String(i);o.textContent=optionLabel(p,i);select.appendChild(o);}
 let catalogueSlot=-1,catalogueOption=null;
 let r=null,canvas=null,raf=0,observer=null,dirty=true,last=0,walking=false,walkStart=0,drag=null,cosmetic=false, talking=false;
+for(const img of new Set(window.SchoolPortraits||[]))img?.addEventListener('load',()=>dirty=true);
 const allowsCosmetic=()=>!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-function selectedSpecial(p){return !!window.SchoolCharacterProfiles?.get(p)?.special && allowsCosmetic();}
+function selectedSpecial(p){return p.id!=="student-k" && !!window.SchoolCharacterProfiles?.get(p)?.special && allowsCosmetic();}
 function changed(){const p=actors[Number(select.value)]||actors[0];role.textContent=(p?.role||"Postać fikcyjna")+(p?.cohortLabel?" · "+p.cohortLabel+" (fikcyjna grupa)":"");const next=selectedSpecial(p);if(next!==cosmetic){cosmetic=next;r?.setReducedMotion?.(!walking&&!cosmetic&&!talking);}dirty=true;}
 function frame(now){
  if(!r||!dialog.open)return;
  const p=actors[Number(select.value)]||actors[0], speaking=!!window.SchoolNPCSpeak?.isSpeaking?.(p?.id)&&allowsCosmetic();
  if(speaking!==talking){talking=speaking;dirty=true;r?.setReducedMotion?.(!walking&&!cosmetic&&!talking);}
  if(dirty||((walking||cosmetic||talking)&&now-last>=50)){
-  const portrait=zoom.value==="portrait", profile=window.SchoolCharacterProfiles?.get(p), h=profile?.height||1.72, extra=Math.max(0,(profile?.build||1)-1.18), camera={x:0,y:portrait?h*.90:h*.52,z:portrait?-(profile?.portraitForm?.artwork==='neutral-procedural-v51'?.79:.68+extra*1.35):-Math.max(1.98,h*1.25)-extra*.8,yaw:0,pitch:0,floor:0};
+  const portrait=zoom.value==="portrait", profile=window.SchoolCharacterProfiles?.get(p), h=profile?.height||1.72, extra=Math.max(0,(profile?.build||1)-1.18), camera={x:0,y:portrait?h*(profile?.portrait?.865:.90):h*.52,z:portrait?-(profile?.portrait?.56:.68+extra*1.35):-Math.max(1.98,h*1.25)-extra*.8,yaw:0,pitch:0,floor:0};
   try{r.render(camera,[{...p,galleryFinePortrait:portrait&&!walking&&!cosmetic&&!drag,speaking:talking,talkAmount:talking?1:0,yaw:Math.PI+Number(angle.value)*Math.PI/180,walkPhase:walking?(now-walkStart)*.006:0,walkBlend:walking?.88:0}],now/1000);last=now;dirty=false;}catch(e){error.hidden=false;error.textContent="Nie udało się wyświetlić modelu w galerii.";stop();return;}
  }
  raf=requestAnimationFrame(frame);

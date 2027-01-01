@@ -871,11 +871,15 @@ function cleaningStaff(id,name,x,z,floor,ends,color){
 cleaningStaff('cleaner-one','Pani Ada',-1.2,15,0,[[-1.2,15],[-1.2,17],[-1.2,19]],'#64877d');
 cleaningStaff('cleaner-two','Pani Ewa',43,8,1,[[43,8],[43,11],[43,14]],'#957388');
 // Original fictional pupil; a common surname is a game nickname, not any real pupil.
-npcs.push({id:'student-k',kind:'student',name:'Kozłowski',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,yaw:0,color:'#6e8498',floor:0,fictional:true,waypoints:[{x:1.05,z:19.5},{x:1.05,z:21.5},{x:1.05,z:23.5}],speed:.72});
-interactables.push({id:'student-k',kind:'npc',npcId:'student-k',label:'Porozmawiaj: Kozłowski',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,floor:0,radius:1.5,description:'Całkowicie wymyślona postać gry, bez odniesienia do prawdziwego ucznia. Lubi przekąski i piłkę nożną.',dialogue:[{line:'Cześć! Mam przekąski na przerwę. Jak mija dzień?',choices:[{label:'Pogadajmy o piłce',reply:'Chętnie! Harry Kane świetnie ustawia się do strzału.'},{label:'Co masz na przekąskę?',reply:'Chipsy, burger i frytki. Potem idę na zajęcia.'},{label:'Idę na lekcję',reply:'Powodzenia na zajęciach!'}]}]});
+npcs.push({id:'student-k',kind:'student',name:'Kacper Kozłowski',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,yaw:0,color:'#6e8498',floor:0,fictional:true,waypoints:[{x:1.05,z:19.5},{x:1.05,z:21.5},{x:1.05,z:23.5}],speed:.72});
+interactables.push({id:'student-k',kind:'npc',npcId:'student-k',label:'Porozmawiaj: Kacper Kozłowski',role:'Uczeń • fikcyjna postać',x:1.05,z:19.5,floor:0,radius:1.5,description:'Uczeń klasy VIII. Porozmawiaj o piłce nożnej lub o przerwie.',dialogue:[{line:'Cześć! Mam przekąski na przerwę. Jak mija dzień?',choices:[{label:'Pogadajmy o piłce',reply:'Chętnie! Harry Kane świetnie ustawia się do strzału.'},{label:'Co masz na przekąskę?',reply:'Chipsy, burger i frytki. Potem idę na zajęcia.'},{label:'Idę na lekcję',reply:'Powodzenia na zajęciach!'}]}]});
 // An original fictional student; fantasy banknotes are visual props, not a game economy.
 npcs.push({id:'student-bolek',kind:'student',name:'Bolek',role:'Uczeń • fikcyjna postać',x:-1.05,z:20.8,yaw:0,color:'#303c55',floor:0,fictional:true,waypoints:[{x:-1.05,z:20.8},{x:-1.05,z:23.1},{x:-1.05,z:25.4}],speed:.72});
 interactables.push({id:'student-bolek',kind:'npc',npcId:'student-bolek',label:'Porozmawiaj: Bolek',role:'Uczeń • fikcyjna postać',x:-1.05,z:20.8,floor:0,radius:1.5,description:'Całkowicie wymyślona postać gry. Lubi elegancję i fascynuje się oszczędzaniem.',dialogueNote:'Kolorowe banknoty są wyłącznie ozdobami w grze; po chwili znikną z podłogi.',dialogue:[{line:'Cześć, jak mija dzień?',choices:[{label:'Uważaj na kieszeń!',reply:'Dzięki za pomoc.'},{label:'Pogadajmy o finansach',reply:'Jasne! Planowanie wydatków i oszczędzanie to świetne nawyki.'}]}]});
+// The reading room hosts an optional afternoon chess workshop.
+const coach={id:'chess-coach',name:'Pan Ziółkowski',role:'Instruktor szachów · 15:00–16:00',x:6.05,z:36.32,floor:0};
+npcs.push({...coach,kind:'adult',ambientDisabled:true,staffName:coach.name,yaw:Math.PI*.25,color:'#303c49',fictional:true,waypoints:[]});
+interactables.push({...coach,kind:'npc',npcId:coach.id,label:'Szachy · '+coach.name,radius:1.5,description:'Biblioteka i czytelnia · 15:00–16:00'});
 // Assign teaching rooms evenly, five per level. Retain the former lower rooms as recreation and study spaces.
 const relocated={agora:extension[0],kod:extension[1],sztuka:extension[2]};
 for(const [id,dest] of Object.entries(relocated)){

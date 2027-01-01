@@ -13,5 +13,5 @@ const blocked=(x,z)=>blocks.some(b=>{const X=Math.max(0,Math.abs(x-b.x)-b.w/2),Z
 for(let i=0;i<=100;i++){const f=i/100,x=m.x+(A.x-m.x)*f,z=m.z+(A.z-m.z)*f;assert(!blocked(x,z),'Marek approach obstructed');}
 for(let x=h.dance.minX;x<=h.dance.maxX;x+=1)for(let z=h.dance.minZ;z<=h.dance.maxZ;z+=1)assert(!blocked(x,z));
 const counts=SchoolConcertHall.stats();
-assert.equal(counts.colliders,17);assert.equal(counts.signs,7);assert(counts.boxes>=500&&counts.boxes<=539);assert.equal(w.interactables.length,62);
+assert.equal(counts.colliders,17);assert.equal(counts.signs,7);assert(counts.boxes>=500&&counts.boxes<=539);assert.equal(w.interactables.length,63);
 console.log(JSON.stringify({console:c,boxCount:counts.boxes,colliders:counts.colliders,signs:counts.signs,routeSamples:101,danceClear:true,openRoof:true,walkDistance:Math.hypot(m.x-A.x,m.z-A.z)}));

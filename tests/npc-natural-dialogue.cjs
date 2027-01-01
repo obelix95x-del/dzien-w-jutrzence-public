@@ -11,7 +11,7 @@ for(const item of SchoolWorld.interactables.filter(q=>q.kind==='npc')){
 }
 for(const text of new Set(lines.filter(Boolean))){assert(!disallowed.test(text),'Meta phrase in everyday spoken text: '+text);for(const v of voices){const clip=SchoolNPCClips.lookup(text,{clipVoice:v,clipRate:1});assert(clip&&fs.existsSync(path.join(D,clip.src)),`Missing bundled ${v} recording`);}}
 const entry=fs.readFileSync(path.join(D,'index.html'),'utf8'),main=fs.readFileSync(path.join(D,'main.js'),'utf8');
-for(const notice of ['FIKCYJNA SZKOŁA','Głosy postaci po polsku (syntetyczne)','Modele, głosy, dialogi i plan dnia są fikcyjne.','a nie odtworzone wizerunki prawdziwych osób'])assert(entry.includes(notice),'Missing existing notice');
+for(const notice of ['FIKCYJNA SZKOŁA','Głosy postaci po polsku (syntetyczne)','Głosy, dialogi i plan dnia stworzono na potrzeby gry.','mają modele opracowane na podstawie zdjęć'])assert(entry.includes(notice),'Missing existing notice');
 for(const notice of ['Głosy są fikcyjne, syntetyczne. Nie nagrywamy rozmów i nie imitujemy rzeczywistych osób.','Wypowiedzi i plan zajęć stworzono na potrzeby gry.','To nie są wypowiedzi prawdziwego nauczyciela.'])assert(main.includes(notice),'Missing existing notice');
 const checks=[['rozmowa-nela','Cześć! Co dziś wybierasz?','Koła zainteresowań'],['cleaner-one','Dzień dobry, miłego dnia!','W czym mogę pomóc?'],['cleaner-two','Dzień dobry, miłego dnia!','Miłego dnia!'],['student-bolek','Cześć, jak mija dzień?','Uważaj na kieszeń!']];
 for(const [id,greet,choice] of checks){const i=SchoolWorld.interactables.find(q=>q.id===id);assert.equal(i.dialogue[0].line,greet);assert(i.dialogue[0].choices.some(c=>c.label===choice));}

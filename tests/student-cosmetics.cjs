@@ -6,7 +6,7 @@ for(const f of ['faculty','world','character-profiles','face-material','characte
 const W=SchoolWorld,R=SchoolRenderer,students=['student-k','student-bolek'].map(id=>W.npcs.find(n=>n.id===id));
 for(const n of students)assert(n?.fictional&&n.kind==='student');
 const [snacker,bol]=students,ps=SchoolCharacterProfiles.get(snacker),pb=SchoolCharacterProfiles.get(bol);
-assert(ps.build>1.5&&ps.special==='snacks'&&!ps.adult);
+assert(ps.build===1.18&&ps.portrait===3&&ps.special==='snacks'&&!ps.adult);
 assert(pb.build<.9&&pb.height<1.46&&pb.special==='money'&&pb.outfit==='blazer'&&pb.accessory==='watch'&&!pb.adult);
 const bagMesh=R.inspectCharacterMesh(snacker,.83).mesh,notesMesh=R.inspectCharacterMesh(bol,.83).mesh;
 for(const mesh of [bagMesh,notesMesh])assert(!mesh.some((v,i)=>i%12===9&&v>=31&&v<=33),'detached money must not remain in character mesh');

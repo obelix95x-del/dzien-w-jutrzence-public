@@ -91,7 +91,7 @@ function setup(initial=[PL,REMOTE,EN]){
   profiles.add(p.rate+'/'+p.pitch);assert(['gosia','darkman','mc_speech'].includes(p.clipVoice));assert(p.clipRate>=.88&&p.clipRate<=1.15);clipProfiles.add(p.clipVoice+'/'+p.clipRate);assert.deepEqual(p,t.engine.profile({...actor,name:'ignored',x:200,z:300,waypoints:[]}));
   if(actor.kind==='teacher')assert.equal(p.role,'teacher');if(actor.id.startsWith('staff-support-'))assert.equal(p.role,'adult');
  }
- assert.equal(roles.length,47);assert.equal(profiles.size,47,'every actor should have a unique rate/pitch combination');assert.equal(clipProfiles.size,47,'every actor should have a unique bundled voice/rate combination');
+ assert.equal(roles.length,48);assert.equal(profiles.size,48,'every actor should have a unique rate/pitch combination');assert.equal(clipProfiles.size,48,'every actor should have a unique bundled voice/rate combination');
  const first=roles[0],p=t.engine.profile(first);t.voices([PL2,REMOTE,PL]);assert.equal(t.engine.profile(first).voiceName,p.voiceName,'system list reordering altered actor voice');
  t.voices([PL]);const single=new Set(roles.map(a=>{let b=t.engine.profile(a);return b.rate+'/'+b.pitch}));assert.equal(single.size,roles.length);
  console.log('Fictional voices: '+roles.length+' stable distinct pitch/rate profiles, local Polish only; priority, chunking, cancellation, delayed voices, timeout and teardown verified.');
