@@ -364,6 +364,19 @@
     function interact(){if(!allow())return null;const item=getNear();if(item?.kind==='stand'){leaveFreeSeat();return item;}if(item?.kind==='seat'){sitOnSeat(item);return item;}if(item&&options.onInteract){clear();unlock();options.onInteract(item);}return item;}
     function reset(){const p=world.spawn||{};if(!setRoom(num(p.x),num(p.z),num(p.yaw)))setRoom(0,0,0);}
     function setRoom(x,z,yaw){if(!place(x,z))return false;lessonSeat=freeSeat=null;routeMemo=null;clear();syncHeight();camera.pitch=targetPitch=0;targetYaw=camera.yaw=wrap(num(yaw,camera.yaw));return true;}
+    // Explicit user camera shortcut. Change the view only, never the player's
+    // position, floor, equipment, saved progression or collision capsule.
+    function aimAt(x,y,z){
+      if(dead||!focusActive||doc.hidden||options.canInput&&!options.canInput()||![x,y,z].every(Number.isFinite))return false;
+      const dx=x-camera.x,dy=y-camera.y,dz=z-camera.z,d=Math.hypot(dx,dz);
+      if(d<.05&&Math.abs(dy)<.05)return false;
+      stopAssist();
+      if(d>=.05)targetYaw=wrap(Math.atan2(dx,dz));
+      targetPitch=clamp(Math.atan2(dy,Math.max(d,.001)),-1.03,1.08);
+      // Immediate orientation only under the reduced-motion preference.
+      if(reducedMotion()){camera.yaw=targetYaw;camera.pitch=targetPitch;}
+      return true;
+    }
     function getStandingPose(){return {x:camera.x,z:camera.z,yaw:camera.yaw,pitch:camera.pitch};}
     // Save the upright position, never a temporary seated lesson camera.
     function getPose(){return lessonSeat?{...lessonSeat.previous}:freeSeat?{...freeSeat.previous}:getStandingPose();}
@@ -808,7 +821,7 @@
       }
       // A missed real/demonstration deadline never fabricates a console visit.
       // Let the already-scheduled abstract lights run, then walk back naturally.
-      if(showActive){cue.sawShow=true;if(cue.phase!=='show'){cue.phase='show';p.digitalShowCue=false;p.digitalShowCueAge=0;}gait(0);if(!p.celebrating)turn(cue.home.yaw);return true;}
+      if(showActive){cue.sawShow=true;if(cue.phase!=='show'){cue.phase='show';p.digitalShowCue=false;p.digitalShowCueAge=0;}gait(0);turn(cue.home.yaw);return true;}
       if(cue.sawShow||!demoActive&&cue.phase!=='return'){cue.phase='return';p.digitalShowCue=false;p.digitalShowCueAge=0;}
       if(cue.phase==='walk'){
         if(moveTo(cue.goal)){cue.phase='face';cue.age=0;}
@@ -998,7 +1011,7 @@
     }
     function dispose(){if(dead)return;dead=true;clear();unlock();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
     reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C / Ctrl lub X / □',seat:'E / F: usiądź lub wstań',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
-    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,setPartyActive,setPartyDancing,beginDigitalShowCue,updateDigitalShowCue,getDigitalShowCueStatus,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
+    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,aimAt,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,setPartyActive,setPartyDancing,beginDigitalShowCue,updateDigitalShowCue,getDigitalShowCueStatus,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
   }
   global.SchoolPlayer={create};
 })(window);

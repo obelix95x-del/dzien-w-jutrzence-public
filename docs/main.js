@@ -49,8 +49,10 @@ function eventCelebrate({demo=false}={}){
  partyGatherUntil=Math.max(partyGatherUntil,performance.now()+300000);partySpeechUntil=0;partyCheerStarted=performance.now();stopNPCSpeech();rendered=false;
  partyAnnouncements?.start?.("cheer",{allowed:(demo||partyAudioAllowed)&&npcVoices&&!muted&&soundVolume>0&&voiceVolume>0&&!document.hidden,level:soundVolume*voiceVolume});
 }
-function updatePartyActors(now){
- const cheering=partyCheerActive(now),speech=now<partySpeechUntil,age=Math.max(0,(now-partyCheerStarted)/1000);
+function updatePartyActors(now,st){
+ // The first voice/cheer and its ducking remain 10.8 s. The remaining
+ // visual finale has its own lifecycle, including early dismissal.
+ const cheering=!!st?.celebrating,speech=now<partySpeechUntil,age=Number.isFinite(st?.celebrationElapsedSec)?st.celebrationElapsedSec:0;
  if(!cheering&&!speech&&!partyWasCheering&&!partyWasSpeaking)return;
  const changed=cheering!==partyWasCheering;partyWasCheering=cheering;partyWasSpeaking=speech;if(changed)rendered=false;
  const director=partyDirector||(partyDirector=player.npcs.find(n=>n.kind==="teacher"&&/dyrektor/i.test(n.role||"")));
@@ -60,9 +62,11 @@ function updatePartyActors(now){
   // imitate real teaching staff. All movement remains in the generic rig.
   const leader=a.id==="canteen-worker";
   const participant=leader||a.stageOnly===true||a.kind==="student"||a.partyRole==="dance"||(!a.kind&&/ucze[nń]|uczennic/i.test(a.role||""));
-  if(cheering&&participant){
+  const venue=world.concertHall?.bounds;
+  const present=!venue||a.stageOnly===true||a.concertAudience===true||a.partyPresent===true&&a.floor===0&&a.x>=venue.minX&&a.x<=venue.maxX&&a.z>=venue.minZ&&a.z<=venue.maxZ;
+  if(cheering&&participant&&present){
    if(!a.celebrating){let seed=0;for(const c of String(a.id||''))seed=(seed*31+c.charCodeAt(0))>>>0;
-    a.celebrateLeader=leader;a.celebrateDelay=leader?0:(seed%5)*.045;}
+    a.celebrateLeader=leader;a.celebrateDelay=leader?0:(seed%9)*.045;}
    a.celebrating=true;a.celebrateAge=age;
   }else if(a.celebrating){a.celebrating=false;a.celebrateAge=0;a.celebrateLeader=false;a.celebrateDelay=0;}
   if(a===speechActor&&speech){a.partySpeech=true;a.speaking=true;a.talkAmount=.87;}else if(a.partySpeech){a.partySpeech=false;a.speaking=false;a.talkAmount=0;}
@@ -153,6 +157,17 @@ const galleryOpen=()=>!!galleryDialog?.open;
 const party=window.SchoolNewYearParty?.create?.({
  trackTitles:["Korytarz disco","Północny błysk","Trójka odlicza"],onSpeech:eventSpeech,onCelebrate:eventCelebrate,
  getShowCueStatus:()=>player.getDigitalShowCueStatus?.(),
+ canShowView:()=>running&&nearConcert()&&!modal&&!galleryOpen()&&!meeting.isOpen(),
+ onShowView(view){
+  if(!running||!nearConcert()||modal||galleryOpen()||meeting.isOpen())return false;
+  const roof=world.concertHall?.roofOpening,stage=world.concertHall?.stage;
+  if(!roof||!player.aimAt)return false;
+  // The actual view is from wherever the player chose to stand. No camera
+  // rails, translation, teleport or automatic steering; mouse/pad still work.
+  const x=(roof.minX+roof.maxX)*.5,z=(roof.minZ+roof.maxZ)*.5+2.7;
+  const ok=view==='stage'?player.aimAt(0,3.8,stage?.minZ??79.2):player.aimAt(x,15.7,z);
+  if(ok){rendered=false;canvas.focus({preventScroll:true});}return ok;
+ },
  onHallDemo(){if(!running||!nearConcert())return false;partyGatherUntil=Math.max(partyGatherUntil,performance.now()+300000);return true;},
  onOpen(){partyAudioAllowed=true;player.clearInput?.();releasePointer();stopNPCSpeech();rendered=false;},
  onClose(){rendered=false;if(running&&!modal)canvas.focus({preventScroll:true});},
@@ -824,10 +839,10 @@ window.addEventListener("pagehide",()=>{saveProgress();stopNPCSpeech();partyAnno
 document.addEventListener("visibilitychange",()=>{if(document.hidden){player.clearInput?.();saveProgress();classroomSession?.clock.pause();stopNPCSpeech();updateClassroomClock();}last=performance.now();fpsSampleStart=null;fpsFrames=0;framePolicy.reset();rendered=false;});
 let renderRetry=0,renderErrors=0;
 let digitalCueStarted=false,digitalCueNotice=false;
-let partyDanceActive=false,partyDanceCheckAt=0,partyDanceBpm=124,partyMusicActive=false;
+let partyDanceActive=false,partyDanceCheckAt=0,partyDanceBpm=124,partyMusicActive=false,partyVisualActive=false;
 function nearConcert(){const h=world.concertHall?.bounds,c=player.camera;return !!h&&c.x>=h.minX&&c.x<=h.maxX&&c.z>=h.minZ&&c.z<=h.maxZ;}
 function updatePartyAttendance(now,st){
- const playing=!!(running&&!document.hidden&&st?.playing&&!partyEventSpeaking());
+ const playing=!!(running&&!document.hidden&&st?.playing&&!partyEventSpeaking()&&!st?.celebrating);
  const intent=!!(st?.wants||st?.demoRemaining!==null&&st?.demoRemaining!==undefined);
  const nearby=nearConcert(),lastMinutes=Number.isFinite(st?.remaining)&&st.remaining>0&&st.remaining<=240;
  if(running&&(intent||nearby&&partyGatherUntil>now||lastMinutes&&(nearby||partyGatherUntil>now)))partyGatherUntil=Math.max(partyGatherUntil,now+300000);
@@ -835,7 +850,9 @@ function updatePartyAttendance(now,st){
  if(active!==partyDanceActive||bpm!==partyDanceBpm){partyDanceActive=active;partyDanceBpm=bpm;player.setPartyActive?.(active,bpm);}
  player.setPartyDancing?.(playing);concertAudience?.update?.({playing,tempo:bpm,speech:partyEventSpeaking(),hidden:document.hidden});
  const music=!!(running&&!document.hidden&&st?.wants);
- if(music!==partyMusicActive){partyMusicActive=music;renderer.setConcertActive?.(music);renderer.setConcertTitleActive?.(music);}
+ const visual=!!(running&&!document.hidden&&(music||st?.celebrating));
+ if(visual!==partyVisualActive){partyVisualActive=visual;renderer.setConcertActive?.(visual);}
+ if(music!==partyMusicActive){partyMusicActive=music;renderer.setConcertTitleActive?.(music);}
 }
 
 function loop(now){
@@ -845,12 +862,13 @@ function loop(now){
   const studio=galleryOpen(),paused=!!modal||meeting.isOpen()||studio||!!party?.isOpen?.();
   partyAnnouncements?.update?.({muted,volume:soundVolume*voiceVolume,hidden:document.hidden});
   party?.update?.({now,active:running,muted,masterVolume:soundVolume,speaking:!!voiceStateCache?.speaking||partyEventSpeaking(),hidden:document.hidden,reducedMotion:player.getReducedMotion?.().effective});
-  const st=concertShow||now>=partyDanceCheckAt?party?.status?.():null;
-  renderer.setConcertSkyActive?.(Number.isFinite(st?.celebrationElapsedSec)&&st.celebrationElapsedSec>=1.4&&st.celebrationElapsedSec<24?st.celebrationElapsedSec:false);
+  const st=party?.status?.();
+  const finaleDuration=window.SchoolConcertSky?.DURATION||42;
+  renderer.setConcertSkyActive?.(Number.isFinite(st?.celebrationElapsedSec)&&st.celebrationElapsedSec>=0&&st.celebrationElapsedSec<finaleDuration?st.celebrationElapsedSec:false);
   if(now>=partyDanceCheckAt){partyDanceCheckAt=now+200;updatePartyAttendance(now,st);}
-  concertShow?.update?.({now,active:running,playing:!!st?.playing,wants:!!st?.wants,track:st?.local?1:st?.track,timeSec:st?.timeSec,durationSec:st?.durationSec,hidden:document.hidden,midnightSpeaking:partyEventSpeaking(),nearby:!!world.concertHall&&Math.abs(player.camera.x)<=16&&player.camera.z>=55&&player.camera.z<=85.8,reducedMotion:player.getReducedMotion?.().effective,actors:player.npcs});
+  concertShow?.update?.({now,active:running,playing:!!st?.playing,wants:!!st?.wants,track:st?.local?1:st?.track,timeSec:st?.timeSec,durationSec:st?.durationSec,hidden:document.hidden,midnightSpeaking:partyEventSpeaking()||!!st?.celebrating,nearby:!!world.concertHall&&Math.abs(player.camera.x)<=16&&player.camera.z>=55&&player.camera.z<=85.8,reducedMotion:player.getReducedMotion?.().effective,actors:player.npcs});
   if(!running||document.hidden||paused){fpsSampleStart=null;fpsFrames=0;}
-  updatePartyActors(now);
+  updatePartyActors(now,st);
   // Countdown and historical midnight remain authoritative. A visible, opt-in
   // fictional character cue may prepare during the final seconds of either.
   const prep=st?.demoRemaining!==null&&st?.demoRemaining!==undefined?st.demoRemaining:!st?.afterMidnight?st?.remaining:null;
@@ -865,7 +883,7 @@ function loop(now){
    paintCue=!!player.updateDigitalShowCue?.(dt,{showActive,demoActive:preparing});
   }
   if(!document.hidden){player.update(dt,canInput());updateSteps();ambientTick(now);meeting.tick(now,dt);}
-  const speakingForeground=partyEventSpeaking()||(voiceStateCache?.speaking&&voiceStateCache.priority!=="ambient");
+  const speakingForeground=partyEventSpeaking()||!!st?.celebrating||(voiceStateCache?.speaking&&voiceStateCache.priority!=="ambient");
   dialogueScene?.update?.({now,active:running&&!document.hidden&&!studio&&!paused&&!speakingForeground&&ambientVoices&&(npcVoices||npcSubtitles)&&(npcSubtitles||(!muted&&soundVolume>0&&voiceVolume>0)),player:player.camera,actors:campusDialogueActors,phase:phase(),world});
   const paintCelebration=(partyCheerActive(now)||now<partySpeechUntil||st?.celebrating||paintCue)&&!!party?.isOpen?.()&&!modal&&!studio&&!meeting.isOpen();
   if(framePolicy.shouldRender(now,{running,hidden:document.hidden||studio,paused:paused&&!paintCelebration,quality:qualityPrefs,dirty:!rendered})&&now>=renderRetry){

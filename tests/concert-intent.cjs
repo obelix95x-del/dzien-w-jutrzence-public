@@ -21,5 +21,7 @@ let clock=1000;const ev={performance:{now:()=>clock},document:{hidden:false},npc
 vm.createContext(ev);vm.runInContext(block+';eventSpeech({demo:true,offsetSec:0});updatePartyActors(performance.now());',ev);
 assert(host.partySpeech&&host.speaking&&!director.speaking);
 director.partyPresent=true;clock+=1000;vm.runInContext('updatePartyActors(performance.now())',ev);assert(director.partySpeech&&director.speaking&&!host.speaking);
-vm.runInContext('eventCelebrate({demo:true});updatePartyActors(performance.now())',ev);assert(student.celebrating&&host.celebrating&&!director.partySpeech);
+vm.runInContext('eventCelebrate({demo:true});updatePartyActors(performance.now(),{celebrating:true,celebrationElapsedSec:0})',ev);assert(student.celebrating&&host.celebrating&&!director.partySpeech);
+clock+=12000;vm.runInContext('updatePartyActors(performance.now(),{celebrating:true,celebrationElapsedSec:12})',ev);assert(student.celebrating&&host.celebrating&&student.celebrateAge===12,'Visual finale continues after original audio');
+clock+=30000;vm.runInContext('updatePartyActors(performance.now(),{celebrating:false,celebrationElapsedSec:0})',ev);assert(!student.celebrating&&!host.celebrating,'Visual-only lifecycle clears actor flags');
 console.log('PASS gathering on intent or final four minutes; music pause retains crowd, title follows music only, demo wakes gather, fictional stage host can deliver speech fallback, audience celebrates.');

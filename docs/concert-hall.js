@@ -14,13 +14,18 @@ const spec=Object.freeze({
  gate:Object.freeze({x:6.8,z:46.6,halfWidth:1.8}),
  entry:Object.freeze({x:6.8,z:56.6,floor:0,yaw:0}),
  center:Object.freeze({x:0,z:70,floor:0,yaw:0}),
+ // Framing only, for the explicit guided walk. No teleport or camera lock.
+ arrivalView:Object.freeze({x:0,y:3.85,z:84.2}),
  performers:Object.freeze({director:Object.freeze({x:0,z:77.15,floor:0,yaw:Math.PI}),canteenHost:Object.freeze({x:3,z:77.15,floor:0,yaw:Math.PI})}),
  showConsole:Object.freeze({id:'digital-show-console',x:5.5,z:78.0,w:1.30,d:.48,label:'START POKAZU',kind:'digital-light-art',approach:Object.freeze({x:5.5,z:77.15,floor:0,yaw:0})}),
  stageActors:Object.freeze({host:Object.freeze({x:0,z:79.4,y:1.07,floor:0,yaw:Math.PI}),keys:Object.freeze({x:-4.8,z:81.3,y:1.07,floor:0,yaw:Math.PI}),drums:Object.freeze({x:4.8,z:81.9,y:1.07,floor:0,yaw:Math.PI})}),
  concession:Object.freeze({x:11.6,z:65.5,floor:0,yaw:-Math.PI/2})
 });
-const P={navy:'#19223b',wall:'#303b50',metal:'#505e72',frame:'#68768b',roof:'#34445a',black:'#252638',deck:'#333548',floor:'#515a70',dark:'#121c2f',screen:'#253354',white:'#fdf2d5',gold:'#ffd36d',amber:'#eeb352',silver:'#bac9d8',cyan:'#56d7e5',ice:'#a6e8ed',purple:'#966fee',magenta:'#ec7ab5',pink:'#f4accd',blue:'#688fef',mint:'#80d2bb'};
-const colours=[P.cyan,P.purple,P.gold,P.magenta,P.blue,P.ice],r=n=>+n.toFixed(3);
+// An original midnight-blue / warm-brass concert identity: one restrained
+// palette for stage, instruments, hall trim and concessions. Bright emissive
+// detail is reserved for signs and framed digital art, rather than every panel.
+const P={navy:'#172539',wall:'#3d4a5d',metal:'#66778a',frame:'#59687b',roof:'#2e4055',black:'#171b29',deck:'#262e43',floor:'#484f62',dark:'#0d192d',screen:'#203854',white:'#fff2d6',gold:'#ffcf73',amber:'#bf8847',silver:'#aab9c5',cyan:'#6bcde0',ice:'#a9e3ee',purple:'#8686c5',magenta:'#d98eb6',pink:'#edbdd0',blue:'#6e9ae1',mint:'#80d2bb',pale:'#fff5da',velvet:'#233044',brass:'#92724b',panel:'#293c54'};
+const colours=[P.cyan,P.blue,P.gold,P.magenta,P.purple,P.ice],r=n=>+n.toFixed(3);
 function stats(world=global.SchoolWorld){
  const count=a=>Array.isArray(a)?a.filter(x=>x.eventDecor===TAG).length:0;
  const boxes=count(world?.boxes),signs=count(world?.signs),colliders=count(world?.colliders);
@@ -91,23 +96,23 @@ function apply(world=global.SchoolWorld){
  }
  for(const [a,b] of [[coverStart,Z0],[Z1,coverEnd]])box(0,ridge,(a+b)/2,.20,.21,b-a,P.silver,'roof');
  for(const z of [front,back])for(let i=0;i<6;i++)box(0,eave+(i+.50)*(ridge-eave)/6,z,32*(1-(i+.55)/6),.32,.29,P.wall,'wall');
- box(0,-.033,mid,31.72,.079,30.50,P.floor,'floor');
+ box(0,-.043,mid,31.72,.079,30.50,P.floor,'floor');
  // Ribbed interior columns, ledgers and high windows. A large open volume is
  // recognisable instead of a normal 3.6m school classroom.
  for(const side of [-1,1]){
   const X=side*15.65;
-  box(X,.83,mid,.17,1.30,30.32,P.navy,'wall');
-  box(X,2.0,mid,.18,.08,30.32,P.silver);
+  box(X,.83,mid,.17,1.30,30.32,P.velvet,'wall');
+  box(X-side*.011,1.52,mid,.196,.055,30.32,P.brass);
   for(const z of [57.2,62.2,67.2,72.2,77.2,82.2]){
    box(X,3.7,z,.38,7.38,.38,P.frame);
    box(X-side*.22,5.78,z+1.6,.16,1.02,2.26,P.dark,'window');
-   box(X-side*.32,5.82,z+1.6,.075,.82,2.03,P.screen,'window');
+   box(X-side*.32,5.82,z+1.6,.075,.82,2.03,P.panel,'window');
    box(X-side*.37,5.82,z+1.6,.042,.82,.055,P.silver,'window');
    box(X-side*.15,.26,z,.51,.49,.56,P.black);
   }
   for(const z of [59.3,64.7,70.1,75.5,80.8]){
    box(X-side*.23,2.73,z,.12,2.35,.17,P.dark);
-   box(X-side*.32,2.73,z,.078,2.12,.095,colours[(Math.round(z)+(side>0?1:0))%colours.length],'light');
+   box(X-side*.32,2.73,z,.078,2.12,.095,(Math.round(z)%2?P.gold:(side>0?P.magenta:P.cyan)),'light');
   }
  }
  for(const z of [58.2,64.2,70.2,76.2,82.2]){
@@ -122,16 +127,21 @@ function apply(world=global.SchoolWorld){
  }
  plaque(entryX,4.55,front-.19,5.1,.70,'HALA KONCERTOWA · 2027',0,-1,P.navy,P.gold);
  plaque(entryX,3.14,front+.18,3.44,.36,'WITAJ NA SYLWESTRZE!',0,1,P.navy,P.pale||P.white);
- // Dark dance runway, a clear main audience floor and flat luminous edges.
- box(0,.016,69.0,20.2,.032,17.90,P.deck,'floor');
- box(0,.039,69.0,4.34,.014,17.75,'#454e65','floor');
- for(const x of [-10.08,-2.16,2.16,10.08])box(x,.047,69.0,.07,.012,17.82,x===-10.08||x===10.08?P.gold:P.cyan,'light');
- for(let i=0;i<8;i++){
-  const z=61.1+i*2.15;
-  for(const side of [-1,1])box(side*7.75,.043,z,4.20,.010,.08,colours[i%colours.length],'light');
+ // Inlaid midnight dance floor, gold outer frame and quiet blue centreline.
+ // All panels are flush and below the existing animated floor-wash plane
+ // (y = 0.029), so the light pools actually illuminate the parkiet.
+ box(0,.001,69.0,20.2,.006,17.90,P.deck,'floor');
+ box(0,.007,69.0,4.34,.006,17.75,'#37445b','floor');
+ for(const x of [-10.08,-2.16,2.16,10.08])box(x,Math.abs(x)>5?.011:.015,69.0,.074,Math.abs(x)>5?.014:.010,17.82,Math.abs(x)>5?P.gold:P.cyan,'light');
+ for(let i=0;i<4;i++){
+  const z=62.0+i*4.2;
+  for(const side of [-1,1]){
+   box(side*7.75,.008,z,4.20,.008,.083,P.brass);
+   box(side*9.38,.015,z,.34,.006,.12,i%2?P.ice:P.gold,'light');
+  }
  }
- box(0,.043,77.15,19.7,.014,2.53,'#524961','floor');
- box(0,.055,75.91,19.6,.016,.082,P.gold,'light');
+ box(0,.013,77.15,19.7,.013,2.53,'#3b3e50','floor');
+ box(0,.022,75.91,19.6,.004,.082,P.gold,'light');
  // A small fictional digital light-art display beside the stage apron.
  // Its on-screen START action refers only to the game's abstract sky graphics;
  // the model depicts no pyrotechnics, firing equipment, wiring or mechanism.
@@ -157,36 +167,48 @@ function apply(world=global.SchoolWorld){
  // apron where the speaking characters and dancers have ordinary game physics.
  solid(0,.525,81.75,20.0,1.05,6.10,P.black,'furniture');
  box(0,1.048,81.75,19.94,.035,6.04,P.deck,'floor');
- box(0,.89,78.66,20.04,.12,.08,P.silver);
- for(let i=0;i<10;i++)box((i-4.5)*1.95,.49,78.63,1.78,.17,.069,colours[i%colours.length],'light');
- // Broad 16m media wall, gold frame, segmented 2027 centerpiece.
+ // Deep charcoal stage fascia and brass nosing, with discreet warm/cool
+ // insets; the existing footlight positions and all stage physics stay fixed.
+ box(0,.89,78.66,20.04,.12,.08,P.brass);
+ box(0,.76,78.64,19.94,.035,.075,P.gold,'light');
+ for(let i=0;i<8;i++)box((i-3.5)*2.34,.49,78.63,2.08,.14,.069,i%2?P.cyan:P.gold,'light');
+ // Layered media wall: satin outer mounting chassis, a darker inset screen,
+ // a narrow brass reveal and soft cool inner accents. All bottom edges rest
+ // on the raised deck or attach visibly to the back wall.
  const zLED=84.48;
- box(0,4.16,zLED,16.65,5.55,.22,P.dark,'board');
+ box(0,3.98,zLED+.09,17.32,5.87,.42,P.navy,'board');
+ box(0,4.16,zLED-.12,16.65,5.55,.20,P.dark,'board');
  for(const dx of [-1,1]){
-  box(dx*8.30,4.16,zLED-.14,.13,5.6,.12,P.gold,'light');
-  box(dx*7.94,4.15,zLED-.15,.095,5.24,.08,dx<0?P.cyan:P.magenta,'light');
+  box(dx*8.30,4.16,zLED-.24,.12,5.58,.08,P.gold,'light');
+  box(dx*7.98,4.15,zLED-.24,.055,5.18,.06,dx<0?P.cyan:P.magenta,'light');
  }
- for(const dy of [-1,1])box(0,4.16+dy*2.75,zLED-.12,16.75,.13,.12,P.gold,'light');
- plaque(0,6.40,zLED-.17,9.78,.57,'PULS NOWEGO ROKU',0,-1,P.dark,P.white);
- plaque(0,2.12,zLED-.17,10.47,.53,'SYLWESTER  ·  2027',0,-1,P.dark,P.gold);
+ for(const dy of [-1,1])box(0,4.16+dy*2.75,zLED-.24,16.73,.11,.08,P.gold,'light');
+ plaque(0,6.40,zLED-.253,9.78,.57,'PULS NOWEGO ROKU',0,-1,P.dark,P.white);
+ plaque(0,5.84,zLED-.253,8.75,.39,'SYLWESTER  ·  2027',0,-1,P.dark,P.gold);
  const glyphs={'2':'abged','0':'abcfed','7':'abc'};
  for(const [i,d] of String(2027).split('').entries()){
   const X=(i-1.5)*2.44,Y=4.34,w=1.86,h=2.40,L=X-w*.43,R=X+w*.43,T=Y+h*.47,B=Y-h*.47;
   const lines={a:[L+.12,T,R-.12,T],b:[R,T-.15,R,Y+.10],c:[R,Y-.10,R,B+.15],d:[L+.12,B,R-.12,B],e:[L,Y-.10,L,B+.15],f:[L,T-.15,L,Y+.10],g:[L+.12,Y,R-.12,Y]};
-  for(const k of glyphs[d]){seg(...lines[k],zLED-.21,.19,P.amber,'light');seg(...lines[k],zLED-.328,.102,P.pale||P.white,'light');}
+  for(const k of glyphs[d]){seg(...lines[k],zLED-.29,.24,P.amber);seg(...lines[k],zLED-.435,.126,P.pale,'light');}
  }
- // Outer screen accent shapes and side media towers. The original abstract
- // radial artwork evokes a festive television show without any broadcaster logo.
+ // Mirrored geometric rays frame the year without touching its figures.
+ // Side equaliser art now mounts directly to the rear wall; unlike the old
+ // freestanding panels it cannot float at head height in the side aisle.
  for(const s of [-1,1]){
-  for(let i=0;i<4;i++){const X=s*(5.48+i*.63);seg(X,3.03,X+s*.63,5.74,zLED-.19,.13,colours[(i+(s>0?2:0))%colours.length],'light');}
-  const X=s*11.46,Z=82.88;
-  box(X,3.67,Z,3.0,5.62,.29,P.dark,'board');
-  for(const dx of [-1,1])box(X+dx*1.48,3.68,Z-.17,.13,5.63,.105,s<0?P.cyan:P.magenta,'light');
-  for(let j=0;j<7;j++){
-   const Y=1.3+j*.69,c=colours[(j+(s>0?3:0))%colours.length];
-   seg(X-1.15,Y,X+1.14,Y+.46*(j%2?1:-1),Z-.18,.18,c,'light');
+  for(let i=0;i<3;i++){
+   const X=s*(5.30+i*.82),outer=X+s*.49,shine=i===1?P.gold:(s<0?P.cyan:P.magenta);
+   seg(X,4.41,outer,5.77,zLED-.27,.105,shine,'light');
+   seg(X,4.31,outer,2.96,zLED-.27,.105,shine,'light');
   }
-  box(X,6.54,Z-.17,3.05,.10,.10,P.silver);
+  const X=s*11.60,Z=85.47;
+  box(X,3.66,Z+.045,3.44,5.44,.28,P.navy,'board');
+  box(X,3.66,Z-.14,3.14,5.06,.075,P.dark,'board');
+  for(const dx of [-1,1])box(X+dx*1.53,3.66,Z-.194,.058,5.08,.065,s<0?P.cyan:P.magenta,'light');
+  for(const y of [1.13,6.19])box(X,y,Z-.194,3.12,.070,.065,P.brass);
+  for(const [j,h] of [1.18,2.46,3.80,2.70,1.48].entries()){
+   const barX=X+s*(j-2)*.49;
+   box(barX,1.45+h/2,Z-.203,.28,h,.05,j===2?P.gold:(j%2?P.blue:(s<0?P.cyan:P.magenta)),'light');
+  }
  }
  // Front lighting truss: twin horizontal steel beams, crossed bracing and
  // four towers, with static speaker stacks and compact lamp housings.
@@ -199,15 +221,18 @@ function apply(world=global.SchoolWorld){
   box(X,3.7,trussZ+.56,.15,7.40,.15,P.silver);
   box(X,.14,trussZ,.72,.28,.84,P.black);
   block(X,trussZ,.72,.84);
-  for(let j=0;j<7;j++)seg(X-.13,.32+j*.96,X+.13,1.18+j*.96,trussZ-.20,.063,P.silver);
+  for(let j=0;j<5;j++)seg(X-.13,.32+j*1.29,X+.13,1.53+j*1.29,trussZ-.20,.063,P.silver);
   box(X,7.44,81.4,.15,.17,4.91,P.frame);
   // Speaker stack fronts, inset dark and silver cones, no branded product.
   const sp=s*11.28,z=79.98;
   solid(sp,1.58,z,1.26,3.16,1.06,P.black,'furniture');
   box(sp,1.70,z-.55,1.12,2.82,.07,'#3f475c');
   for(let j=0;j<3;j++){
-   const Y=.73+j*.88;box(sp,Y,z-.600,.78,.70,.06,P.black);
-   box(sp,Y,z-.636,.56,.52,.06,'#697285');box(sp,Y,z-.673,.32,.32,.048,'#282d3c');
+   // Faceted circular-looking speaker rims and darker dust caps.
+   const Y=.73+j*.88;
+   box(sp,Y,z-.600,.78,.49,.06,P.black);
+   box(sp,Y,z-.600,.49,.69,.058,P.black);
+   box(sp,Y,z-.637,.53,.44,.038,P.metal);box(sp,Y,z-.669,.25,.25,.030,P.black,'furniture',Math.PI/4);
   }
   box(sp,3.20,z,1.04,.12,.83,P.frame);
  }
@@ -227,38 +252,60 @@ function apply(world=global.SchoolWorld){
   box(s*.73,2.34,81.77,.37,.025,.37,P.silver);
   for(let i=0;i<4;i++)box(s*.73-.21+i*.13,2.35,81.98,.058,.035,.045,colours[(i+(s>0?1:0))%colours.length],'light');
  }
- // Keyboard table and compact stylised drum kit with stand silhouettes.
- box(-4.80,1.98,81.05,1.75,.15,.49,P.black);
- for(const x of [-5.46,-4.14])box(x,1.57,81.05,.08,.85,.08,P.frame);
- for(let i=0;i<12;i++)box(-5.56+i*.133,2.07,80.92,.116,.032,.24,P.white);
- for(let i=0;i<8;i++)box(-5.49+i*.174,2.104,81.02,.067,.041,.14,P.black);
- box(4.8,1.53,81.39,.94,.94,.58,P.navy);box(4.8,1.53,81.075,.81,.81,.09,P.gold);box(4.8,1.53,81.016,.61,.61,.043,P.black);
- for(const s of [-1,1]){
-  box(4.8+s*.58,1.99,81.56,.52,.38,.43,P.magenta);box(4.8+s*.58,2.205,81.56,.56,.06,.47,P.white);
-  box(4.8+s*.92,1.67,81.59,.065,1.22,.065,P.frame);box(4.8+s*.92,2.30,81.59,.66,.055,.58,P.gold);
- }
- // Refreshment booth along the side aisle, with space for the standing NPC.
- solid(13.45,.56,65.48,1.34,1.12,2.85,P.navy,'furniture');
- box(13.45,1.145,65.48,1.50,.075,3.0,P.silver);
- plaque(13.42,.77,65.48,2.66,.35,'PRZEKĄSKI · NAPOJE',-1,0,P.navy,P.gold);
- for(let i=0;i<5;i++){box(13.44,1.26,64.4+i*.52,.24,.17,.20,colours[i]);box(13.44,1.367,64.4+i*.52,.16,.045,.15,P.white);}
- // Hanging festive flags and small glitter motifs at the entrance and stage.
- for(let i=0;i<12;i++){
-  const x=-13.2+i*2.4,y=6.28+.18*Math.cos(i*.55);
-  box(x,y,58.4,.30,.32,.04,colours[i%colours.length],'furniture',i%2?.14:-.14);
-  box(x,y-.22,58.4,.18,.18,.035,colours[i%colours.length],'furniture',Math.PI/4);
- }
- box(0,6.65,58.4,27.0,.028,.028,P.gold);
- for(const s of [-1,1]){
-  for(const z of [60.2,76.6]){
-   const x=s*13.9;for(const theta of [0,Math.PI/4,Math.PI/2,-Math.PI/4])box(x,3.62,z,.55,.055,.055,P.gold,'light',theta);
+ // Instrument dressing: compact stage piano with braced legs and proper
+ // white/black key pattern. Its player still stands at the same stage marker.
+ box(-4.80,1.98,80.87,1.81,.15,.52,P.black);
+ for(const x of [-5.46,-4.14])box(x,1.525,80.87,.08,.91,.08,P.frame);
+ box(-4.80,1.33,80.87,1.30,.07,.09,P.frame);
+ for(let i=0;i<12;i++)box(-5.56+i*.133,2.07,80.73,.116,.032,.24,P.white);
+ for(const i of [0,1,3,4,5,7,8,10])box(-5.50+i*.133,2.108,80.84,.067,.041,.14,P.black);
+ // The bass drum's body and face use overlapping bands for a smooth-looking
+ // octagonal profile at a fraction of a round detailed mesh's cost. Brass
+ // rim, navy shells, real floor-contact points and visible cymbal supports.
+ const drumZ=81.39,drumY=1.53;
+ function drumFace(z,d,R,c){
+  box(4.8,drumY,z,2*R,R*.64,d,c);
+  for(const s of [-1,1]){
+   box(4.8,drumY+s*R*.51,z,R*1.72,R*.38,d,c);
+   box(4.8,drumY+s*R*.85,z,R*1.07,R*.30,d,c);
   }
  }
- // Sparse static floor confetti away from the unobstructed central crowd axis.
+ drumFace(drumZ,.58,.47,P.navy);drumFace(81.075,.090,.437,P.brass);drumFace(81.012,.045,.36,P.panel);
+ for(const s of [-1,1]){
+  box(4.8+s*.58,1.99,81.56,.52,.38,.43,P.panel);box(4.8+s*.58,2.205,81.56,.56,.06,.47,P.white);
+  box(4.8+s*.92,1.67,81.59,.065,1.22,.065,P.frame);box(4.8+s*.92,2.30,81.59,.66,.055,.58,P.gold);
+  box(4.8+s*.92,1.09,81.59,.42,.045,.34,P.frame);
+ }
+ // A coordinated refreshment counter: matte cabinetry, brass plinth and
+ // inset logo-free sign. No new footprint or changes to the approaching NPC.
+ solid(13.45,.56,65.48,1.34,1.12,2.85,P.navy,'furniture');
+ box(13.45,1.145,65.48,1.50,.075,3.0,P.silver);
+ plaque(12.775,.77,65.48,2.66,.35,'PRZEKĄSKI · NAPOJE',-1,0,P.navy,P.gold);
+ box(12.776,.14,65.48,.055,.13,2.76,P.brass);
+ for(const z of [64.13,66.83])box(12.778,.56,z,.055,.75,.05,P.brass);
+ for(let i=0;i<5;i++){box(13.44,1.268,64.4+i*.52,.24,.17,.20,colours[i]);box(13.44,1.375,64.4+i*.52,.16,.045,.15,P.white);}
+ // Anchored hanging pennants. A short hanger reaches each polished diamond;
+ // no ornaments or metal stars float unsupported in the audience lanes.
+ for(let i=0;i<9;i++){
+  const x=-12.0+i*3.0,y=6.23+.055*Math.cos(i*.64),c=i%3===0?P.gold:(i%3===1?P.cyan:P.purple),top=y+.24;
+  box(x,(top+6.65)/2,58.4,.024,6.65-top,.024,P.brass);
+  box(x,y,58.4,.34,.34,.037,c,'furniture',Math.PI/4);
+ }
+ box(0,6.65,58.4,31.74,.028,.028,P.brass);
+ for(const s of [-1,1]){
+  for(const z of [60.2,76.6]){
+   const x=s*15.79;
+   box(x,3.62,z,.17,.84,.84,P.navy,'board');
+   box(x-s*.092,3.62,z,.035,.55,.06,P.gold,'light');
+   box(x-s*.092,3.62,z,.035,.06,.55,P.gold,'light');
+  }
+ }
+ // Sparse tiny flat metallic confetti pieces, pressed onto the dance floor
+ // outside the central walking lane rather than floating centimetres above it.
  let seed=2027;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- for(let i=0;i<20;i++){
-  const x=(i%2?1:-1)*(6.6+rnd()*3.10),z=62+rnd()*12.75;
-  box(x,.063,z,.078+rnd()*.068,.007,.04+rnd()*.06,colours[i%colours.length]);
+ for(let i=0;i<4;i++){
+  const x=(i%2?1:-1)*(6.6+rnd()*2.9),z=62+rnd()*12.75;
+  box(x,.007,z,.09+rnd()*.068,.006,.05+rnd()*.06,i%2?P.gold:P.ice);
  }
  // Structural mutation is atomic with respect to the planned geometry, and
  // uses the same floor chart as the rest of the virtual campus.
@@ -271,7 +318,7 @@ function apply(world=global.SchoolWorld){
  // asking the pathfinder to cross an unregistered void.
  world.rooms.push({id:'koncert-aleja',label:'Aleja do hali koncertowej',x:0,z:50.975,w:39.6,d:9.15,floor:0,yaw:0,fictional:true,eventDecor:TAG});
  world.rooms.push({id:ID,label:'Hala koncertowa · Sylwester 2027',x:0,z:70.4,w:31.6,d:30.4,floor:0,yaw:0,fictional:true,eventDecor:TAG});
- world.interactables.push({id:ID,kind:'assembly',label:'Sylwester 2027 — hala koncertowa',x:0,z:75.0,radius:1.65,floor:0,description:'Fikcyjna hala koncertowa, scena, odliczanie i zabawa sylwestrowa.',eventDecor:TAG});
+ world.interactables.push({id:ID,kind:'assembly',label:'Sylwester 2027 — hala koncertowa',x:3,z:68.4,radius:1.65,floor:0,description:'Fikcyjna hala koncertowa, scena, odliczanie i zabawa sylwestrowa.',eventDecor:TAG});
  world.concertHall=spec;
  return stats(world);
 }

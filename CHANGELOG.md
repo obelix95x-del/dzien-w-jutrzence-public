@@ -118,3 +118,10 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Trzech fikcyjnych wykonawców i trzy oryginalne utwory w programie, zapowiedzi, płynny taniec i przycisk wejścia uruchamiający muzykę po kliknięciu. Przemowa i wspólny okrzyk o północy zachowane.
 - Reflektory i miękkie kolorowe plamy z budżetem Eco/Balanced/High, respektowanie ograniczonego ruchu. Bez kolejnych map cieni i bez efektów poza halą.
 - Test realnego planner’a: wejście, wyjście, zapis pozycji oraz dojście 11 tańczących uczniów i 2 prowadzących bez teleportacji.
+
+## v49 — 1 stycznia 2027 — dopracowane otoczenie i finał koncertu
+- Czytelniejsze wyposażenie sal, korytarzy, rekreacji i fikcyjnej hali koncertowej; poprawione materiały, oświetlenie, zadaszenie i scena. Zachowano dotychczasowe kolizje, drzwi, miejsca siedzące, lekcje, zapisy i trasy.
+- Fikcyjna dekoracyjna animacja świateł nad halą trwa 42 sekundy, ma cztery etapy i podpisy; tylko gracz może opcjonalnie skierować widok na niebo lub scenę. W ograniczonym ruchu efekt jest statyczny; oryginalna przemowa, okrzyk, czas rzeczywisty i lokalna kolejka muzyki pozostają bez zmian.
+- Optymalizacja renderera przez ponowne wykorzystanie danych cieni oraz wiązań buforów indeksów; zachowane tryby grafiki, płynność tras i wygląd klatek w testach.
+- W fikcyjnej hali renderer może pominąć całkowicie zasłonięte przez pełną nieprzezroczystą ścianę fragmenty statycznej sceny; w przypadku braku pewności rysuje wszystko. Bez zmiany widoku, kolizji ani animacji.
+- Po próbie gry poprawiono kontrast przycisków widoku i zamykania finału po najechaniu i naciśnięciu oraz wykończenie osłon okien w czterech fikcyjnych salach. Przejścia i kolizje pozostały bez zmian.

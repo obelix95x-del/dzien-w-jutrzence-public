@@ -2,6 +2,9 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path');
 const API=require(path.resolve(process.argv[2]||path.join(__dirname,'../docs'),'newyear-party.js'));
+const css=require('node:fs').readFileSync(path.resolve(process.argv[2]||path.join(__dirname,'../docs'),'newyear-party.css'),'utf8');
+assert(css.includes('@media(pointer:coarse){.party-cheer-overlay:not(.in-party-dialog) .party-celebration-card{pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain}.party-cheer-overlay:not(.in-party-dialog) .party-celebration-dismiss{min-height:44px}}'),'Touch-only card scrolling and accessible dismiss size');
+assert(/\.party-cheer-overlay\{[^}]*pointer-events:none/.test(css),'Outside compact card overlay must not intercept controls');
 class Node{
  constructor(tag){this.tagName=String(tag||'div').toUpperCase();this.children=[];this.handlers={};this.hidden=false;this.open=false;this.textContent='';this.value='';this.style={setProperty(){}};}
  addEventListener(k,f){(this.handlers[k]??=[]).push(f);}removeEventListener(k,f){this.handlers[k]=(this.handlers[k]||[]).filter(g=>g!==f);}
@@ -27,7 +30,16 @@ function create(t0,options={}){
  const f=create(API.TARGET+120000,{getShowCueStatus:()=>({ready,active:ready}),onHallDemo:()=>true});
  f.tick();f.game.open();assert(f.text('Próba pokazu w hali · 10 s'));f.text('Próba pokazu w hali · 10 s').emit('click');assert(!f.game.isOpen());assert.equal(f.game.status().demoRemaining,10);
  f.tick(10000);assert(f.text('Rozpoczyna się cyfrowy pokaz świateł'));assert(!f.text('Pan Marek rozpoczyna pokaz!'));assert(!f.text('START POKAZU'));assert.equal(f.ev.filter(x=>x[0]==='cheer').length,1);
- f.tick(25000);ready=true;f.game.open();f.text('Próba pokazu w hali · 10 s').emit('click');f.tick(10000);assert(!f.game.isOpen());assert(f.text('Pan Marek rozpoczyna pokaz!'));assert(f.text('START POKAZU'));assert.equal(f.ev.filter(x=>x[0]==='cheer').length,2);
+ f.tick(API.CELEBRATION_MS+200);ready=true;f.game.open();f.text('Próba pokazu w hali · 10 s').emit('click');f.tick(10000);assert(!f.game.isOpen());assert(f.text('Pan Marek rozpoczyna pokaz!'));assert(f.text('START POKAZU'));assert.equal(f.ev.filter(x=>x[0]==='cheer').length,2);
  f.game.dispose();
 }
-console.log('PASS dedicated in-hall demo closes panel, neutral visual fallback when actor not ready; true cue label only after arrived/armed; original real midnight clock unaffected.');
+{
+ let canView=false,calls=[];
+ const f=create(API.TARGET+120000,{getShowCueStatus:()=>({ready:true,active:true}),onHallDemo:()=>true,canShowView:()=>canView,onShowView:view=>calls.push(view)});
+ f.tick();f.game.open();f.text('Próba pokazu w hali · 10 s').emit('click');f.tick(10000);
+ const wrap=find(f.doc.body,n=>n.className==='party-finale-views');assert(wrap.hidden);assert.deepEqual(calls,[],'No automatic direction change');
+ canView=true;f.tick(200);assert(!wrap.hidden);f.text('Spójrz na niebo').emit('click');assert.deepEqual(calls,['sky']);assert(!f.game.isOpen());
+ f.game.open();f.text('Widok sceny').emit('click');assert.deepEqual(calls,['sky','stage']);assert(!f.game.isOpen());assert(f.game.status().celebrating);
+ f.tick(API.CELEBRATION_MS);assert(!f.game.status().celebrating);f.game.dispose();
+}
+console.log('PASS dedicated in-hall demo closes panel, neutral fallback when host not ready, opt-in views without automatic steering, original midnight unchanged.');

@@ -46,12 +46,12 @@ media.emit('ended');assert.equal(media.src,'party/disco.mp3');assert.equal(media
 find('Pauza').emit('click');assert(media.paused);assert(!game.status().wants);
 find('Następny utwór').emit('click');assert.equal(media.calls,6);assert(!game.status().wants);
 find('Odtwórz').emit('click');assert.equal(media.src,'party/pop.mp3');assert.equal(media.calls,7);
-clk(4000);assert(game.status().afterMidnight);assert.equal(game.status().remaining,0);const demo=find('Próba odliczania · 10 s');demo.emit('click');const real=game.status().remaining;assert.equal(game.status().demoRemaining,10);clk(4000);assert(real===0&&game.status().demoRemaining<10);
+clk(4000);assert(game.status().afterMidnight);assert.equal(game.status().remaining,0);assert(game.status().celebrating);const demo=find('Próba odliczania · 10 s');demo.emit('click');assert.equal(game.status().demoRemaining,null,'A second demo cannot overlap the live finale');find('Zamknij pokaz').emit('click');assert(!game.status().celebrating);demo.emit('click');const real=game.status().remaining;assert.equal(game.status().demoRemaining,10);clk(4000);assert(real===0&&game.status().demoRemaining<10);
 assert(!find('Szczęśliwego Nowego Roku 2027!').hidden);
 clk(7000);assert.equal(game.status().demoRemaining,null);assert(find('Powtórz próbę 10 s'));
 find('Idź na imprezę').emit('click');assert(!game.isOpen());assert.equal(joined,1);assert.equal(closed,1);assert(!opener.focused,'Join gives focus control to game navigation');assert(game.status().wants);assert(!media.paused,'Closing party leaves voluntary music playing');
 tick(50,{hidden:true});assert(media.paused);assert(!game.status().wants);tick(50,{hidden:false});assert(media.paused);
-game.open(opener);assert(game.status().afterMidnight);assert.equal(game.status().remaining,0);tick(0,{reducedMotion:true});
+game.open(opener);assert(game.status().afterMidnight);assert.equal(game.status().remaining,0);if(game.status().celebrating)find('Zamknij pokaz').emit('click');tick(0,{reducedMotion:true});
 find('Próba odliczania · 10 s').emit('click');clk(11000);
 const confetti=walk(doc.body,e=>e.className==='party-confetti');assert.equal(confetti.children.length,0);
 find('Zamknij').emit('click');assert(!game.isOpen());assert(opener.focused);game.dispose();assert(media.paused);

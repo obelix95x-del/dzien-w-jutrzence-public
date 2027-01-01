@@ -9,9 +9,25 @@ function solid(x,y,z,w,h,d,color,kind='wall'){b(x,y,z,w,h,d,color,kind);block(x,
 function plaque(x,y,z,nx,nz,w,h,text,color=P.white,bg=P.pine){b(x,y,z,nx?.055:w,h,nz?.055:w,bg,'sign');signs.push({x:rnd(x+nx*.036),y,z:rnd(z+nz*.036),text,color,normal:{x:nx,z:nz},width:w,height:h,bg});}
 function point(id,kind,label,x,z,radius,description,subject){interactables.push({id,kind,label,x:rnd(x),z:rnd(z),radius,description,...(subject?{subject}:{})});}
 function room(id,label,x,z,w,d,subject,yaw=0){rooms.push({id,label,x,z,w,d,...(subject?{subject}:{}),yaw});}
-function table(x,z,w,d,accent=P.wood,h=.79){b(x,h,z,w,.085,d,accent);for(const dx of [-1,1])for(const dz of [-1,1])b(x+dx*(w*.5-.09),h*.49,z+dz*(d*.5-.09),.065,h-.015,.065,P.steel);block(x,z,w,d);}
-function chair(x,z,s,seat='#a6bab2'){b(x,.46,z,.46,.075,.44,seat);b(x-s*.215,.73,z,.078,.49,.43,seat);for(const dx of [-1,1])for(const dz of [-1,1])b(x+dx*.17,.22,z+dz*.17,.045,.45,.045,P.steel);block(x,z,.49,.47);seats.push({id:'seat-'+seats.length,kind:'chair',x,z,yaw:s*Math.PI/2,w:.49,d:.47});}
-function bench(x,z,w=2.2){b(x,.47,z,w,.11,.52,P.wood);b(x,.78,z+.21,w,.24,.085,P.wood);for(const dx of [-1,1])b(x+dx*(w*.5-.22),.24,z,.095,.47,.44,P.navy);block(x,z,w,.55);for(const dx of (w>=1.55?[-w*.28,0,w*.28]:[0]))seats.push({id:'seat-'+seats.length,kind:'bench',x:x+dx,z,yaw:Math.PI,w,d:.55,benchX:x});}
+// Desk and seat finishes share a satin steel tone, with exactly the original
+// table and chair silhouettes, seat positions and walking clearances.
+const satinSteel='#475d65';
+function table(x,z,w,d,accent=P.wood,h=.79){
+ b(x,h,z,w,.085,d,accent);
+ for(const dx of [-1,1])for(const dz of [-1,1])b(x+dx*(w*.5-.09),h*.49,z+dz*(d*.5-.09),.065,h-.015,.065,satinSteel);
+ block(x,z,w,d);
+}
+function chair(x,z,s,seat='#a6bab2'){b(x,.46,z,.46,.075,.44,seat);b(x-s*.215,.73,z,.078,.49,.43,seat);for(const dx of [-1,1])for(const dz of [-1,1])b(x+dx*.17,.22,z+dz*.17,.045,.45,.045,satinSteel);block(x,z,.49,.47);seats.push({id:'seat-'+seats.length,kind:'chair',x,z,yaw:s*Math.PI/2,w:.49,d:.47});}
+function bench(x,z,w=2.2){
+ b(x,.47,z,w,.11,.52,P.wood);b(x,.78,z+.21,w,.24,.085,P.wood);
+ for(const dx of [-1,1]){
+  const xx=x+dx*(w*.5-.22);
+  b(xx,.24,z,.095,.47,.44,P.navy);
+  // Connect the previously floating backrest to its leg and seat.
+  b(xx,.656,z+.225,.085,.418,.075,P.navy);boxes.at(-1).fixtureFinish='bench-upright';
+ }
+ block(x,z,w,.55);for(const dx of (w>=1.55?[-w*.28,0,w*.28]:[0]))seats.push({id:'seat-'+seats.length,kind:'bench',x:x+dx,z,yaw:Math.PI,w,d:.55,benchX:x});
+}
 function plant(x,z,k=1){b(x,.23*k,z,.52*k,.46*k,.51*k,'#bd8b69','plant');b(x,.69*k,z,.09*k,.65*k,.09*k,P.edg,'plant');b(x,1.04*k,z,.56*k,.57*k,.49*k,'#518768','plant');b(x-.17*k,1.21*k,z+.09*k,.34*k,.39*k,.39*k,'#71a175','plant');block(x,z,.51*k,.51*k);}
 function tree(x,z,seed){const k=.89+.09*seed;b(x,1.24*k,z,.32*k,2.55*k,.36*k,'#91684d','plant');b(x,2.72*k,z,2.35*k,1.38*k,2.12*k,'#628b71','plant');b(x-.19,3.54*k,z+.14,1.73*k,.77*k,1.62*k,'#7aa17b','plant');b(x+.71*k,2.93*k,z+.29*k,1.20*k,1.16*k,1.14*k,'#799c72','plant');block(x,z,.4,.4);}
 const W=13.7,H=3.65,C=2.85,L=42,S=8.4;
@@ -35,7 +51,8 @@ for(const side of [-1,1]){b(playX,.045,playZ+side*1.17,7.15,.011,.052,'#fdf3df',
 const swingX=-12.93,swingZ=-9.65;
 for(const dx of [-.97,.97]){
   for(const dz of [-.34,.34]){
-    playTilt(swingX+dx,.88,swingZ+dz*.47,.11,1.76,.11,playgroundPalette.navy,0,dz<0?-.24:.24);
+    // The angled decorative leg meets its outer pad and the shared upper beam.
+    playTilt(swingX+dx,.88,swingZ+dz*.47,.11,1.76,.11,playgroundPalette.navy,0,dz<0?.24:-.24);boxes.at(-1).fixtureFinish='play-swing-leg';
     b(swingX+dx,.11,swingZ+dz,.26,.12,.23,playgroundPalette.teal,'furniture');
     b(swingX+dx,.14,swingZ+dz,.21,.08,.19,'#95a8af','furniture');
   }
@@ -56,7 +73,8 @@ block(swingX,swingZ,2.20,1.05);
 // Little fictional playhouse with open railings and a flowing two-segment slide silhouette.
 const slideX=-10.18,slideZ=-10.29;
 for(const dx of [-.34,.34])for(const dz of [-.29,.29]){
-  b(slideX+dx,.61,slideZ+dz,.095,1.21,.095,playgroundPalette.navy,'furniture');
+  // Extend the decorative posts up into the sloped canopy, removing the visible gap.
+  b(slideX+dx,.721,slideZ+dz,.095,1.442,.095,playgroundPalette.navy,'furniture');boxes.at(-1).fixtureFinish='play-canopy-post';
   b(slideX+dx,1.20,slideZ+dz,.14,.12,.14,playgroundPalette.yellow,'furniture');
 }
 b(slideX,.76,slideZ,.84,.12,.73,playgroundPalette.wood,'furniture');
@@ -215,7 +233,11 @@ function classBoard(s,z,c,caption){const x=s*(W-.19);b(x,1.70,z,.16,1.60,3.52,'#
 function windowPlane(s,z,y=1.98){const x=s*(W-.12);b(x,y,z,.12,1.47,1.73,P.navy,'window');b(x-s*.08,y,z,.06,1.31,1.57,'#adced4','window');b(x-s*.133,y,z,.04,1.31,.064,P.white,'window');b(x-s*.15,y+.18,z,.04,.055,1.6,P.white,'window');b(x-s*.13,y-.76,z,.27,.10,1.82,P.white);}
 function littleMap(x,z,s){b(x,1.82,z,2.04,1.29,.085,'#728e9b','board');b(x,1.82,z+s*.065,1.93,1.17,.055,'#b7d5d9','board');for(const [dx,dy,w,h] of [[-.5,.10,.60,.39],[-.12,.28,.46,.31],[.22,.03,.73,.37],[.51,-.14,.36,.25],[-.28,-.35,.23,.28]])b(x+dx,1.82+dy,z+s*.107,w,h,.025,'#82a778','board');}
 function laptop(x,z,s){b(x,.89,z,.43,.045,.53,'#344e5b');b(x+s*.16,1.08,z,.07,.38,.50,'#2d4353');b(x+s*.12,1.09,z,.018,.30,.42,'#89bfc3','light');}
-function lamp(x,z){b(x,H-.10,z,1.70,.10,.35,'#c4c0ac','light');b(x,H-.17,z,1.55,.04,.24,'#fff5cd','light');}
+function lamp(x,z){
+ // Mount extends into the ceiling plane, diffuser sits flush against the underside.
+ b(x,H-.085,z,1.7,.17,.35,'#d4d0c4','light');boxes.at(-1).fixtureFinish='ceiling-mount';
+ b(x,H-.185,z,1.55,.04,.24,'#fff2d6','light');boxes.at(-1).fixtureFinish='ceiling-diffuser';
+}
 function station(r,sub,j){const [id,label]=sub;const z=(r.i+.5)*S+(r.subjects.length===2?(j?1.84:-1.84):0);const x=r.s*(W-2.22);point(id,'lesson',label,x,z,1.77,`${r.label} · przy tym stanowisku rozpoczniesz lekcję: ${label}.`,id);const boardX=r.s*(W-.22);if(r.subjects.length===2){plaque(boardX,1.36,z,-r.s,0,1.43,.32,label,P.white,r.c);} }
 for(const r of spec){
   const {s,c,m}=r,zc=(r.i+.5)*S,z0=r.i*S,x=s*(W+C)/2,ww=W-C,z1=z0+S;
@@ -230,7 +252,7 @@ for(const r of spec){
   for(const dz of [-1.40,1.40])b(s*C,1.40,zc+dz,.26,2.80,.085,c,'door');b(s*C,2.82,zc,.26,.095,2.88,c,'door');
   plaque(s*(C-.16),2.52,zc-2.40,-s,0,1.55,.40,r.subjects.length?r.subjects.map(a=>a[1]).join(' / '):r.label,P.white,P.navy);plaque(s*(C-.18),3.12,zc,-s,0,2.48,.46,r.label,P.white,c);
   // Wayfinding badge perpendicular to corridor, visible on approach in either direction.
-  b(s*(C-.42),2.42,zc-1.42,.62,.48,.12,c,'sign');plaque(s*(C-.42),2.42,zc-1.49,0,-1,.59,.42,r.code,P.white,c);plaque(s*(C-.42),2.42,zc-1.34,0,1,.59,.42,r.code,P.white,c);
+  b(s*(C-.42),2.42,zc-1.42,.67,.48,.12,c,'sign');plaque(s*(C-.42),2.42,zc-1.49,0,-1,.59,.42,r.code,P.white,c);plaque(s*(C-.42),2.42,zc-1.34,0,1,.59,.42,r.code,P.white,c);
   solid(s*W,H/2,zc,.22,H,S,P.milk);b(s*(W-.15),.41,zc,.09,.82,S,'#d7c6a9');
   if(r.i>0)solid(x,H/2,z0,ww,H,.15,P.milk);
   if(r.i===4)solid(x,H/2,z1,ww,H,.19,P.milk);
@@ -247,7 +269,12 @@ for(const r of spec){
   }else if(m==='gym'){
     b(s*8.15,.016,zc,7.65,.022,5.9,'#c6a37a','floor');for(const off of [-2.75,2.75])b(s*8.15,.031,zc+off,7.2,.015,.075,P.white,'floor');for(const off of [-3.60,0,3.60])b(s*8.15+off,.031,zc,.075,.015,5.54,P.white,'floor');
     for(const dx of [-.65,.65]){b(s*8.15+dx,.033,zc,.06,.017,1.3,'#f2cd72','floor');b(s*8.15,.033,zc+dx,1.3,.017,.06,'#f2cd72','floor');}
-    for(const dz of [-2.55,2.55]){for(const t of [-.60,.60])b(s*(W-.19),1.2,zc+dz+t,.15,2.4,.085,P.edg);for(let i=0;i<8;i++)b(s*(W-.30),.32+.25*i,zc+dz,.09,.066,1.23,P.wood);}
+    // Keep both decorative wall-bar silhouettes on the plaster between the central
+    // sports display and windows, rather than visibly crossing the glass.
+    for(const dz of [-1.28,1.28]){
+      for(const t of [-.60,.60]){b(s*(W-.18),1.2,zc+dz+t,.15,2.4,.085,P.edg);boxes.at(-1).fixtureFinish='gym-wall-bar';}
+      for(let i=0;i<8;i++){b(s*(W-.30),.32+.25*i,zc+dz,.09,.066,1.23,P.wood);boxes.at(-1).fixtureFinish='gym-wall-bar';}
+    }
     b(s*(W-.48),2.57,zc,.09,.80,1.13,P.white,'board');b(s*(W-.57),2.47,zc,.04,.27,.39,P.brick,'board');b(s*(W-.74),2.18,zc,.36,.065,.37,'#bb6a43','furniture');
     point('szatnia-klub','gym','Przerwa na rozruch',s*5.85,zc-1.2,1.65,'Na linii bocznej czeka krótka aktywność przerwowa.');
   }else{
@@ -398,7 +425,7 @@ plaque(7.10,3.00,-.17,0,-1,2.24,.39,'PRZERWA NA DZIEDZIŃCU',P.white,'#718f79');
 for(const r of spec){
   const s=r.s,zc=(r.i+.5)*S;
   if(!['gym','food','library'].includes(r.m)){
-    const xx=s*(W-.38);b(xx,.98,zc-.76,.12,.06,.24,'#c6b489');b(xx,.967,zc+.42,.048,.03,.20,'#f5e7cc');b(xx,.967,zc+.65,.048,.03,.20,'#9cc1ae');
+    const xx=s*(W-.38);b(xx,.965,zc-.76,.12,.06,.24,'#c6b489');b(xx,.950,zc+.42,.048,.03,.20,'#f5e7cc');b(xx,.950,zc+.65,.048,.03,.20,'#9cc1ae');
     const cx=s*(5.65-.76),cz=zc-2.35;
     if(r.i<3){const bx=cx-s*.12;b(bx,.57,cz,.17,.35,.30,leaf[(r.i+4)%leaf.length]);b(bx,.79,cz,.08,.10,.14,P.navy);for(const off of [-.10,.10])b(bx-s*.087,.58,cz+off,.019,.24,.035,P.navy);}
   }
@@ -423,9 +450,10 @@ b(apX,1.075,apZ,.83,.09,.91,'#dfc99e');b(apX-.332,.70,apZ,.042,.57,.60,'#daccad'
 b(apX-.10,1.142,apZ+.17,.40,.038,.29,'#ecdfc3');b(apX-.10,1.166,apZ+.17,.31,.008,.23,'#f9f2df');
 b(apX+.18,1.145,apZ-.17,.13,.038,.13,P.steel);b(apX+.18,1.287,apZ-.17,.034,.28,.035,P.steel);b(apX+.08,1.432,apZ-.17,.20,.048,.048,'#485657');
 plaque(apX-.357,.82,apZ,-1,0,.60,.27,'APEL',P.ink,'#ebdbb7');
-// A sign placed ahead of the existing wall equipment, avoiding visual occlusion by gym ladders.
-plaque(13.07,2.38,32.40,-1,0,1.82,.48,'APEL SZKOLNY',P.white,'#54786e');
-plaque(13.07,1.94,32.40,-1,0,1.82,.28,'SZACUNEK · WSPÓŁPRACA',P.ink,'#e4d7b6');
+// The fictional assembly title belongs on the solid blank wall behind the
+// lectern, not over the nearby window. No interaction or station is moved.
+plaque(11.42,2.38,33.50,0,-1,1.82,.48,'APEL SZKOLNY',P.white,'#54786e');boxes.at(-1).fixtureFinish='gym-assembly-sign';
+plaque(11.42,1.94,33.50,0,-1,1.82,.28,'SZACUNEK · WSPÓŁPRACA',P.ink,'#e4d7b6');boxes.at(-1).fixtureFinish='gym-assembly-sign';
 b(11.10,.046,32.0,.90,.014,.85,'#d5c6a5','floor');
 // Interior art pass: distinct original educational displays and small lived-in details.
 // All props stay on existing walls/sills/desks. These art objects never add collision or navigation data.
@@ -443,7 +471,10 @@ const displayTopics={
 };
 function learningDisplay(x,z,topic,accent,normal=-1){
   // Cork-style noticeboard with an integrated title and three large thematic cards.
-  b(x,1.87,z,2.37,1.34,.075,'#b09772','board');b(x,1.87,z+normal*.051,2.24,1.21,.035,'#e7d9bb','board');
+  // A thicker wall mount stays behind the artwork (front surface unchanged),
+  // so the decorative panel is visibly attached rather than hovering off the plaster.
+  b(x,1.87,z-normal*.103,2.37,1.34,.281,'#b09772','board');boxes.at(-1).fixtureFinish='display-mount';
+  b(x,1.87,z+normal*.051,2.24,1.21,.035,'#e7d9bb','board');
   plaque(x,2.35,z+normal*.080,0,normal,2.20,.31,topic.title,P.white,accent);
   for(let i=0;i<3;i++){
     const xx=x+(i-1)*.70,yy=1.82;
@@ -480,7 +511,9 @@ function learningDisplay(x,z,topic,accent,normal=-1){
 }
 function sillGreen(x,z,s,k=1){
   // Tiny pot on an existing sill, not a freestanding obstacle.
-  b(x,1.39,z,.20*k,.16,.20*k,'#bb956e','plant');b(x,1.53,z,.05,.22,.05,'#648d64','plant');b(x-.025*s,1.63,z+.07,.17*k,.19,.15*k,'#8baa83','plant');b(x+.030*s,1.59,z-.07,.14*k,.15,.15*k,'#658f6c','plant');
+  const sillTop=1.27,dy=sillTop+.08*k-1.39;
+  b(x,1.39+dy,z,.20*k,.16*k,.20*k,'#bb956e','plant');boxes.at(-1).fixtureFinish='sill-pot';
+  b(x,1.53+dy,z,.05,.22,.05,'#648d64','plant');b(x-.025*s,1.63+dy,z+.07,.17*k,.19,.15*k,'#8baa83','plant');b(x+.030*s,1.59+dy,z-.07,.14*k,.15,.15*k,'#658f6c','plant');
 }
 for(const r of spec){
   const zc=(r.i+.5)*S,back=(r.i+1)*S-.18,s=r.s;
@@ -505,7 +538,7 @@ for(const dz of [-2.35,2.35]){
 // Warmly coloured locker-area display strips. The lower lockers and every opening stay exactly where they were.
 for(let i=1;i<5;i++)for(const s of [-1,1]){
   const zz=(i+.5)*S+2.77,xx=s*(C-.17),c=['#d9b795','#afc4bb','#d2c3a4','#b9becf'][i-1];
-  b(xx,2.03,zz,.055,.35,1.48,c,'board');
+  b(xx+s*.04,2.03,zz,.135,.35,1.48,c,'board');
   for(let j=0;j<3;j++){b(xx-s*.041,2.03,zz+(j-1)*.43,.026,.25,.35,'#f2e8d3','board');b(xx-s*.061,2.07,zz+(j-1)*.43,.012,.08,.22,['#88aba0','#ba9973','#a396b0'][(i+j)%3],'board');}
 }
 // A courtyard pinboard and two subject-club signs. The exhibits have no bearing on the location of the real school.
@@ -515,7 +548,10 @@ plaque(9.0,2.30,41.86,0,-1,2.8,.59,'KLUB CZYTELNIKA',P.white,'#667d96');
 plaque(4.0,3.10,-.18,0,-1,2.66,.44,'WITAJ W GRZE!',P.white,'#567b72');
 // Corridor details keep the central route clear, including the transverse route at every door.
 for(let i=0;i<5;i++){const zc=(i+.5)*S;lamp(0,zc);b(0,H-.22,zc+3.4,5.8,.22,.27,'#cebfa7','roof');
- for(const s of [-1,1]){const z=zc+2.77;for(let j=0;j<3;j++){const zz=z+(j-1)*.52;const c=['#719991','#8ca69c','#a6bbaa'][(i+j)%3];b(s*(C-.28),.92,zz,.41,1.64,.49,c);b(s*(C-.515),1.10,zz+.14,.042,.14,.037,P.ink);b(s*(C-.51),1.57,zz,.035,.038,.20,P.ink);}block(s*(C-.28),z,.46,1.55);}
+ for(const s of [-1,1]){const z=zc+2.77;
+  // A recessed continuous toe-kick grounds the three-cabinet unit on the floor.
+  b(s*(C-.28),.052,z,.34,.104,1.48,'#465b59');boxes.at(-1).fixtureFinish='locker-plinth';
+  for(let j=0;j<3;j++){const zz=z+(j-1)*.52;const c=['#719991','#8ca69c','#a6bbaa'][(i+j)%3];b(s*(C-.28),.92,zz,.41,1.64,.49,c);b(s*(C-.515),1.10,zz+.14,.042,.14,.037,P.ink);b(s*(C-.51),1.57,zz,.035,.038,.20,P.ink);}block(s*(C-.28),z,.46,1.55);}
 }
 solid(0,H/2,L,2*C,H,.19,P.milk);plaque(0,2.19,L-.14,0,-1,3.64,.76,'KLUB ODKRYWCÓW',P.white,P.pine);bench(8.75,L-.55,2.6);
 plaque(-1.48,1.87,L-.14,0,-1,.75,.49,'✦',P.ink,P.sun);
@@ -617,6 +653,21 @@ for(const s of [-1,1]){
     lamp(cx,zc-2.30);lamp(cx,zc+2.30);
   }
 }
+// Quiet gallery art gives the upstairs hall a warmer, finished feeling. Every piece
+// is flush to an existing solid wall segment, with no text, stations or new collision.
+function hallArt(s,zc,pigment,side=1){
+ const x=U+s*(UC-.11),z=zc+side*3.10;
+ const add=(y,dz,h,w,color,out=0,depth=.03)=>{
+  b(x-s*out,y,z+dz,depth,h,w,color,'board');boxes.at(-1).fixtureFinish='wall-art';
+ };
+ add(1.86,0,1.04,1.44,'#a99678',0,.085);
+ add(1.86,0,.91,1.31,'#f1e7d3',.047,.024);
+ add(1.83,-.355,.50,.30,pigment,.064,.012);
+ add(1.93,-.025,.35,.30,'#a3b8ad',.064,.012);
+ add(1.76,.325,.28,.30,'#d7bc86',.064,.012);
+ add(1.51,0,.033,1.16,'#a99577',.065,.014);
+}
+for(const s of [-1,1])for(const z of [4.3,12.9])hallArt(s,z,s<0?'#668c8a':'#b48e77',s===1&&z===12.9?-1:1);
 for(const z of [3.3,8.2,13.2])lamp(U,z);
 plaque(U,2.18,UZ-.145,0,-1,4.2,.53,'PIĘTRO 1 · GALERIA NAUKI',P.white,P.pine);
 plaque(U,1.64,UZ-.145,0,-1,3.04,.35,'Własne tempo • Własna droga',P.ink,'#e4d7b6');bench(U+7.5,UZ-.51,2.38);
@@ -626,16 +677,24 @@ for(const s of [-1,1]){
   for(const row of [4.7,7.1])for(const dz of [-2.35,2.35]){
     const tx=U+s*row,tz=zc+dz;table(tx,tz,.82,1.38,'#c9a477');chair(tx-s*.78,tz,s,'#83a69d');notebook(tx,tz+.12,s<0?0:1);
   }
-  const bx=wx-s*.21;b(bx,1.80,zc,.15,1.58,3.50,P.steel,'board');b(bx-s*.09,1.80,zc,.036,1.42,3.35,'#346963','board');
-  plaque(bx-s*.12,2.20,zc,-s,0,3.0,.42,s<0?'MATEMATYKA · ĆWICZENIA':'FIZYKA · DOŚWIADCZENIA',P.white,'#346963');
-  plaque(bx-s*.12,1.66,zc,-s,0,2.6,.33,s<0?'y = a·x + b':'F = m·a',P.white,'#346963');
-  plaque(bx-s*.12,1.25,zc,-s,0,2.6,.30,s<0?'Znajdź związek. Sprawdź wynik.':'Co mierzymy? Jaka jednostka?',P.white,'#346963');
-  b(bx-s*.17,1.00,zc,.25,.05,3.50,'#c4b38f');
+  // The frame, rail and labels fit between the adjacent fictional windows and trims.
+  const bx=wx-s*.21;
+  b(bx+s*.025,1.80,zc,.20,1.58,2.28,P.steel,'board');boxes.at(-1).fixtureFinish='upper-teaching-board';
+  b(bx-s*.09,1.80,zc,.036,1.42,2.15,'#346963','board');boxes.at(-1).fixtureFinish='upper-teaching-board';
+  plaque(bx-s*.12,2.20,zc,-s,0,2.08,.42,s<0?'MATEMATYKA · ĆWICZENIA':'FIZYKA · DOŚWIADCZENIA',P.white,'#346963');boxes.at(-1).fixtureFinish='upper-teaching-board';
+  plaque(bx-s*.12,1.66,zc,-s,0,2.05,.33,s<0?'y = a·x + b':'F = m·a',P.white,'#346963');boxes.at(-1).fixtureFinish='upper-teaching-board';
+  plaque(bx-s*.12,1.25,zc,-s,0,2.05,.30,s<0?'Znajdź związek. Sprawdź wynik.':'Co mierzymy? Jaka jednostka?',P.white,'#346963');boxes.at(-1).fixtureFinish='upper-teaching-board';
+  b(bx-s*.17,1.00,zc,.25,.05,2.28,'#c4b38f');boxes.at(-1).fixtureFinish='upper-teaching-board';
   const id=s<0?'pietro-math':'pietro-physics',label=s<0?'Matematyka · piętro':'Fizyka · piętro';
   point(id,'lesson',label,wx-s*2.18,zc,1.72,'Dodatkowe stanowisko do powtórek na fikcyjnym piętrze.',s<0?'math':'physics');
   b(wx-s*2.18,.020,zc,.85,.014,1.12,s<0?'#96b6aa':'#c3a486','floor');
-  // Raised view cues: broad horizon-colored glass, tall curtains and window stools.
-  for(const dz of [-2.45,2.45])for(const off of [-1.17,1.17])b(wx-s*.25,2.28,zc+dz+off,.12,1.35,.20,'#cdbb95','furniture');
+  // These are fictional window dressing only, not wall or board structure.
+  // Replace tall blocky side panels with compact rolled-blind housings above
+  // the glass, preserving clear window edges and the adjacent teaching board.
+  for(const dz of [-2.45,2.45]){
+   b(wx-s*.16,2.92,zc+dz,.13,.105,2.34,'#d7d0bc','furniture');boxes.at(-1).fixtureFinish='window-blind-casing';
+   b(wx-s*.22,2.861,zc+dz,.040,.036,2.28,'#b4a691','furniture');boxes.at(-1).fixtureFinish='window-blind-lip';
+  }
 }
 // Quiet reading space and gallery: furniture arranged against walls; both room centres are free.
 for(const z of [10.7,14.85]){bookcase(31.10,z,-1,2.40);table(35.9,z,1.42,.91,'#c9ae79');chair(36.95,z,-1);plant(32.4,z+.80,.84);}
@@ -723,13 +782,17 @@ const extension=[
 for(const r of extension){const s=r.side,zc=r.z,cx=U+s*7.95,wx=s<0?UL:UR;
  room(r.id,r.name,cx,zc,10.10,US,r.subjects[0],s*Math.PI/2);
  const half=(US-2.85)/2;solid(cx,UH/2,zc-US/2,10.10,UH,.18,'#e8deca');
- for(const zz of [zc-US/2+half/2,zc+US/2-half/2]){solid(U+s*UC,1.8,zz,.18,3.6,half,P.milk);b(U+s*(UC-.11),.38,zz,.045,.76,half,r.color);}
+ for(const zz of [zc-US/2+half/2,zc+US/2-half/2]){solid(U+s*UC,1.8,zz,.18,3.6,half,P.milk);b(U+s*(UC-.11),.38,zz,.045,.76,half,r.color);b(U+s*(UC-.13),.79,zz,.04,.055,half,P.wood);}
+ hallArt(s,zc,r.color);
  b(U+s*UC,3.23,zc,.21,.76,2.85,P.milk,'wall');
  plaque(U+s*(UC-.18),3.12,zc,-s,0,2.55,.45,r.name,P.white,r.color);
  for(const dz of [-2.32,2.32]){lamp(cx,zc+dz);b(wx-s*.14,2,zc+dz,.10,1.45,2,P.navy,'window');b(wx-s*.21,2,zc+dz,.05,1.30,1.85,'#b5dce1','window');}
  if(r.subjects.length){for(const row of [4.9,7.2])for(const dz of [-2.32,2.32]){const xx=U+s*row,zz=zc+dz;table(xx,zz,.82,1.38,'#c9a477');chair(xx-s*.78,zz,s,'#83a69d');notebook(xx,zz,r.subjects[0].length);}
-  const bx=wx-s*.25;b(bx,1.8,zc,.15,1.58,3.5,P.steel,'board');plaque(bx-s*.11,1.95,zc,-s,0,3.1,.55,r.desc,P.white,'#31665e');
- }else{table(50.95,zc-1.95,2.7,1.15,'#ccab82');for(const zz of [zc-2.9,zc-.98])for(const xx of [49.9,51.95])chair(xx,zz,1,'#91aca3');bookcase(55.2,zc+2.25,1,2.5);plant(54.7,zc-2.9,.85);bench(50.9,zc+2.65,2.4);plaque(55.75,2.2,zc,-1,0,3.1,.55,'POKÓJ NAUCZYCIELSKI',P.white,r.color);point('pokoj-nauczycielski','staffroom','Pokój nauczycielski',49.0,zc,1.6,'Fikcyjne pomieszczenie kadry do odpoczynku i przygotowania lekcji.');}
+  const bx=wx-s*.25;
+  b(bx+s*.065,1.8,zc,.28,1.58,2.40,P.steel,'board');boxes.at(-1).fixtureFinish='upper-teaching-board';
+  b(bx-s*.09,1.8,zc,.036,1.42,2.27,'#31665e','board');boxes.at(-1).fixtureFinish='upper-teaching-board';
+  plaque(bx-s*.13,2.28,zc,-s,0,2.14,.38,r.desc,P.white,'#31665e');boxes.at(-1).fixtureFinish='upper-teaching-board';
+ }else{table(50.95,zc-1.95,2.7,1.15,'#ccab82');for(const zz of [zc-2.9,zc-.98])for(const xx of [49.9,51.95])chair(xx,zz,1,'#91aca3');bookcase(55.2,zc+2.25,1,2.5);plant(54.7,zc-2.9,.85);bench(50.9,zc+2.65,2.4);b(55.86,2.2,zc,.22,.59,2.36,r.color,'board');boxes.at(-1).fixtureFinish='upper-teaching-board';plaque(55.75,2.2,zc,-1,0,2.32,.55,'POKÓJ NAUCZYCIELSKI',P.white,r.color);boxes.at(-1).fixtureFinish='upper-teaching-board';point('pokoj-nauczycielski','staffroom','Pokój nauczycielski',49.0,zc,1.6,'Fikcyjne pomieszczenie kadry do odpoczynku i przygotowania lekcji.');}
 }
 // Extend the upper hall to the rear stair landing, with two quiet fictional common areas.
 for(const side of [-1,1]){const cx=U+side*7.95,zc=(34.4+UZ)/2,depth=UZ-34.4,k=(depth-2.85)/2;
@@ -821,7 +884,10 @@ for(const [id,dest] of Object.entries(relocated)){
  for(let j=0;j<dest.subjects.length;j++){
   const sub=dest.subjects[j],p=interactables.find(q=>q.id===sub&&q.kind==='lesson');if(!p)continue;
   Object.assign(p,{x:U+dest.side*10.4,z:dest.z+(j-(dest.subjects.length-1)/2)*1.46,floor:1,description:dest.name+' · rozpocznij lekcję: '+p.label+'.'});
-  plaque(U+dest.side*12.69,5.25,p.z,-dest.side,0,1.6,.34,p.label,P.white,dest.color);signs.at(-1).floor=1;boxes.at(-1).floor=1;
+  // Keep the existing live lesson stations unchanged, but make the wall board a
+  // readable vertically stacked menu instead of putting plaques across the windows.
+  const yy=3.9+1.51+((dest.subjects.length-1)/2-j)*.36;
+  plaque(U+dest.side*12.62,yy,dest.z,-dest.side,0,2.04,.28,p.label,P.white,dest.color);signs.at(-1).floor=1;boxes.at(-1).floor=1;boxes.at(-1).fixtureFinish='upper-teaching-board';
  }
  let teacherSlot=0;const moveRoute=(path,slot=0)=>path.map((_,j)=>({x:U+dest.side*3.42,z:dest.z-2.65+slot*2.7+j*.65}));
  for(const n of npcs.filter(q=>q.kind==='teacher')){
@@ -962,7 +1028,8 @@ block(0,(stair.startZ+.03+stair.exitZ)/2,2.88,stair.exitZ-stair.startZ-.03);coll
 block(43,(stair.entryZ+stair.endZ)/2,2.88,stair.endZ-stair.entryZ);colliders.at(-1).floor=1;
 const guardB=boxes.length;
 for(const side of [-1,1]){const x=43+side*1.50;for(let z=stair.entryZ;z<stair.endZ;z+=.62)b(x,4.41,z,.075,1.02,.075,P.steel);b(x,4.93,(stair.entryZ+stair.endZ)/2,.095,.075,stair.endZ-stair.entryZ,'#457068');b(x,4.42,(stair.entryZ+stair.endZ)/2,.05,.06,stair.endZ-stair.entryZ,'#8aaba2');}
-for(const x of [41.5,42.25,43,43.75,44.5])b(x,4.41,stair.entryZ,.075,1.02,.075,P.steel);b(43,4.93,stair.entryZ,3.05,.075,.09,'#457068');b(43,4.42,stair.entryZ,3.05,.055,.06,'#8aaba2');
+// End posts are already part of the side rails; omit the two identical corner meshes.
+for(const x of [42.25,43,43.75])b(x,4.41,stair.entryZ,.075,1.02,.075,P.steel);b(43,4.93,stair.entryZ,3.05,.075,.09,'#457068');b(43,4.42,stair.entryZ,3.05,.055,.06,'#8aaba2');
 for(let i=guardB;i<boxes.length;i++)boxes[i].floor=1;
 interactables.push({id:'stairs-up',kind:'stairs',label:'Schody na piętro — idź do przodu',x:0,z:stair.entryZ-.40,radius:1.15,floor:0,targetFloor:1,targetX:43,targetZ:stair.exitZ+.45,targetYaw:0,description:'Idź na koniec głównego korytarza i wejdź po stopniach.'});
 interactables.push({id:'stairs-down',kind:'stairs',label:'Schody na parter — zejdź pieszo',x:43,z:stair.exitZ+.45,radius:1.15,floor:1,targetFloor:0,targetX:0,targetZ:stair.entryZ-.40,targetYaw:Math.PI,description:'Zejdź wewnętrznymi schodami do holu.'});
