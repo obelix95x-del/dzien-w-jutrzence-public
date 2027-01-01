@@ -32,9 +32,10 @@ function plant(x,z,k=1){b(x,.23*k,z,.52*k,.46*k,.51*k,'#bd8b69','plant');b(x,.69
 function tree(x,z,seed){const k=.89+.09*seed;b(x,1.24*k,z,.32*k,2.55*k,.36*k,'#91684d','plant');b(x,2.72*k,z,2.35*k,1.38*k,2.12*k,'#628b71','plant');b(x-.19,3.54*k,z+.14,1.73*k,.77*k,1.62*k,'#7aa17b','plant');b(x+.71*k,2.93*k,z+.29*k,1.20*k,1.16*k,1.14*k,'#799c72','plant');block(x,z,.4,.4);}
 const W=13.7,H=3.65,C=2.85,L=42,S=8.4;
 // Courtyard and the main spine. The raised rows of colours suggest a school, not an actual floor plan.
-b(0,-.165,14,39,.2,56,'#9cc393','floor');b(0,-.057,-5.7,33.8,.09,11.4,'#c8c0ab','floor');b(0,-.007,-5.5,5.25,.04,11.1,'#eedbb2','floor');
-for(const x of [-2.7,2.7])b(x,.006,-5.48,.10,.045,10.94,P.paper,'floor');
-for(const x of [-10.8,11]){b(x,0,-6,8.0,.11,4.0,'#8fb596','floor');b(x,.09,-8.04,8.2,.17,.13,'#c8b49a');b(x,.09,-3.96,8.2,.17,.13,'#c8b49a');for(const off of [-2.1,2.0])tree(x+off,-6.2,Math.abs(off));bench(x,-3.15);}
+b(0,-.165,14,39,.2,56,'#9cc393','floor');paving(0,-5.7,33.8,11.4,'#899958',-.012);
+paving(0,-5.64,2.95,11.32,'#d0b59a',.017);
+paving(0,-2.16,30,1.8,'#ccb399',.011);
+for(const x of [-10.8,11])bench(x,-3.15);
 // V14: wholly invented recreation scenery. No rendering of an actual playground or safety blueprint.
 // Equipment is decorative; only the harmless game and rest station are interactive.
 const playX=-10.8,playZ=-9.65;
@@ -123,7 +124,122 @@ for(const side of [-1,1]){
  for(let z=-10;z<46;z+=4.5)b(side*19.7,.54,z,.23,1.05,.23,'#859e88');
  room('aleja-'+(side<0?'zachod':'wschod'),'Aleja ogrodowa',side*16.8,21,6,49.5);
 }
-solid(0,.35,-11.35,39.6,.7,.2,'#b2c4ac');
+ // Street frontage. Coordinates in game metres, positive Z toward the school.
+ const iron='#39383a',red='#b83c34',ivory='#fff4db';
+ function paving(x,z,w,d,c,top=0){b(x,top-.045,z,w,.09,d,c,'floor');}
+ paving(0,-11,156,90,'#839657',-.105);
+ b(0,-.085,-20.5,152,.09,6,'#88827b','asphalt');
+ paving(-4,-15.25,44,4.5,'#c9b297');
+ paving(-4,-12.17,44,1.66,'#bc806b',.009);
+ paving(0,-24.5,152,2,'#bb8874',.01);
+ paving(21.75,6,4.1,47,'#b6a48c');
+ for(const z of [-23.56,-17.44,-13.02,-11.39]){
+   const len=z<-23?152:44;
+   paving(len===44?-4:0,z,len,.135,'#c6bdb0',.031);
+ }
+ for(let x=-25;x<18;x+=.6)for(const z of [-12.18,-15.23,-24.5])
+   b(x,z===-15.23?.001:.011,z,.012,.004,z===-15.23?4.3:1.55,'#997f6b');
+ for(let i=1;i<26;i++)b(-4,.003,-17.45+i*.17,43.9,.005,.012,'#aa9580');
+ for(let i=0;i<6;i++)paving(7.6,-18-i,3.8,.51,'#f8f2dd',-.024);
+ // Four striped railings leave a clear approach to the crossing.
+ for(let i=0;i<4;i++){
+   const x=.1+i*1.49,z=-16.93;
+   for(const dx of [-.68,0,.68]){
+     b(x+dx,.54,z,.055,dx?.99:.67,.055,ivory);
+     if(dx)for(const y of [.14,.55,.92])b(x+dx,y,z,.06,.18,.06,red);
+   }
+   for(const y of [.22,1]){b(x,y,z,1.39,.057,.058,ivory);for(const dx of [-.51,0,.51])b(x+dx,y,z,.24,.062,.062,red);}
+ }
+ block(2.34,-16.93,5.91,.1);
+ function fence(a,end,z,c,step=.16){
+   const n=Math.ceil((end-a)/2.58),w=(end-a)/n;
+   block((end+a)/2,z,end-a,.1);
+   for(const y of [.12,1.16])b((end+a)/2,y,z,end-a,.046,.048,c);
+   for(let i=0;i<=n;i++){
+     const x=a+i*w;
+     b(x,.63,z,.084,1.26,.084,c);
+     if(i<n)for(let j=step;j<w-.07;j+=step)b(x+j,.65,z,.027,1.05,.027,c);
+   }
+ }
+ fence(-19.7,-.72,-11.35,iron);fence(1.05,19.7,-11.35,iron);
+ fence(-34,34,-26,'#924938',.32);
+ for(const x of [-.72,1.05]){
+   block(x,-10.78,.07,1.14);b(x,.62,-10.21,.07,1.24,.07,iron);
+   for(const y of [.11,1.17])b(x,y,-10.78,.04,.05,1.16,iron);
+   for(let j=1;j<8;j++)b(x,.64,-11.35+j*.145,.03,1.06,.03,iron);
+ }
+ for(const x of [-1.17,-1.69])b(x,.95,-11.404,.4,.25,.032,x===-1.17?red:ivory);
+ for(const x of [-16,-14.5])b(x,.95,-11.44,.065,1.9,.065,iron);
+ b(-15.25,1.27,-11.46,1.53,1.06,.09,'#896849');
+ b(-15.25,1.87,-11.46,1.76,.085,.45,iron);
+ for(let i=0;i<10;i++)b(-15.82+i%5*.28,1.04+Math.floor(i/5)*.45,-11.52,.25,.39,.02,[ivory,'#edc586','#c0d0db'][i%3]);
+ // Planted verge, spruce and columnar thuja.
+ function evergreen(x,z,h,w){
+   b(x,h*.3,z,.21,h*.6,.21,'#705441','plant');
+   for(let j=0;j<7;j++){
+     const r=w*(1-.135*j);
+     if(h>6)for(let k=0;k<6;k++){
+       const a=k*Math.PI/3+j*2.24;
+       b(x+Math.cos(a)*r*.4,h*(.18+j*.115)+.11*Math.sin(a),z+Math.sin(a)*r*.4,r*.39,h*.122,r*.39,k%2?'#49643b':'#516e43','plant');
+     }
+     b(x,h*(.21+j*.115),z,r,h*.253,r*.96,['#365332','#425c36','#526e42'][j%3],'plant');
+   }
+ }
+ for(const [x,z,h,w] of [[-3.65,-7,7.65,3.76],[7.25,-7.4,7.25,3.9],[4.17,-5.7,4.9,1.38],[10,-6,3.6,2.1]]){
+   evergreen(x,z,h,w);block(x,z,w*.63,w*.63);
+ }
+ for(const side of [-1,1]){
+   for(let i=0;i<12;i++){
+     const x=side*(1.85+i*.39),z=-9.96+.12*Math.sin(i);
+     b(x,.38,z,.7,.75,.86,'#575d31','plant');
+     b(x,.735,z,.81,.39,.92,i%2?'#778043':'#69763f','plant');
+   }
+   block(side*4,-9.96,5,.88);
+ }
+ for(let i=0;i<12;i++)evergreen(24.8,-11+i*2.7,3.35+.3*Math.sin(i),2.65);
+ // Low houses on the far side of the road.
+ for(let i=-3;i<=3;i++){
+   const x=i*16+3,w=10,h=i%2?3.5:5.7,c=i%2?'#ecd4af':'#e9c384';
+   b(x,h/2,-37,w,h,10,c,'wall');
+   for(let j=0;j<30;j++)b(x-4.833+j/3,h,-37,.34,Math.max(.05,6*(1-Math.abs(j-14.5)/15)),10,c,'wall');
+   for(const s of [-1,1]){
+     b(x+s*2.64,h+1.41,-37,6.35,.18,11,i%2?'#9c4941':'#694339','roof');boxes.at(-1).rotZ=-s*.54;
+     for(const y of [1.73,h+1]){b(x+s*(y>h?1:2.65),y,-31.94,1.37,1.46,.14,ivory);b(x+s*(y>h?1:2.65),y,-31.85,1.22,1.32,.05,'#58636b','window');}
+     evergreen(x+s*6,-29.4,3.7,2.3);
+   }
+   for(let j=-3;j<=3;j++)b(x+j*1.52,.75,-27.9,1.42,1.32,1.42,'#607338','plant');
+ }
+ for(const x of [-40,-12,16,44]){
+   block(x,-25.72,.2,.21);b(x,4.27,-25.72,.2,8.54,.21,'#897f6c');b(x,8.12,-25.72,.12,.1,1.26,iron);
+   if(x<44)for(const dz of [-.5,0,.5])for(let i=0;i<8;i++){
+     const y=j=>8.21-.64*Math.sin(j*Math.PI/8);
+     b(x+1.75+i*3.5,(y(i)+y(i+1))/2,-25.72+dz,3.52,.021,.021,iron);boxes.at(-1).rotZ=Math.atan((y(i+1)-y(i))/3.5);
+   }
+ }
+
+ for(const side of [-1,1])for(let i=0;i<4;i++){
+   const x=side*(32+i*14),h=i%2?5:3.85;
+   for(let j=0;j<20;j++)b(x,h,-7.75+j*.5,9.98,6*(1-Math.abs(j-9.5)/10),.5,'#dfba91','wall');
+   b(x,h/2,-3,10,h,10,i%2?'#ecd6b6':'#dcad79','wall');
+   for(const k of [-1,1]){
+     b(x,h+1.43,-3+k*2.7,11,.17,6.48,i%2?'#70504a':'#ab4b39','roof');boxes.at(-1).rotX=k*.54;
+     for(const y of [1.32,3.8])if(y<h-.55)b(x+k*2.6,y,-8.05,1.9,1.4,.15,'#657787','window');
+     evergreen(x+5*k,-11,4.35,2.62);
+   }
+   for(let j=0;j<7;j++)b(x-6+j*2,.84,-13,2.25,1.65,1.78,'#597644','plant');
+ }
+ // Blue crossing sign with triangular field and pedestrian.
+ solid(5.35,1.33,-25.29,.067,2.66,.067,'#888582');
+ b(5.35,2.46,-25.29,.74,.74,.06,'#194e98');
+ for(let j=0;j<22;j++)b(5.35,2.19+j*.026,-25.252,.66-j*.029,.028,.018,ivory);
+ b(5.35,2.56,-25.23,.068,.07,.02,iron);
+ b(5.35,2.45,-25.23,.064,.16,.02,iron);
+ for(const s of [-1,1])for(const y of [2.32,2.45]){b(5.35+s*.054,y,-25.229,.028,.157,.021,iron);boxes.at(-1).rotZ=s*.77;}
+ block(0,-25.94,40,.12);
+ for(const s of [-1,1])block(s*19.7,-18.68,.17,14.8);
+ room('ulica','Przejście przed szkołą',0,-24.46,39.6,2);
+ room('zatoka','Chodnik i zatoka',0,-17.4,39.6,12.2);
+
 solid(0,.35,46.6,39.6,.7,.2,'#b2c4ac');
 b(0,-.027,44.1,36.8,.055,3.4,'#c8d0bc','floor');b(0,.005,44.1,35.9,.015,2.8,'#dfe0cd','floor');
 for(let x=-16;x<=16;x+=2.2)b(x,.014,44.1,.05,.01,2.75,'#b3c5b3','floor');
@@ -187,9 +303,9 @@ for(const [i,x] of [-9,-3,3,9].entries()){
 }
 room('ogrod-zaciszny','Ogród szkolny (fikcyjny)',0,44.25,39.2,4.5);
 point('ogrod-odpoczynek','rest','Ogród • odpoczynek',0,43.8,1.5,'Fikcyjna zielona strefa przerwy. Odpocznij lub obejdź budynek wirtualną alejką.');
-// Exterior art direction uses an invented blue and cream palette.
+// Warm plaster and recessed window panels.
 // This is a new, invented elevation; the openings and all collision footprints stay fictional and unchanged.
-const exterior={cream:'#e3edf0',inset:'#91b3c9',salmon:'#597fa2',base:'#8796aa',white:'#fbf7f0',frame:'#e9e9de',glass:'#a6bac0',roof:'#3e5b72',roofAlt:'#486b83',trim:'#54788e'};
+const exterior={cream:'#f3dbbb',inset:'#d99e83',salmon:'#bc866b',base:'#b99177',white:'#fbf7f0',frame:'#e9e9de',glass:'#a6bac0',roof:'#724c40',roofAlt:'#694937',trim:'#654336'};
 function exteriorWindow(x,y,w,h){
   b(x,y,-.134,w+.27,h+.27,.054,exterior.inset,'wall');
   b(x,y,-.178,w,h,.10,exterior.white,'window');
@@ -210,6 +326,21 @@ for(const side of [-1,1]){
   solid(side*2.35,1.54,-1.62,.16,3.1,.16,exterior.cream,'door');
 }
 b(0,3.27,-.82,5.24,.22,2.15,exterior.roof,'roof');b(0,3.40,-1.83,5.24,.16,.13,exterior.trim,'roof');b(0,3.61,0,27.7,.24,.47,exterior.cream,'roof');b(0,3.28,0,3.1,.73,.23,exterior.cream,'wall');
+
+// Recessed side doorway beneath the gable
+b(-8.52,1.52,-.34,2.94,3.04,.24,'#d5af8e','wall');
+b(-8.52,1.14,-.49,1.62,2.28,.13,'#523c33','door');
+for(const x of [-8.88,-8.16])b(x,1.54,-.58,.58,1.08,.06,'#544e49','window');
+b(-8.52,2.99,-1.23,3.54,.12,2.24,'#86594b','roof');
+for(const x of [-10.1,-6.94])solid(x,1.5,-2.19,.068,3,.068,'#897263','door');
+for(const x of [-8.59,-5.59,5.59,8.59])b(x,2,-.144,.78,1.6,.06,exterior.inset,'wall');
+for(const x of [-1.97,1.97])b(x,1.55,-.16,.71,3.09,.09,'#93654d','wall');
+b(-2.61,2.4,-.23,.69,.34,.06,'#ad3328');
+for(const x of [-12.9,12.9])b(x,1.9,-.24,.095,3.8,.1,'#67473c');
+for(const x of [-2.17,2.17]){
+ b(x,2.84,-1.7,.04,1.31,.04,'#71523e');boxes.at(-1).rotX=-.52;
+ for(let j=0;j<2;j++)b(x,3.04-j*.21,-1.91,.54,.212,.04,j?'#c32937':'#fffdf2');
+}
 plaque(0,3.45,-1.94,0,-1,5.22,.55,'SZKOŁA • JUTRZENKA',exterior.white,exterior.roof);plaque(-3.0,1.85,-.31,0,-1,1.35,.70,'SZKOŁA',exterior.trim,exterior.cream);
 point('wejscie','entrance','Wejdź do szkoły',0,-.88,1.95,'Przed Tobą przestronny hol. Za drzwiami zaczyna się Twój szkolny dzień.');
 room('dziedziniec','Dziedziniec',0,-5.65,39.6,11.3);room('hol','Aleja pracowni',0,21,5.7,42);
@@ -616,7 +747,7 @@ conversation('melania','Pani Melania','Wirtualna opiekunka klubu czytelnika',9.0
   ]);
 // The upper interior is a separate logical collision layer, rendered directly above the ground floor.
 // Attach a default level tag only after the entire original ground-floor scene has been built.
-const floors=[{id:0,label:'Parter',minX:-19.8,maxX:19.8,minZ:-11.4,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:42,y:3.9},{id:2,label:"Schody",minX:70.57,maxX:73.43,minZ:34,maxZ:40.95,y:0}];
+const floors=[{id:0,label:'Parter',minX:-19.8,maxX:19.8,minZ:-26,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:42,y:3.9},{id:2,label:"Schody",minX:70.57,maxX:73.43,minZ:34,maxZ:40.95,y:0}];
 const lists=[boxes,colliders,rooms,interactables,npcs,signs];const split=lists.map(list=>list.length);
 for(const list of lists)for(const e of list)e.floor=0;
 // Upper floor: original fictional plan. West/east wing and an open hall with large bright windows.
@@ -913,7 +1044,7 @@ cutRect(boxes,o=>o.floor===1&&o.kind==='floor'&&o.y<4.10,43-1.47,43+1.47,stair.e
 // walkable areas, access, stairwell and collision system are kept exactly as in v22.
 const fB=boxes.length,fS=signs.length;
 const splitWing=44.4,leftEdge=29.9,rightEdge=56.1,flatTop=8.42;
-const facadeCream='#dbe7db',facadePeach='#86a99c',roofGray='#484649',fasciaDark='#343336';
+const facadeCream='#f4dfbf',facadePeach='#d8a086',roofGray='#484649',fasciaDark='#343336';
 function outerPane(x,y,w,h,front){
  b(x,y,front,w+.22,h+.22,.06,facadePeach,'wall');
  b(x,y,front-.065,w,h,.10,exterior.white,'window');
@@ -924,8 +1055,8 @@ function outerPane(x,y,w,h,front){
 const rightMid=(splitWing+rightEdge)/2,rightW=rightEdge-splitWing;
 b(rightMid,(3.82+flatTop)/2,-.18,rightW,flatTop-3.82,.16,facadeCream,'wall');
 b(rightMid,4.14,-.28,rightW,.23,.09,facadePeach,'wall');
-for(const x of [46.0,49.0,52.0,55.0])outerPane(x,6.40,2.38,1.42,-.31);
-for(const x of [47.54,50.54,53.54])b(x,6.40,-.28,.43,1.64,.075,facadePeach,'wall');
+for(const x of [45.8,49.9,54])outerPane(x,6.04,2.34,2.08,-.31);
+for(const x of [47.85,51.95])b(x,6.04,-.28,1.58,2.1,.075,facadePeach,'wall');
 b(rightMid,flatTop+.06,UZ/2,rightW+.46,.22,UZ+.55,fasciaDark,'roof');
 b(rightMid,flatTop-.04,-.40,rightW+.50,.15,.23,roofGray,'roof');
 // Matching right exterior side trim above the original upper room ceiling.
@@ -935,7 +1066,7 @@ b(rightMid,7.99,UZ-.01,rightW,.87,.13,facadeCream,'wall');
 // v27: continuous metal roof sheets, folded coping and a projecting cross-gable.
 // Entirely invented decorative geometry. Roof art never registers a collider or a station.
 const leftW=splitWing-leftEdge,leftMid=(leftEdge+splitWing)/2;
-const metal={slate:'#52616a',deep:'#3e4c57',seam:'#657782',edge:'#424b50',
+const metal={slate:'#745248',deep:'#63453d',seam:'#856456',edge:'#50362e',
              lip:'#899497',soffit:'#a39079',shade:'#393f42',silk:'#788384'};
 function roofArt(part,x,y,z,w,h,d,clr,rx=0,rz=0){
  b(x,y,z,w,h,d,clr,'roof');
@@ -955,7 +1086,7 @@ for(let i=0;i<panelCount;i++){
  const x=leftEdge-.21+(i+.5)*(leftW+.42)/panelCount;
  // Broad tonal variation, only on the sheet top, kept subtle at courtyard distance.
  surface('pan',x,(leftW+.42)/panelCount-.024,.018,len-.055,.50,
-     ['#505d66','#58646c','#515f68','#53616b'][i%4],.085);
+     ['#67483c','#735347','#67493e','#705044'][i%4],.085);
 }
 for(let i=0;i<=panelCount;i++){
  const x=leftEdge-.21+i*(leftW+.42)/panelCount;
