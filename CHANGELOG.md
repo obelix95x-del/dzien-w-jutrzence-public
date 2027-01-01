@@ -138,3 +138,9 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Nine school-age studio groups from preschool through class VIII, with illustrative model counts, height-proportional fictional avatars and class name badges. The two established special pupils retain their original meshes and are marked class VIII.
 - Existing anonymous and invented walkers represent all nine groups; no new walkers, room layouts, collision, attendance, schedules or real pupil lists are added. Catalogue-only examples use one reusable gallery preview slot.
 - Fictional homeroom roles only for IV–VIII. No staff names or real grade-to-person assignments are used in these groups. The existing game, saved grades, playlist and multiplayer remain independent of the catalogue.
+
+## v54 · Laboratorium ruchu
+- W dzienniku ucznia znajdziesz trzy krótkie eksperymenty: zawracanie, siły w równowadze i zmianę siły między etapami. Przesuwasz czas, obserwujesz położenie wózka i odczytujesz prędkość ze znakiem. Trening nie wystawia ocen i nie zmienia zapisu.
+- Szybki test lekcyjny po błędzie pokazuje słownie wybraną i poprawną odpowiedź. Przy zmianie części pełnej lekcji można dalej pisać w notatkach bez utraty miejsca kursora.
+- W ćwiczeniach szachowych do przechodzenia między polami służą strzałki. Tab opuszcza planszę; Enter i spacja wybierają pole.
+- Niezmienione napisy na pasku gry nie są ponownie wstawiane do strony przy każdym odświeżeniu HUD.

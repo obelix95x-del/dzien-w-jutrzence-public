@@ -21,6 +21,7 @@ function open({host,dayNumber,exit}){
    <h2>Pan Ziółkowski</h2><p>15:00–16:00 · Czas gry</p>
    <div class="club-content"><div class="club-board" role="group" aria-label="Szachownica, białe na dole"></div>
    <div class="club-guide"><strong class="club-time"></strong><h3></h3><p class="club-task"></p>
+   <small id="club-keys">Strzałki: wybierz pole. Enter lub spacja: wykonaj ruch. Tab: opuść planszę.</small>
    <p class="club-response" role="status"></p><div class="club-buttons"></div></div></div></section>`;
   const get=sel=>host.querySelector(sel),board=get('.club-board'),feedback=get('.club-response');
   function action(text,fn){
@@ -29,6 +30,34 @@ function open({host,dayNumber,exit}){
   }
   const pos=item||lessons[2];
   let solved=!item;
+  board.setAttribute('aria-describedby','club-keys');
+  const files='abcdefgh';
+  let cursor=pos.from;
+  function setCursor(square,moveFocus){
+   if(solved)return;
+   const target=board.querySelector('[data-square="'+square+'"]');
+   if(!target)return;
+   const old=board.querySelector('[tabindex="0"]');
+   if(old&&old!==target)old.tabIndex=-1;
+   cursor=square;target.tabIndex=0;
+   if(moveFocus)target.focus({preventScroll:true});
+  }
+  board.addEventListener('focusin',ev=>{
+   if(ev.target.dataset.square)setCursor(ev.target.dataset.square,false);
+  });
+  board.addEventListener('keydown',ev=>{
+   const sq=ev.target.dataset.square;
+   if(!sq||solved||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+   let f=files.indexOf(sq[0]),r=Number(sq[1]);
+   switch(ev.key){
+    case 'ArrowLeft': f--;break; case 'ArrowRight': f++;break;
+    case 'ArrowUp': r++;break; case 'ArrowDown': r--;break;
+    case 'Home': f=0;break; case 'End': f=7;break;
+    default:return; // Native button activation and normal Tab order.
+   }
+   ev.preventDefault();ev.stopPropagation();
+   if(f>=0&&f<8&&r>=1&&r<=8)setCursor(files[f]+r,true);
+  });
   function paint(){
    board.replaceChildren();
    for(let rank=8;rank>0;rank--)for(let file=0;file<8;file++){
@@ -40,7 +69,7 @@ function open({host,dayNumber,exit}){
     b.setAttribute('aria-label',square+(piece?' · '+names[piece]+(white?' · białe':' · czarne'):''));
     if(piece){const span=document.createElement('span');span.textContent=piece;span.className=white?'white':'black';b.append(span);}
     if(!file)b.dataset.rank=rank;if(rank===1)b.dataset.file=square[0];
-    b.disabled=solved;
+    b.disabled=solved;b.tabIndex=!solved&&square===cursor?0:-1;
     b.onclick=()=>{
      if(solved)return;
      if(square!==pos.to){feedback.textContent=pos.hint;return;}
@@ -58,6 +87,10 @@ function open({host,dayNumber,exit}){
   action('Wróć do szkoły',exit).className='secondary';
   paint();
   host.closest('.paper-body')?.scrollTo(0,0);
+  // The host queues focus on its close button when opening the lesson modal.
+  // Run after it and don't steal focus if the workshop was already closed.
+  const entry=item?board.querySelector('[tabindex="0"]'):next;
+  requestAnimationFrame(()=>{if(entry?.isConnected&&entry.getClientRects().length)entry.focus({preventScroll:true});});
  }
  render();
 }

@@ -240,17 +240,18 @@ function showScreen(){
  $("touch-pad").hidden=!(canInput()&&isTouch);
  if(!running){$("interact-hint").hidden=true;const st=sim.getStats();$("continue-btn").hidden=!(st.completedCount||st.xp||sim.state.day>1||sim.state.period>0||sim.persistence==="saved");$("start-btn").hidden=!$("continue-btn").hidden;}
 }
+function setHUDText(el,value){if(el.textContent!==value)el.textContent=value;}
 function updateHUD(){
  if(!running)return;
  const s=sim.state,c=current();
  renderer.setDaylight?.(s.mode==="free"?"10:30":c?.time||"12:35");
  player.setTeachingSubject?.(s.mode==="school"&&phase()==="lesson"?c?.subject||null:null);
- $("day-label").textContent="Dzień "+s.day;
- $("floor-label").textContent=floorName();
- $("time-label").textContent=s.mode==="free"?"Swobodna gra":(c?.time||"Koniec lekcji");
- $("xp-label").textContent=(s.xp??0)+" XP";
- $("location-label").textContent=locationText();
- if(modal){$("interact-hint").hidden=true;return;}
+ setHUDText($("day-label"),"Dzień "+s.day);
+ setHUDText($("floor-label"),floorName());
+ setHUDText($("time-label"),s.mode==="free"?"Swobodna gra":(c?.time||"Koniec lekcji"));
+ setHUDText($("xp-label"),(s.xp??0)+" XP");
+ setHUDText($("location-label"),locationText());
+ if(modal){const hint=$("interact-hint");if(!hint.hidden)hint.hidden=true;return;}
  let goal=s.mode==="free"?"Odkrywaj szkołę i wybieraj lekcje":phase()==="break"?(c?.breakTitle||"Przerwa")+(c?.durationMinutes?" • "+c.durationMinutes+" min":"")+" — odpocznij lub przejdź dalej":phase()==="done"?"Dzień zakończony — zobacz dziennik":c?"Następna lekcja: "+label(c.subject):"Lekcje zakończone";
  const target=player.getFreeSeat?.()?null:selectedTarget||(s.mode==="school"&&phase()==="lesson"&&c?world.interactables.find(i=>i.kind==="lesson"&&i.subject===c.subject):null);
  player.setNavigationTarget?.(target);
@@ -260,14 +261,14 @@ function updateHUD(){
  if(route?.needsStairs){goal+=" • "+(route.via?.label||"Schody");if(player.getNear()?.id===route.via?.id){goal="E · "+route.via.label;}}
  if(next&&Number.isFinite(route.distance)){const dir=Math.atan2(next.x-player.camera.x,next.z-player.camera.z)-player.camera.yaw;const norm=Math.atan2(Math.sin(dir),Math.cos(dir));const marker=Math.abs(norm)<.5?"prosto":Math.abs(norm)>2.35?"zawróć":norm>0?"w prawo":"w lewo";goal+=" • "+Math.ceil(route.distance)+" m · "+marker;}
  else goal+=" • szukaj oznaczeń sali";}else goal="E · "+target.label;}
- $("goal-label").textContent=player.getFreeSeat?.()?"Siedzisz • E / F, aby wstać":goal;
+ setHUDText($("goal-label"),player.getFreeSeat?.()?"Siedzisz • E / F, aby wstać":goal);
  const near=canInput()?player.getNear():null;
  $("goal-label").closest(".goal-chip")?.classList.toggle("is-teacher",target?.kind==="teacher"||near?.kind==="teacher");
  $("interact-btn").classList.toggle("is-teacher",near?.kind==="teacher");
- $("interact-hint").hidden=!near;
+ const hint=$("interact-hint");if(hint.hidden!==!near)hint.hidden=!near;
  if(near){
- const btn=$("interact-btn"),nearLabel=near.label+(near.cohortLabel?" · "+near.cohortLabel:"");btn.textContent="E · "+nearLabel;
- btn.setAttribute("aria-label","Wejdź w interakcję: "+nearLabel);
+ const btn=$("interact-btn"),nearLabel=near.label+(near.cohortLabel?" · "+near.cohortLabel:"");setHUDText(btn,"E · "+nearLabel);
+ const prompt="Wejdź w interakcję: "+nearLabel;if(btn.getAttribute?.("aria-label")!==prompt)btn.setAttribute("aria-label",prompt);
  }
 }
 function releasePointer(){try{if(document.pointerLockElement)document.exitPointerLock();}catch{}}
@@ -303,6 +304,7 @@ function showMenu(){if(!running)return;activeLesson=null;quest=null;showModal("m
  const avg=stats.average!==null&&stats.average!==undefined?Number(stats.average).toFixed(2).replace(".",","):"—";
  m.innerHTML=`<div class="eyebrow">MÓJ DZIENNIK</div><nav id="journal-tabs" class="lesson-tabs" aria-label="Sekcje dziennika"></nav><h2>Dzień ${safe(s.day)} · ${safe(stats.dayName||"")} • ${s.mode==="free"?"Swobodna eksploracja":"Plan szkolny"}</h2><p class="inline-note">To fikcyjna symulacja szkolna. Oceny są wyłącznie w grze, bez konsekwencji dla prawdziwego dziennika.</p><div class="panel"><div class="action-row"><span class="pill">${safe(stats.xp??s.xp??0)} XP</span><span class="pill">Średnia ${safe(avg)}</span><span class="pill">Lekcje ${safe(stats.completedCount??0)}</span></div></div><h3>Dzisiejsze cele</h3><div class="daily-goals">${(sim.getDailyGoals?.()||[]).map(g=>`<div class="goal-row ${g.done?"good":""}"><span>${g.done?"✓":"○"}</span><div><strong>${safe(g.label)}</strong><small>${safe(g.description)}</small></div></div>`).join("")}</div><h3 id="journal-plan" tabindex="-1">Plan lekcji</h3><ol class="schedule-list">${schedule()}</ol><div class="action-row" id="day-actions"></div>${dayTimelineHTML()}<h3 id="journal-homework" tabindex="-1">Praca domowa</h3><div id="homework-list" class="homework-list"></div><h3 id="journal-review" tabindex="-1">Co warto powtórzyć?</h3><div id="review-list" class="study-review"></div>${subjectProgressHTML()}<h3>Ostatnie oceny</h3><ul class="schedule-list">${rows}</ul>${weekHTML}<h3>Osiągnięcia</h3><div class="action-row">${(stats.achievements||[]).map(a=>`<span class="pill" title="${safe(a.description)}">${a.earned?"★":"○"} ${safe(a.title)}</span>`).join("")}</div><h3 id="journal-options" tabindex="-1">Ustawienia i sterowanie</h3><p>WASD lub strzałki: ruch • mysz: rozglądanie • Shift: szybszy krok • Spacja: skok • E: interakcja • przytrzymaj G: prowadzenie do wybranej sali • Esc: menu. Pad: lewy drążek — ruch, prawy — kamera, A / X — interakcja, B / ○ — skok, LB / L1 — bieg, Y / △ — prowadzenie, Start — menu. Dotyk: przytrzymaj Prowadź, aby dojść do celu. Dwuklik w grę włącza sterowanie myszą, jeśli przeglądarka na to pozwala.</p><div class="action-row" id="prefs-actions"></div><div id="control-settings"></div><div id="graphics-settings"></div><div id="sound-settings"></div><p class="inline-note">Tryb grafiki: ${safe(renderer.mode||"3D")}. Zapis jest lokalny; kopia ułatwia przeniesienie go do innej przeglądarki. Układ sal jest fikcyjną wizją, nie mapą prawdziwego budynku.</p>${facultyDirectory()}${studentGroupDirectory()}`;
  const tabs=$("journal-tabs");
+ const labLink=button("Laboratorium ruchu",()=>{activeLesson=null;quest=null;showModal("lesson");gymWorkshop=window.SchoolMotionLab.mount($("lesson-content"),{onClose:()=>{showMenu();requestAnimationFrame(()=>document.querySelector("#journal-motion-lab")?.focus({preventScroll:true}));}});},"primary",tabs);labLink.id="journal-motion-lab";
  for(const [text,id] of [["Plan lekcji","journal-plan"],["Praca domowa","journal-homework"],["Powtórki","journal-review"],["Postępy","journal-subject-progress"],["Kadra","journal-faculty"],["Uczniowie","journal-student-groups"],["Ustawienia","journal-options"],["Sale i warsztaty","room-list"]])button(text,()=>{const el=$(id);if(el){el.scrollIntoView({block:"start",behavior:"auto"});if(el.hasAttribute("tabindex"))el.focus({preventScroll:true});}},"secondary",tabs);
  const staffSearch=$('staff-search');
  if(staffSearch){
@@ -453,9 +455,10 @@ function updateClassroomClock(){
 function renderClassroom(){
  const cs=classroomSession;if(!cs)return;const st=cs.clock.getState();cs.lastPhase=st.phase;if(st.done&&classroomTimer){clearInterval(classroomTimer);classroomTimer=null;chime("bell");}
  const {subject,lesson,data}=cs,el=$("lesson-content");
+ const priorNote=$("classroom-note");const caret=priorNote&&document.activeElement===priorNote?[priorNote.selectionStart,priorNote.selectionEnd,priorNote.selectionDirection,priorNote.scrollTop]:null;
  const phases=classPhases.map(([id,n,min],i)=>'<li class="classroom-phase '+(i<st.index?"done":i===st.index?"current":"")+'"'+(i===st.index?' aria-current="step"':'')+'><strong>'+safe(n)+'</strong><small>'+min+' min'+(i<st.index?" · zakończono":i===st.index?" · teraz":"")+'</small></li>').join("");
  el.innerHTML=`<div class="classroom-session"><div class="eyebrow">PEŁNA LEKCJA • ${safe(subject.label)}</div><h2>${safe(lesson.title)}</h2>${teacherAttribution(subject.id,cs.item?.teacherKey)}<div class="classroom-clock"><span class="classroom-time-caption">MINĘŁO W GRZE</span><strong id="classroom-time" aria-label="Minęło w grze">${fmtClassElapsed(st.positionMs)} / 45:00</strong><small id="classroom-phase-time">${st.done?"Zakończono":"Ta część w grze: "+fmtClassTime(st.phaseRemainingMs)}</small><small id="classroom-actual">Rzeczywiście: ${fmtClassElapsed(st.elapsedMs)} / ${fmtClassTime(st.totalMs/st.rate)}</small><small id="classroom-virtual">Pozostało w grze: ${fmtClassTime(st.remainingMs)}</small><progress id="classroom-progress" max="2700" value="${Math.max(0,2700-(st.remainingMs||0)/1000)}" aria-label="Postęp planu 45 minut"></progress></div><ol class="classroom-phase-list">${phases}</ol><p class="inline-note">${st.rate===1?"Tempo rzeczywiste: 45 min.":"Tempo ×"+st.rate+": 45 min w grze odpowiada "+(45/st.rate)+" min naprawdę."} Możesz przejść dalej lub zrobić pauzę. Zegar symulacji jest oddzielony od rzeczywistego czasu. Po zakończeniu możesz rozwiązać quiz we własnym tempie.</p><div id="classroom-body"></div><div class="classroom-notes"><label for="classroom-note">Moje notatki (w tej sesji)</label><textarea id="classroom-note" rows="4" placeholder="Zapisz wzór, przykład lub pytanie…"></textarea></div><div id="classroom-nav" class="classroom-nav action-row"></div></div>`;
- const notes=$("classroom-note");notes.value=cs.notes;notes.addEventListener("input",()=>cs.notes=notes.value);
+ const notes=$("classroom-note");notes.value=cs.notes;notes.addEventListener("input",()=>cs.notes=notes.value);if(caret){notes.focus({preventScroll:true});notes.setSelectionRange(Math.min(caret[0],notes.value.length),Math.min(caret[1],notes.value.length),caret[2]);notes.scrollTop=caret[3];}
  const host=$("classroom-body");
  const block=(title,body)=>{const a=document.createElement("section");a.className="teacher-board";const h=document.createElement("h3");h.textContent=title;const p=document.createElement("p");p.textContent=body;a.append(h,p);host.append(a);return a;};
  const list=(title,rows)=>{const a=document.createElement("section");a.className="panel";const h=document.createElement("h3");h.textContent=title;const ul=document.createElement("ul");for(const s of rows||[]){const li=document.createElement("li");li.textContent=s;ul.append(li);}a.append(h,ul);host.append(a);return a;};
@@ -482,8 +485,9 @@ function renderQuestion(){
  if(!q){finishLesson();return;}
  quest.answered=false;
  const el=$("lesson-content");
- el.innerHTML=`<div class="eyebrow">${safe(subject.label)} • ${activeLesson.homework?"PRACA DOMOWA":activeLesson.review?"POWTÓRKA":"ZADANIE"} ${quest.q+1}/${total}</div><h2>${safe(lesson.title)}</h2><div class="lesson-progress"><progress value="${quest.q+1}" max="${total}" aria-label="Numer zadania"></progress><span>${quest.q+1}/${total}</span></div><p class="panel" style="white-space:pre-line">${safe(q.prompt)}</p><div class="choices" id="answers"></div><p class="inline-note">Możesz nacisnąć A, B, C lub D na klawiaturze.</p><div id="feedback" aria-live="polite"></div><div class="action-row" id="answer-actions"></div>`;
+ el.innerHTML=`<div class="eyebrow">${safe(subject.label)} • ${activeLesson.homework?"PRACA DOMOWA":activeLesson.review?"POWTÓRKA":"ZADANIE"} ${quest.q+1}/${total}</div><h2>${safe(lesson.title)}</h2><div class="lesson-progress"><progress value="${quest.q+1}" max="${total}" aria-label="Numer zadania"></progress><span>${quest.q+1}/${total}</span></div><p class="panel" id="lesson-question-prompt" tabindex="-1" style="white-space:pre-line">${safe(q.prompt)}</p><div class="choices" id="answers"></div><p class="inline-note">Możesz nacisnąć A, B, C lub D na klawiaturze.</p><div id="feedback" aria-live="polite"></div><div class="action-row" id="answer-actions"></div>`;
  q.choices.forEach((value,i)=>button(String.fromCharCode(65+i)+". "+value,()=>chooseAnswer(i),"choice",$("answers")));
+ $("lesson-question-prompt").focus({preventScroll:true});
 }
 function chooseAnswer(i){
  if(!quest||quest.answered||quest.done||!$("answers"))return;quest.answered=true;
@@ -491,7 +495,7 @@ function chooseAnswer(i){
  if(yes)quest.correct++;
  chime(yes?"correct":"wrong");
  [...$("answers").children].forEach((b,j)=>{b.disabled=true;if(j===q.answer)b.classList.add("good");else if(j===i)b.classList.add("bad");});
- $("feedback").innerHTML=`<div class="panel ${yes?"good":"bad"}"><strong>${yes?"Dobrze!":"Nie tym razem."}</strong><p style="white-space:pre-line">${safe(q.why)}</p></div>`;
+ $("feedback").innerHTML=`<div class="panel ${yes?"good":"bad"}"><strong>${yes?"Dobrze!":"Nie tym razem."}</strong>${yes?"":'<p>Twój wybór: '+safe(String.fromCharCode(65+i)+". "+q.choices[i])+'</p><p>Poprawna odpowiedź: '+safe(String.fromCharCode(65+q.answer)+". "+q.choices[q.answer])+'</p>'}<p style="white-space:pre-line">${safe(q.why)}</p></div>`;
  button(quest.q+1===lesson.questions.length?"Zobacz wynik":"Następne zadanie",()=>{quest.q++;renderQuestion();},"primary",$("answer-actions")).focus({preventScroll:true});
 }
 function openHomework(task){
