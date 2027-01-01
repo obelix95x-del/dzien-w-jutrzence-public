@@ -12,3 +12,4 @@ The audio is synthesized from new fictional scripts; not an endorsement.
 Darkman and mc_speech medium use the rdh base, CC0.
 Model cards accompany these synthesized audio assets for documentation.
 See https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md
+V60 additions: generic, newly authored dialogue synthesized with Piper TTS 1.3.0 using the same three licensed voice models. No user microphone audio or transcripts were used.

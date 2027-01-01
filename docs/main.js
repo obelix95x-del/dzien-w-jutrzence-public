@@ -25,7 +25,7 @@ function facultyDirectory(){
  return '<section class="faculty-section" aria-label="Kadra szkoły"><h3 id="journal-faculty" tabindex="-1">Kadra i przedmioty</h3>'+(director?directorCard(director):'')+'<div id="teacher-shortcuts"  class="action-row"></div><p class="source-note">Nazwiska i zajęcia według <a href="'+safe(faculty.source)+'" target="_blank" rel="noopener noreferrer">wykazu PSP nr 3 w Rudniku nad Sanem</a>. Plan dnia i rozmowy są fikcyjne.</p><div class="faculty-grid">'+roles+'</div><details id="faculty-list"><summary>Pełny wykaz kadry ('+faculty.staff.length+')</summary><label class="staff-search">Szukaj w wykazie<input id="staff-search" type="search" placeholder="Nazwisko, przedmiot lub funkcja"></label><p id="staff-count" role="status"></p><div class="faculty-grid">'+people+'</div></details></section>';
 }
 const button=(txt,fn,classes="secondary",parent)=>{const b=document.createElement("button");b.type="button";b.className=classes;b.textContent=txt;b.addEventListener("click",fn);if(parent)parent.appendChild(b);return b;};
-let running=false,modal=null,activeLesson=null,quest=null,toastTimer,focusReturn=null,rendered=false,last=performance.now(),lastHUD=0,selectedTarget=null,gymWorkshop=null;
+let running=false,modal=null,activeLesson=null,quest=null,toastTimer,focusReturn=null,rendered=false,last=performance.now(),lastHUD=0,selectedTarget=null,gymWorkshop=null,voiceDialogue=null;
 let classroomSession=null, classroomTimer=null;
 // Only choose a conservative first-run default; an explicit preference always wins.
 const qualityNames={eco:"Eco · słabszy komputer",balanced:"Zrównoważona",high:"Wysoka jakość"};
@@ -90,6 +90,7 @@ function hideNPCCaption(){const el=$("npc-caption");if(el)el.hidden=true;}
 function speakNPC(text,actor,priority="direct",onEnd,force=false){
  if(partyEventSpeaking()||(!force&&!npcVoices&&priority!=="narration"))return false;
  if(muted||soundVolume===0||voiceVolume===0||document.hidden)return false;
+ if(voiceDialogue?.listening)voiceDialogue.cancel();
  if(priority==="direct")npcVoice?.stop?.("direct");else if(priority==="narration")npcVoice?.stop?.("narration");
  return npcVoice?.say?.({text,actor:actor||narratorActor,priority,volume:1,onEnd})||false;
 }
@@ -276,7 +277,13 @@ function updateHUD(){
  }
 }
 function releasePointer(){try{if(document.pointerLockElement)document.exitPointerLock();}catch{}}
-function disposeWorkshop(){gymWorkshop?.destroy();gymWorkshop=null;}
+function disposeWorkshop(){gymWorkshop?.destroy();gymWorkshop=null;voiceDialogue?.destroy?.();voiceDialogue=null;}
+function mountFreeConversation(host,actor){
+ if(!host||!window.SchoolFreeDialogue?.mount)return;
+ voiceDialogue?.destroy?.();
+ const id=String(actor?.id||"fictional-adult"),kind=id==="teacher-alfa"||actor?.kind==="director"?"director":actor?.kind==="teacher"?"teacher":actor?.kind==="student"?"student":"adult";
+ voiceDialogue=window.SchoolFreeDialogue.mount(host,{actor:{id,kind},prepare:stopNPCSpeech,speak:(text,speaker,onEnd,force)=>speakNPC(text,speaker,"direct",onEnd,force===true)});
+}
 function showModal(which){if(!running)return;stopNPCSpeech();disposeClassroom();disposeWorkshop();clearTimeout(toastTimer);$("toast").hidden=true;player.clearInput?.();releasePointer();focusReturn=document.activeElement;modal=which;$("lesson-modal").hidden=which!=="lesson";$("menu-modal").hidden=which!=="menu";$("interact-hint").hidden=true;showScreen();requestAnimationFrame(()=>$(which==="lesson"?"close-lesson":"close-menu")?.focus({preventScroll:true}));}
 function closeModal(){if(!modal)return;stopNPCSpeech();disposeClassroom();disposeWorkshop();player.clearInput?.();modal=null;$("lesson-modal").hidden=true;$("menu-modal").hidden=true;activeLesson=null;quest=null;showScreen();updateHUD();canvas.focus({preventScroll:true});}
 function go(mode){activateSound();running=true;sim.setMode(mode);showScreen();canvas.focus({preventScroll:true});updateHUD();toast(mode==="free"?"Swobodna eksploracja. Wybierz zajęcia w dowolnej sali.":phase()==="break"?"Witaj ponownie, Gracz! Trwa przerwa.":phase()==="done"?"Dzień zakończony. Możesz rozpocząć kolejny w dzienniku.":"Witaj, Gracz! Kieruj się na kolejną lekcję.");chime("bell");}
@@ -570,7 +577,8 @@ function openPractical(item){
 function openCanteen(){
  const speaker={id:"canteen-worker",kind:"adult"};
  activeLesson=null;quest=null;showModal("lesson");speakNPC("Proszę, wybierz posiłek.",speaker);
- const host=$("lesson-content");host.innerHTML='<div class="eyebrow">STOŁÓWKA • PRZERWA</div><h2>Pan Marek – wydawanie posiłków</h2><p>Fikcyjny pracownik stołówki: Dzień dobry! Co dziś zjesz?</p><div class="panel" id="meal-feedback" role="status">Wybierz posiłek.</div><div class="choices" id="meal-options"></div><div class="action-row" id="meal-actions"></div>';
+ const host=$("lesson-content");host.innerHTML='<div class="eyebrow">STOŁÓWKA • PRZERWA</div><h2>Pan Marek – wydawanie posiłków</h2><p>Fikcyjny pracownik stołówki: Dzień dobry! Co dziś zjesz?</p><div id="canteen-voice-dialogue"></div><div class="panel" id="meal-feedback" role="status">Wybierz posiłek.</div><div class="choices" id="meal-options"></div><div class="action-row" id="meal-actions"></div>';
+ mountFreeConversation($("canteen-voice-dialogue"),speaker);
  const meals=["Zupa pomidorowa","Kanapka i jabłko","Makaron z warzywami","Woda i owoc"];
  const feedback=$("meal-feedback"),opts=$("meal-options"),actions=$("meal-actions");
  let selected=null;
@@ -581,7 +589,7 @@ function openCanteen(){
 function openDialogue(item){
   activeLesson=null;quest=null;showModal("lesson");
   const hasDialogue=Array.isArray(item.dialogue)&&item.dialogue.length, note=item.dialogueNote||(!hasDialogue?item.description:null);
-  const host=$("lesson-content");host.innerHTML=`<div class="eyebrow">ŻYCIE SZKOLNE • ROZMOWA</div><h2>${safe(item.label)}</h2><p class="inline-note">${safe(item.role||"Fikcyjna postać szkolna")}${item.cohortLabel?" · "+safe(item.cohortLabel)+" (fikcyjna grupa)":""}</p>${note?`<p class="inline-note" id="dialogue-note">${safe(note)}</p>`:""}<div class="dialogue-card panel" id="dialogue-lines"></div><div id="dialogue-choices" class="dialogue-choices choices"></div><div class="action-row" id="dialogue-controls"></div>`;
+  const host=$("lesson-content");host.innerHTML=`<div class="eyebrow">ŻYCIE SZKOLNE • ROZMOWA</div><h2>${safe(item.label)}</h2><p class="inline-note">${safe(item.role||"Fikcyjna postać szkolna")}${item.cohortLabel?" · "+safe(item.cohortLabel)+" (fikcyjna grupa)":""}</p>${note?`<p class="inline-note" id="dialogue-note">${safe(note)}</p>`:""}<div class="dialogue-card panel" id="dialogue-lines"></div><div id="actor-voice-dialogue"></div><div id="dialogue-choices" class="dialogue-choices choices"></div><div class="action-row" id="dialogue-controls"></div>`;
   const lines=hasDialogue?item.dialogue:[{line:"Dzień dobry!"}];
   let step=0,credited=false;
   function credit(){if(!credited){credited=true;const c=sim.markActivity("npc",item.id);updateHUD();if(c?.newlyCompleted&&c.xpEarned>0)toast("Rozmowa: +"+c.xpEarned+" XP.");}}
@@ -591,7 +599,7 @@ function openDialogue(item){
     else {forward();}
   }
   function forward(){controls.replaceChildren();button("Powtórz głos",()=>speakNPC(lastSpoken,actor,"direct",undefined,true),"secondary",controls);if(step+1<lines.length)button("Dalej",()=>{credit();step++;next()},"primary",controls);else button("Zakończ rozmowę",()=>{credit();closeModal()},"primary",controls);button("Wróć",closeModal,"secondary",controls);}
-  next();
+  next();mountFreeConversation($("actor-voice-dialogue"),actor);
 }
 function mountTeacherHelp(host,subjectId,{credit=true,actor=null}={}){
  if(!host)return;host.replaceChildren();
@@ -614,14 +622,14 @@ function openTeacher(item){
  const confirmed=faculty?.staff.find(p=>p.name===name);
  const subjects=(item.subjects||confirmed?.subjects||[]).filter(id=>subj(id));
  activeLesson=null;quest=null;showModal("lesson");
- const el=$("lesson-content");el.innerHTML=`<div class="eyebrow">KADRA SZKOŁY</div><div class="teacher-profile"><div class="teacher-avatar-icon" aria-hidden="true"><svg viewBox="0 0 72 72" width="56" height="56"><circle cx="36" cy="24" r="13" fill="#d2a889"/><path d="M12 63c0-15 9-24 24-24s24 9 24 24" fill="#446b67"/><path d="m28 40 8 10 8-10" fill="#f3e7d4" stroke="#f3e7d4" stroke-width="2"/><rect x="43" y="46" width="19" height="14" rx="3" fill="#e0c493" stroke="#6b5843"/><path d="m46 50 12 0m-12 4 9 0" stroke="#6b5843" stroke-width="1.2"/></svg></div><div><h2>${safe(name)}</h2><p class="teacher-symbolic-label">Symboliczny awatar nauczyciela</p><p class="faculty-role">${safe(confirmed?.role||subjects.map(label).join(", "))}</p></div></div><p class="source-note">Wypowiedzi i plan zajęć stworzono na potrzeby gry.</p><div id="teacher-status" class="teacher-status panel"></div><h3>Wybierz przedmiot</h3><div id="teacher-subjects" class="teacher-subjects action-row"></div><div id="teacher-choice"></div><div class="action-row" id="teacher-exit"></div>`;
+ const el=$("lesson-content");el.innerHTML=`<div class="eyebrow">KADRA SZKOŁY</div><div class="teacher-profile"><div class="teacher-avatar-icon" aria-hidden="true"><svg viewBox="0 0 72 72" width="56" height="56"><circle cx="36" cy="24" r="13" fill="#d2a889"/><path d="M12 63c0-15 9-24 24-24s24 9 24 24" fill="#446b67"/><path d="m28 40 8 10 8-10" fill="#f3e7d4" stroke="#f3e7d4" stroke-width="2"/><rect x="43" y="46" width="19" height="14" rx="3" fill="#e0c493" stroke="#6b5843"/><path d="m46 50 12 0m-12 4 9 0" stroke="#6b5843" stroke-width="1.2"/></svg></div><div><h2>${safe(name)}</h2><p class="teacher-symbolic-label">Symboliczny awatar nauczyciela</p><p class="faculty-role">${safe(confirmed?.role||subjects.map(label).join(", "))}</p></div></div><p class="source-note">Wypowiedzi i plan zajęć stworzono na potrzeby gry.</p><div id="teacher-status" class="teacher-status panel"></div><div id="teacher-voice-dialogue"></div><h3>Wybierz przedmiot</h3><div id="teacher-subjects" class="teacher-subjects action-row"></div><div id="teacher-choice"></div><div class="action-row" id="teacher-exit"></div>`;
  if(confirmed?.routeKey==='alfa'){
   el.querySelector('.teacher-profile').outerHTML=directorCard(confirmed);
  }
  const st=sim.getTeacherActivity?.(subjects);
  $("teacher-status").textContent=st?.label||"Wirtualny nauczyciel jest dostępny w grze do nauki i pytań.";
  const tabs=$("teacher-subjects"),choice=$("teacher-choice"),actor=actorFor(item,"teacher");
- speakNPC(greetActor(actor,"classroom"),actor);
+ speakNPC(greetActor(actor,"classroom"),actor);mountFreeConversation($("teacher-voice-dialogue"),actor);
  function select(id,read=false){
   const sub=subj(id);if(!sub)return;for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.dataset.subject===id));
   choice.replaceChildren();const h=document.createElement("h3");h.textContent=sub.label;choice.append(h);
@@ -664,7 +672,8 @@ function directorCard(head){
 function openDirector(){
  activeLesson=null;quest=null;showModal("lesson");
  const head=faculty?.staff.find(t=>t.role.startsWith("Dyrektor"));
- $("lesson-content").innerHTML=`<div class="eyebrow">SZKOŁA • DYREKCJA</div>${directorCard(head)}<div class="panel"><h3>Sprawy szkolne w symulatorze</h3><p>Tu możesz sprawdzić swój plan, postępy i nauczycieli. Wszystkie oceny dotyczą gry.</p><p>Witaj w fikcyjnej społeczności szkolnej.</p></div><div class="action-row" id="director-actions"></div>`;
+ $("lesson-content").innerHTML=`<div class="eyebrow">SZKOŁA • DYREKCJA</div>${directorCard(head)}<div class="panel"><h3>Sprawy szkolne w symulatorze</h3><p>Tu możesz sprawdzić swój plan, postępy i nauczycieli. Wszystkie oceny dotyczą gry.</p><p>Witaj w fikcyjnej społeczności szkolnej.</p></div><div id="director-voice-dialogue"></div><div class="action-row" id="director-actions"></div>`;
+ mountFreeConversation($("director-voice-dialogue"),{id:"teacher-alfa",kind:"director"});
  const actions=$("director-actions");button("Otwórz dziennik",showMenu,"primary",actions);button("Zobacz kadrę",()=>{showMenu();$("journal-faculty")?.scrollIntoView({block:"start"});$("journal-faculty")?.focus({preventScroll:true});},"secondary",actions);button("Wróć na korytarz",closeModal,"secondary",actions);
 }
 function openBreakGame(){
@@ -700,7 +709,9 @@ function openStaffRoom(){
 }
 function openChessClub(){
  showModal('lesson');
- window.SchoolChessClub.open({host:$('lesson-content'),dayNumber:sim.state.day,exit:closeModal,motionAllowed:()=>!player.getReducedMotion?.().effective,onMate:()=>{chime('correct');speakNPC('Szachmat!',narratorActor,'direct');}});
+ $('lesson-content').innerHTML='<div id="chess-workshop"></div><div id="chess-coach-dialogue"></div>';
+ window.SchoolChessClub.open({host:$('chess-workshop'),dayNumber:sim.state.day,exit:closeModal,motionAllowed:()=>!player.getReducedMotion?.().effective,onMate:()=>{chime('correct');speakNPC('Szachmat!',narratorActor,'direct');}});
+ mountFreeConversation($('chess-coach-dialogue'),{id:'chess-coach',kind:'adult'});
 }
 function interact(item){
  if(!canInput()||!item)return;
@@ -977,5 +988,5 @@ function loop(now){
  requestAnimationFrame(loop);
 }
 showScreen();renderer.resize();requestAnimationFrame(loop);
-window.SchoolGame={world,lessons,sim,player,renderer,debug:{openLesson,beginQuiz,chooseAnswer,finishLesson,showMenu,closeModal,openHomework,openPractical},get running(){return running},get modal(){return modal}};
+window.SchoolGame={world,lessons,sim,player,renderer,debug:{openLesson,beginQuiz,chooseAnswer,finishLesson,showMenu,closeModal,openHomework,openPractical,openDialogue,openTeacher},get running(){return running},get modal(){return modal}};
 })();

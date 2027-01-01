@@ -1,0 +1,88 @@
+/* A compact, accessible composer. Microphone state is explicit, never decorative. */
+.voice-dialogue{
+ --vd-ink:#223e35;--vd-muted:#485e54;--vd-paper:#fffdf5;--vd-sage:#e9efdf;
+ --vd-line:#a6b69e;--vd-primary:#225649;--vd-focus:#075a90;
+ display:grid;gap:10px;min-width:0;margin:14px 0;
+ padding:14px;background:#f4f6eb;border:1px solid var(--vd-line);border-radius:13px;
+ color:var(--vd-ink);
+}
+.voice-dialogue :is(h2,h3,p,label){margin:0;max-width:none;overflow-wrap:anywhere}
+.voice-dialogue :is(h2,h3){font-size:1.04rem;line-height:1.28;color:var(--vd-ink)}
+.voice-dialogue .vd-intro{font-size:.91rem;line-height:1.42;color:var(--vd-muted)}
+.voice-dialogue .vd-privacy{
+ margin:0;padding:8px 9px;border-radius:7px;background:#fff9e8;
+ color:#574928;border:1px solid #d5c695;font-size:.81rem;line-height:1.45;
+ overflow-wrap:anywhere;
+}
+.voice-dialogue form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.voice-dialogue form label{display:block;color:var(--vd-ink);font-weight:700;font-size:.9rem}
+.voice-dialogue :is(input[type="text"],textarea){
+ width:100%;min-width:0;max-width:100%;min-height:44px;
+ font-size:16px;line-height:1.35;color:#243b33;background:white;
+ border:1px solid #7d978a;border-radius:8px;padding:10px 11px;
+}
+.voice-dialogue textarea{min-height:72px;resize:vertical}
+.voice-dialogue :is(input[type="text"],textarea)::placeholder{color:#5d6e65;opacity:1}
+.voice-dialogue .vd-controls{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));
+ gap:8px;align-items:stretch;min-width:0;
+}
+.voice-dialogue :is(button,.primary,.secondary){
+ min-height:44px;min-width:0;max-width:100%;padding:9px 11px;
+ color:var(--vd-ink);background:var(--vd-paper);border:1px solid #849e90;
+ border-radius:9px;white-space:normal;overflow-wrap:anywhere;font-weight:690;
+ line-height:1.3;touch-action:manipulation;box-shadow:none;text-shadow:none;
+}
+.voice-dialogue :is(button,.primary,.secondary):hover:enabled{background:#e8f0df;border-color:#487863}
+.voice-dialogue .primary{color:white;background:var(--vd-primary);border-color:#225649}
+.voice-dialogue .primary:hover:enabled{color:white;background:#194536}
+.voice-dialogue button:disabled,.voice-dialogue [aria-disabled="true"]{
+ opacity:1;color:#58635f;background:#e6e9e3;border-color:#a6b0a7;cursor:default;
+}
+.voice-dialogue button[data-listening="true"],.voice-dialogue [data-listening="true"] button[aria-pressed="true"]{
+ color:#fff;background:#873936;border:2px solid #6f2d2b;font-weight:800;
+}
+.voice-dialogue button[data-listening="true"]::before,.voice-dialogue [data-listening="true"] button[aria-pressed="true"]::before{
+ content:"●";display:inline-block;margin-inline-end:7px;color:#ffe4d7;font-size:.8em;
+}
+.voice-dialogue button[data-listening="true"]:hover:enabled{color:#fff;background:#7a2c2a;border-color:#6f2d2b}
+.voice-dialogue :is(button,input,textarea,[tabindex]):focus-visible{outline:3px solid var(--vd-focus);outline-offset:3px}
+.voice-dialogue .vd-status{
+ display:block;min-height:2.5em;padding:8px 10px;border-radius:8px;
+ border:1px solid #abc1aa;background:var(--vd-sage);
+ color:#334b39;font-size:.85rem;line-height:1.42;font-weight:650;
+ overflow-wrap:anywhere;
+}
+.voice-dialogue .vd-status:empty{display:none}
+.voice-dialogue [data-listening="true"] .vd-status,.voice-dialogue .vd-status[data-listening="true"]{
+ border-color:#c59187;background:#fff0eb;color:#713630;
+}
+.voice-dialogue .vd-response{
+ background:#e2eef2;border:1px solid #9db8c1;border-left:4px solid #517b88;
+ color:#244c5b;border-radius:0 10px 10px 0;padding:11px 12px;
+ line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;
+}
+.voice-dialogue .vd-response:empty{display:none}
+.voice-dialogue .vd-kicker{display:block;color:#365b66;font-size:.72rem;font-weight:800;letter-spacing:.065em;margin-bottom:5px}
+.voice-dialogue .vd-response .vd-controls{margin-top:8px}
+.voice-dialogue .vd-transcript{
+ background:#fffdf5;color:var(--vd-ink);border:1px solid #c1ccbb;
+ border-radius:8px;padding:9px 11px;white-space:pre-wrap;overflow-wrap:anywhere;
+ font-size:.91rem;line-height:1.5;
+}
+.voice-dialogue .vd-transcript:empty{display:none}
+.voice-dialogue [hidden]{display:none!important}
+@media(max-width:500px){
+ .voice-dialogue{padding:10px;gap:8px}
+ .voice-dialogue .vd-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .voice-dialogue :is(button,.primary,.secondary){padding:8px 6px;font-size:.9rem}
+ .voice-dialogue .vd-status,.voice-dialogue .vd-privacy{font-size:.8rem;padding:8px}
+ .voice-dialogue :is(input[type=text],textarea){font-size:16px}
+}
+@media(max-width:350px){.voice-dialogue .vd-controls>*:only-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.voice-dialogue *, .voice-dialogue *::before,.voice-dialogue *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){
+ .voice-dialogue :is(button,input,textarea,.vd-response,.vd-privacy,.vd-status,.vd-transcript){background:Canvas;color:CanvasText;border:1px solid ButtonText}
+ .voice-dialogue button[data-listening="true"]{border:3px solid Highlight}
+ .voice-dialogue :is(button,input,textarea,[tabindex]):focus-visible{outline:3px solid Highlight}
+}

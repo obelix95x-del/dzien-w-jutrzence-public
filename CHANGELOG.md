@@ -156,3 +156,9 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Dziennik → Pracownia przedmiotów. Osobna rysunkowa mata z książką, piankową piłką i rośliną dekoracyjną. Widoczne dłonie, podniesienie, przesunięcie, odłożenie i delikatne animowane podrzucenie ku środkowi maty; lekkie odbicia piłki.
 - Działa klawiaturą, myszą, dotykiem i przyciskami ekranowymi. Reset i powrót do dziennika bez zmiany zapisu, oceny lub XP. Animacja ma stałe kroki czasowe i respektuje ograniczenie ruchu.
 - Wyłącznie samodzielna demonstracja wizualna: nie połączono przedmiotów z budynkiem, postaciami, wyposażeniem ani fizyką szkoły. Nic się nie uszkadza.
+
+## v60 · Rozmowa własnymi słowami
+- Podczas rozmowy z postacią można wpisać własne pytanie albo celowo uruchomić mikrofon na jedną krótką wypowiedź. Rozpoznany tekst można poprawić i zapytać ponownie. Gra nie słucha w tle i nie przechowuje treści. Przeglądarka może użyć swojego dostawcy rozpoznawania; dostęp do mikrofonu nie jest potrzebny do rozmowy pisanej.
+- Lokalne reguły rozpoznają różne sformułowania, pozdrowienia, role, fikcyjne pseudonimy, samopoczucie, codzienne tematy, naukę i proste pytania uzupełniające. Postacie mają odmienne stabilne style i kilka wariantów. Gdy zabraknie odpowiedzi, proszą o wyjaśnienie zamiast wymyślać informacje. Nie jest to zewnętrzny chatbot ani nieograniczona sztuczna inteligencja.
+- 131 przygotowanych odpowiedzi ma wszystkie trzy dotychczasowe ogólne głosy syntetyczne. Dodano 318 nowych nagrań z oryginalnego tekstu (lokalny Piper, bez nagrań użytkownika), wraz z napisami. Wyciszenie oraz ustawienia głosu nadal obowiązują; gdy rozpoznawanie mowy jest niedostępne, można pisać.
+- Zamykanie, zmiana okna i ukrycie karty kończą nasłuchiwanie; spóźniona odpowiedź nie trafia do kolejnej rozmowy. Bez wpływu na zapis, ocenę i położenie gracza.
