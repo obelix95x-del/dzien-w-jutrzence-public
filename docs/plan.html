@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#163e39">
+<title>Plan szkoły • Jutrzenka</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="plan.css?v=61">
+<script defer src="renderer.js?v=58"></script>
+<script defer src="plan-model.js?v=61"></script>
+<script defer src="plan.js?v=61"></script>
+</head>
+<body>
+<header>
+ <a href="./" title="Strona główna gry" class="brand"><svg viewBox="0 0 32 32" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9 16 2l13 7v15l-13 6-13-6ZM3 9l13 7 13-7M16 16v14M9 6l14 7v6M9 12v6l7 4 7-3"/></svg><span>Jutrzenka<small>Plan szkoły</small></span></a>
+ <div id="save" role="status"></div>
+ <div class="actions">
+  <button id="help" class="subtle" aria-label="Jak korzystać z edytora?" title="Instrukcja" data-icon="help"></button>
+  <button id="load" class="subtle" data-icon="up">Wczytaj</button><input hidden type="file" id="file" accept=".json,application/json">
+  <button id="walk" data-icon="cube">Spacer 3D</button>
+  <button id="download" data-icon="down" class="accent">Pobierz plan</button>
+ </div>
+</header>
+<main>
+ <section class="work">
+  <div class="toolbar">
+   <nav id="floors" aria-label="Kondygnacja"><button data-floor="0">Parter</button><button data-floor="1">Piętro</button></nav>
+   <div id="tools" role="group" aria-label="Narzędzia"></div>
+   <div class="history"><button id="undo" data-icon="undo" aria-label="Cofnij" title="Cofnij (Ctrl + Z)"></button><button id="redo" data-icon="redo" aria-label="Ponów" title="Ponów (Ctrl + Y)"></button></div>
+  </div>
+  <div id="paper">
+   <svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="Rzut szkoły, ulica po lewej" tabindex="0"></svg>
+   <div id="corner"><b id="level"></b><span id="spec"></span></div>
+   <div id="zoom"><button id="less" aria-label="Oddal">−</button><button id="fit" title="Dopasuj cały plan"></button><button id="more" aria-label="Przybliż">+</button></div>
+   <div id="notice" role="status" hidden></div>
+  </div>
+  <footer><span id="hint"></span><span id="grid">Siatka 0,5 m</span></footer>
+ </section>
+ <aside>
+  <div class="row heading"><h1 id="title">Mój plan</h1><button id="new" data-icon="plus">Nowy</button></div>
+  <div id="inspector"></div>
+  <section class="notes"><label for="notes">Uwagi do całej szkoły</label><textarea id="notes" rows="3" maxlength="4000" placeholder="Co jest inaczej? Które wymiary są przybliżone?"></textarea></section>
+  <div class="share"><b>Jak przekazać mi układ?</b><p>Kliknij „Pobierz plan” i dołącz plik JSON do rozmowy. Zawiera oba piętra i uwagi. Nic nie jest wysyłane automatycznie.</p></div>
+  <button id="example">Wczytaj przykład</button>
+ </aside>
+</main>
+<dialog id="guide"><form method="dialog"><button class="close" aria-label="Zamknij instrukcję">×</button></form>
+ <h2>Od wejścia do ostatniej sali</h2>
+ <p>Ulica jest po lewej, a hala po prawej. Obrys odpowiada bryle z gry. Wymiary są orientacyjne. Przykład możesz edytować lub wybrać „Nowy”, aby zacząć od pustego obrysu.</p>
+ <ol>
+  <li>Wybierz kondygnację, potem <b>Salę</b> lub <b>Korytarz</b>. Przeciągnij po planie. W panelu wpisz nazwę i opis.</li>
+  <li>W trybie <b>Wybierz</b> przeciągaj pomieszczenia i narożniki. Pomieszczenia mogą się stykać, ale nie mogą na siebie nachodzić. Z kilku stykających się korytarzy zbudujesz zakręt.</li>
+  <li>Wybierz <b>Drzwi</b> i kliknij ścianę pomieszczenia. Drzwi w ścianie wspólnej łączą obie strony. Kliknij ponownie w trybie wyboru, by usunąć otwór.</li>
+  <li><b>Schody</b> zaznacz we wspólnej części pięter. W spacerze stań na nich i użyj przycisku zmiany piętra. <b>Notatką</b> oznaczysz dowolny szczegół.</li>
+  <li>Rolką lub przyciskami zmienisz skalę. Do przesuwania widoku użyj dłoni. Wciśnij Esc, żeby wrócić do wyboru. Ctrl + Z cofa zmianę.</li>
+ </ol>
+ <p><b>Spacer 3D</b> zaczynasz w zaznaczonym miejscu lub przy wejściu. To podgląd układu ścian, bez mebli i postaci. Szkic nie zmienia jeszcze głównej gry.</p>
+ <p>Projekt zapisuje się tylko w tej przeglądarce. Zachowaj kopię na dysku. W pliku wystarczą nazwy i funkcje pomieszczeń, bez danych osobowych.</p>
+</dialog>
+<dialog id="tour">
+ <canvas id="view" tabindex="0"></canvas>
+ <div class="tourbar"><strong id="where"></strong><button id="stairs">Zmień piętro</button><button id="end">Wróć do planu</button></div>
+ <div id="keys">WASD lub strzałki · Przeciągnij widok, aby się rozejrzeć · Esc kończy spacer</div>
+ <div id="pad"><button data-key="ArrowLeft" aria-label="Obrót w lewo">↶</button><button data-key="ArrowUp" aria-label="Naprzód">↑</button><button data-key="ArrowDown" aria-label="Wstecz">↓</button><button data-key="ArrowRight" aria-label="Obrót w prawo">↷</button></div>
+</dialog>
+</body></html>

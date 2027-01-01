@@ -379,7 +379,7 @@ function showMenu(){if(!running)return;activeLesson=null;quest=null;showModal("m
 
  soundPanel($("sound-settings"));
  button(autoAdvance?"Wyłącz pomoc w dojściu":"Włącz pomoc w dojściu",()=>{autoAdvance=!autoAdvance;prefs();showMenu();},"secondary",prefsActions);
- button("Zobacz budynek",showFacade,"secondary",prefsActions);button("Szkoła z góry",openAerial,"secondary",prefsActions);
+ button("Zobacz budynek",showFacade,"secondary",prefsActions);button("Szkoła z góry",openAerial,"secondary",prefsActions);button("Plan wnętrz",openPlan,"secondary",prefsActions);
  for(const [label,x,z,yaw,pitch] of [["Wiata rowerowa",-25,-17,0,.03],["Bok szkoły",22,-7,-.43,.14],["Dziedziniec przy hali",-17.4,22,0,.12],["Za halą",0,101,Math.PI,.16]])
    button(label,()=>showExterior(x,z,yaw,pitch,label),"secondary",prefsActions);
  button("Ekran pełny",()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>toast("Tryb pełnego ekranu niedostępny."));else document.exitFullscreen?.();},"secondary",prefsActions);
@@ -904,6 +904,11 @@ function openAerial(){
  document.body.append(pane);exit.focus();paint();
 }
 $("aerial-btn").addEventListener("click",openAerial);
+function openPlan(){
+ const standalone=location.protocol==="file:"&&!location.pathname.endsWith("/index.html");
+ window.open(standalone?"https://obelix95x-del.github.io/dzien-w-jutrzence-public/plan.html":"./plan.html","_blank","noopener");
+}
+$("plan-btn").addEventListener("click",openPlan);
 
 $("facade-btn").addEventListener("click",showFacade);
 $("continue-btn").addEventListener("click",()=>go(sim.state.mode||"school"));
