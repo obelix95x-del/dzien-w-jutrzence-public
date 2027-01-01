@@ -2,7 +2,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const src=fs.readFileSync(path.join(__dirname,'../docs/chess-club.js'),'utf8'),raf=[];
-let active=null,exited=0;
+let active=null,exited=0,mates=0;
 class E{
  constructor(){this.children=[];this.attrs={};this.dataset={};this.events={};this.isConnected=true;}
  setAttribute(k,v){this.attrs[k]=v;}
@@ -20,7 +20,7 @@ Object.defineProperty(host,'innerHTML',{set(){if(map)Object.values(map).forEach(
 host.querySelector=s=>map[s];host.closest=()=>null;
 const context={window:{},document:{createElement:()=>new E()},requestAnimationFrame:cb=>raf.push(cb)};
 vm.runInNewContext(src,context);const flush=()=>{while(raf.length)raf.shift()();};
-const open=()=>context.window.SchoolChessClub.open({host,dayNumber:1,exit:()=>exited++});
+const open=()=>context.window.SchoolChessClub.open({host,dayNumber:1,exit:()=>exited++,onMate:()=>mates++,motionAllowed:()=>false});
 const board=()=>map['.club-board'],next=()=>map['.club-buttons'].children[0];
 function expectCursor(sq){assert.equal(active.dataset.square,sq);assert.deepEqual(board().children.filter(b=>b.tabIndex===0).map(b=>b.dataset.square),[sq]);}
 function key(k,handled=true){
@@ -35,8 +35,8 @@ key('ArrowLeft');expectCursor('a1');key('ArrowDown');expectCursor('a1');key('Arr
 key('End');expectCursor('h2');key('ArrowRight');expectCursor('h2');key('Home');expectCursor('a2');
 for(const k of ['Tab','Enter',' ','Escape'])key(k,false);
 choose('e4');expectCursor('e4');assert.ok(map['.club-response'].textContent);
-pass('a8');expectCursor('d5');pass('e7');expectCursor('g6');pass('g7');
-assert.equal(active,next());assert.equal(next().hidden,false);next().onclick();flush();expectCursor('a1');
+pass('a8');assert.equal(mates,1);expectCursor('d5');pass('e7');assert.equal(mates,1);expectCursor('g6');pass('g7');assert.equal(mates,2);
+assert.equal(active,next());assert.equal(next().hidden,false);next().onclick();flush();expectCursor('a1');assert.equal(mates,2);pass('a8');assert.equal(mates,3);
 map['.club-buttons'].children[1].onclick();assert.equal(exited,1);
 // A queued redraw from a disconnected workshop must not steal focus back.
 open();Object.values(map).forEach(n=>n.disconnect());const previous=active;flush();assert.equal(active,previous);

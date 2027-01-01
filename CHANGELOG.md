@@ -144,3 +144,10 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Szybki test lekcyjny po błędzie pokazuje słownie wybraną i poprawną odpowiedź. Przy zmianie części pełnej lekcji można dalej pisać w notatkach bez utraty miejsca kursora.
 - W ćwiczeniach szachowych do przechodzenia między polami służą strzałki. Tab opuszcza planszę; Enter i spacja wybierają pole.
 - Niezmienione napisy na pasku gry nie są ponownie wstawiane do strony przy każdym odświeżeniu HUD.
+
+## v58 · Komfort gry i fikcyjne stroje
+- Fikcyjna postać w sutannie z koloratką, książką i krzyżem; krótki krok i drobny ruch materiału, zwykła oraz daleka siatka 3D.
+- Drobne interakcje dostępne bez dużego okna: siadanie, skorzystanie, wstanie i spłukanie z małym komunikatem, bez animowania prywatnych momentów. Nie zmieniono rozmieszczenia istniejących elementów.
+- Gra nie zacina ruchu po puszczeniu dotyku poza kontrolką; ograniczono powtarzanie identycznych ustawień dźwięku i komunikatów. Nie obniżono ustawień jakości grafiki.
+- W ćwiczeniach szachowych faktyczny mat wyświetla „Szachmat!” i prosi o wypowiedzenie tej kwestii przez dostępny głos syntetyczny, z uwzględnieniem wyciszenia i ograniczenia animacji.
+- Hala ma spokojną sportową oprawę na zwykły dzień i odświętne dekoracje podczas celowo włączonej imprezy. Bez zmian przejść, kolizji, pojemności, danych postaci czy układu pomieszczeń.

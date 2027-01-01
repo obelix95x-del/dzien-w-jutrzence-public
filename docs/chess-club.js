@@ -3,16 +3,16 @@
 (function(root){
 'use strict';
 const lessons=[
- {time:'15:00',title:'Mat na ostatniej linii',from:'a1',to:'a8',pieces:{a1:'♜',g1:'♚',g8:'♚',f7:'♟',g7:'♟',h7:'♟'},
+ {time:'15:00',mate:true,title:'Mat na ostatniej linii',from:'a1',to:'a8',pieces:{a1:'♜',g1:'♚',g8:'♚',f7:'♟',g7:'♟',h7:'♟'},
   task:'Białe dają mata wieżą w jednym ruchu. Wybierz pole docelowe.',hint:'Wieża porusza się po linii prostej. Piony blokują królowi ucieczkę.',why:'Wa8 mat! Wieża kontroluje całą ósmą linię. Król nie ma dokąd uciec.'},
  {time:'15:20',title:'Widełki skoczkiem',from:'d5',to:'e7',pieces:{d5:'♞',g1:'♚',g8:'♚',c8:'♜'},
   task:'Zaatakuj jednym ruchem skoczka czarnego króla i wieżę.',hint:'Skoczek skacze o dwa pola w jednym kierunku i o jedno w bok. Szukaj pola na siódmej linii.',why:'Se7+! Król musi odejść. W kolejnym ruchu skoczek może zabrać wieżę na c8.'},
- {time:'15:40',title:'Współpraca figur',from:'g6',to:'g7',pieces:{g6:'♛',f6:'♚',h8:'♚'},
+ {time:'15:40',mate:true,title:'Współpraca figur',from:'g6',to:'g7',pieces:{g6:'♛',f6:'♚',h8:'♚'},
   task:'Zagraj hetmanem tak, aby dać mata tuż obok czarnego króla.',hint:'Biały król na f6 chroni pole po przekątnej. Przesuń hetmana o jedno pole do przodu.',why:'Hg7 mat! Król z f6 broni hetmana, a czarny król nie może uciec na g8 ani h7.'}
 ];
 const names={'♜':'wieża','♚':'król','♟':'pion','♞':'skoczek','♛':'hetman'};
 let day=null,step=0;
-function open({host,dayNumber,exit}){
+function open({host,dayNumber,exit,onMate,motionAllowed}){
  if(day!==dayNumber){day=dayNumber;step=0;}
  function render(){
   const item=lessons[step];
@@ -73,7 +73,8 @@ function open({host,dayNumber,exit}){
     b.onclick=()=>{
      if(solved)return;
      if(square!==pos.to){feedback.textContent=pos.hint;return;}
-     solved=true;step++;paint();feedback.textContent=pos.why;
+     solved=true;step++;paint();feedback.textContent=item?.mate?'Szachmat! '+pos.why:pos.why;
+     if(item?.mate){feedback.className='club-response club-mate-celebrate'+(motionAllowed?.()?' club-mate-motion':'');try{onMate?.();}catch(_){}}
      next.hidden=false;next.focus({preventScroll:true});
     };
     board.append(b);

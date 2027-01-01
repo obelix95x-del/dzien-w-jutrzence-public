@@ -1638,3 +1638,14 @@ html[data-quality="eco"] .npc-caption{box-shadow:none}
 .club-time{color:#245c51;font-size:.95rem}.club-buttons{display:flex;flex-wrap:wrap;gap:8px}.club-buttons button[hidden]{display:none}
 .club-response:not(:empty){border-left:3px solid #b58134;padding:8px 12px;background:#fff2cd}
 @media(max-width:670px){.chess-club .club-content{grid-template-columns:1fr;gap:12px}.chess-club .club-board{width:min(100%,42dvh);margin:auto}.chess-club h3,.chess-club p{margin:5px 0}}
+/* Compact first-person hygiene prompts: no modal or private visual content. */
+#toilet-use.interact{display:block;width:100%;margin-top:5px;min-height:44px;background:#285c58;color:#fff;text-shadow:none}
+#toilet-status{margin:5px auto 0;background:#163d42e8;color:#fff;border:1px solid #90cbd2;border-radius:8px;padding:5px 8px;max-width:100%;font-size:.77rem;line-height:1.35;text-shadow:none;overflow-wrap:anywhere;pointer-events:none}
+#toilet-status[data-action="flush"]::before{content:"";display:inline-block;width:10px;height:10px;border:2px solid #9deafa;border-right-color:transparent;border-radius:50%;margin-right:5px;vertical-align:-1px;animation:flushRipple .75s linear infinite}
+#toilet-status[data-action="use"]::before{content:"✓ ";color:#aff0ca}
+#toilet-use[hidden],#toilet-status[hidden]{display:none}
+@keyframes flushRipple{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#toilet-status[data-action="flush"]::before{animation:none;border-right-color:#9deafa}}
+
+.chess-club .club-response.club-mate-celebrate{padding:10px 12px;border:2px solid #ad8736;border-radius:10px;background:#fff2c8;color:#264637;font-weight:700}
+.chess-club .club-mate-motion{animation:chess-mate-pop .42s ease-out both}@keyframes chess-mate-pop{0%{transform:scale(.97)}45%{transform:scale(1.02)}100%{transform:scale(1)}}@media(prefers-reduced-motion:reduce){.chess-club .club-mate-motion{animation:none}}

@@ -40,16 +40,16 @@ const delta=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+M
 const c=canvas(0),r=R.create(c,hall),plain=canvas(0),other=R.create(plain,{...hall,concertHall:null,rooms:[]}),changes=[];
 r.setAdaptiveResolution?.(false);other.setAdaptiveResolution?.(false);
 for(const q of ['eco','balanced','high']){
- r.setQuality(q);other.setQuality(q);r.render(cam,[],1);const a=c.frame;assert(r.getRenderStats().concertTriangles>0);
+ r.setQuality(q);other.setQuality(q);r.setConcertActive(true);other.setConcertActive(true);r.render(cam,[],1);const a=c.frame;assert(r.getRenderStats().concertTriangles>0);
  r.render(cam,[],2);const b=c.frame;assert(delta(a,b)>30,q+': beams animate actual pixels');other.render(cam,[],1);assert(delta(a,plain.frame)>70,q+': effects add visible pixels');
  r.setReducedMotion(true);r.render(cam,[],3);const n=c.frame;r.render(cam,[],7);assert.deepEqual(n,c.frame,'reduced cue visibly static');
- r.setReducedMotion(false);r.setConcertActive(false);r.render(cam,[],1);const idle=c.frame;r.render(cam,[],5);assert.deepEqual(idle,c.frame,'inactive music remains ambient but static');r.setConcertActive(true);
+ r.setReducedMotion(false);r.setConcertActive(false);r.render(cam,[],1);assert.equal(r.getRenderStats().concertTriangles,0,'daily gym hides event beams');const idle=c.frame;r.render(cam,[],5);assert.deepEqual(idle,c.frame,'daily gym is static');r.setConcertActive(true);
  r.render({...cam,z:20},[],1);assert.equal(r.getRenderStats().concertTriangles,0);other.render({...cam,z:20},[],1);assert.deepEqual(c.frame,plain.frame,'outside hall pixel-identical');
  changes.push([q,delta(a,b)]);
 }
 r.dispose();other.dispose();
 for(let mode=1;mode<=2;mode++){
- const c=canvas(mode),g=c.gl,r=R.create(c,hall);r.setQuality('eco');r.render(cam,[],1);assert.equal(r.getRenderStats().concertTriangles,triangles[0]);assert.deepEqual(g.changes.slice(-2),[false,true]);assert.equal(g.blend,false);assert.equal(g.writes,true);
+ const c=canvas(mode),g=c.gl,r=R.create(c,hall);r.setQuality('eco');r.setConcertActive(true);r.render(cam,[],1);assert.equal(r.getRenderStats().concertTriangles,triangles[0]);assert.deepEqual(g.changes.slice(-2),[false,true]);assert.equal(g.blend,false);assert.equal(g.writes,true);
  g.draws=g.bytes=g.uploads=0;r.render(cam,[],1.001);assert.equal(g.uploads,0,'cached cue no uploads');const draws=g.draws;g.draws=0;r.render(cam,[],1.12);assert.equal(g.draws,draws,'no draw count growth');assert.equal(g.uploads,1);assert(g.bytes<32768);
  r.render({...cam,z:20},[],3);assert.equal(r.getRenderStats().concertTriangles,0);r.dispose();
 }

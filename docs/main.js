@@ -179,7 +179,7 @@ const party=window.SchoolNewYearParty?.create?.({
 function openParty(opener){if(!party)return;party.open(opener);}
 let aerial=null;
 const canInput=()=>!aerial&&running&&!modal&&!$("mp-dialog")?.open&&!galleryOpen()&&!party?.isOpen?.();
-const player=SchoolPlayer.create(canvas,world,{onInteract:interact,onPause:()=>{if(!running)return;if(modal)closeModal();else showMenu();},onToast:toast,canInput});
+const player=SchoolPlayer.create(canvas,world,{onInteract:interact,onToiletAction:toiletAction,onPause:()=>{if(!running)return;if(modal)closeModal();else showMenu();},onToast:toast,canInput});
 player.setSettings?.(controlPrefs);
 const concertShow=window.SchoolConcertShow?.create?.({world,onCue:cue=>{if(cue?.text&&!party?.status?.().local&&!partyEventSpeaking())toast(cue.text);}});
 const concertAudience=window.SchoolConcertAudience?.create?.(player.npcs);
@@ -262,11 +262,14 @@ function updateHUD(){
  if(route?.needsStairs){goal+=" • "+(route.via?.label||"Schody");if(player.getNear()?.id===route.via?.id){goal="E · "+route.via.label;}}
  if(next&&Number.isFinite(route.distance)){const dir=Math.atan2(next.x-player.camera.x,next.z-player.camera.z)-player.camera.yaw;const norm=Math.atan2(Math.sin(dir),Math.cos(dir));const marker=Math.abs(norm)<.5?"prosto":Math.abs(norm)>2.35?"zawróć":norm>0?"w prawo":"w lewo";goal+=" • "+Math.ceil(route.distance)+" m · "+marker;}
  else goal+=" • szukaj oznaczeń sali";}else goal="E · "+target.label;}
- setHUDText($("goal-label"),player.getFreeSeat?.()?"Siedzisz • E / F, aby wstać":goal);
+ const seated=player.getFreeSeat?.(),toiletSeated=seated?.kind==="toilet";
+ setHUDText($("goal-label"),toiletSeated?"Siedzisz • E wstań / F skorzystaj":seated?"Siedzisz • E / F, aby wstać":goal);
  const near=canInput()?player.getNear():null;
  $("goal-label").closest(".goal-chip")?.classList.toggle("is-teacher",target?.kind==="teacher"||near?.kind==="teacher");
  $("interact-btn").classList.toggle("is-teacher",near?.kind==="teacher");
  const hint=$("interact-hint");if(hint.hidden!==!near)hint.hidden=!near;
+ const quick=$("toilet-use");
+ if(quick){const visible=!!near&&toiletSeated;if(quick.hidden===visible)quick.hidden=!visible;if(visible){if(quick.disabled!==!!seated.used)quick.disabled=!!seated.used;setHUDText(quick,seated.used?"Gotowe":"F • Skorzystaj");}}
  if(near){
  const btn=$("interact-btn"),nearLabel=near.label+(near.cohortLabel?" · "+near.cohortLabel:"");setHUDText(btn,"E · "+nearLabel);
  const prompt="Wejdź w interakcję: "+nearLabel;if(btn.getAttribute?.("aria-label")!==prompt)btn.setAttribute("aria-label",prompt);
@@ -639,14 +642,15 @@ function openAssembly(){
  function render(){const [title,message]=items[i],box=$("assembly-message"),actions=$("assembly-actions");box.replaceChildren();let h=document.createElement("h3");h.textContent=title;let p=document.createElement("p");p.textContent=message;box.append(h,p);actions.replaceChildren();button("Odczytaj komunikat",()=>readLessonText(title+". "+message),"secondary",actions);button(i===items.length-1?"Zakończ apel":"Kolejny komunikat",()=>{stopReading();if(i===items.length-1){closeModal();chime("bell");}else {i++;render();}},"primary",actions);button("🎉 Sylwester z Trójką",()=>{closeModal();openParty($("party-open"));},"secondary",actions);button("Wróć do szkoły",closeModal,"secondary",actions);}
  render();
 }
-function openToilet(){
- activeLesson=null;quest=null;showModal("lesson");
- const el=$("lesson-content");el.innerHTML='<div class="eyebrow">ŻYCIE SZKOLNE • TOALETA</div><h2>Fikcyjna kabina</h2><p class="inline-note">Zwykła czynność bez animowania prywatnych momentów. Żartobliwy tryb awarii to wyłącznie nieszkodliwy bulgot spłuczki.</p><div class="panel" id="toilet-feedback"><strong>Toaleta gotowa</strong><p>Skorzystaj, spłucz i umyj ręce.</p></div><div class="action-row" id="toilet-actions"></div>';
- const host=$("toilet-feedback"),actions=$("toilet-actions");
- button("Skorzystaj z toalety",()=>{host.className="panel";host.innerHTML="<strong>✓ Gotowe</strong><p>Teraz spłucz wodę i umyj ręce.</p>";},"secondary",actions);
- button("Spłucz wodę",()=>{chime("flush");host.className="panel good";host.innerHTML="<strong>✓ Spłukano</strong><p>Spłuczka działa prawidłowo. Pamiętaj o umyciu rąk.</p>";},"primary",actions);
- button("Tryb żartu: dziwny bulgot",()=>{chime("gurgle");host.className="panel inline-note";host.innerHTML="<strong>😳 O NIE, BULGOT!</strong><p>Spłuczka wydała przedziwny dźwięk. Po chwili wszystko działa normalnie. Nic się nie zniszczyło.</p>";},"secondary",actions);
- button("Umyj ręce",openWashroom,"secondary",actions);button("Wróć na korytarz",closeModal,"secondary",actions);
+let toiletFeedbackTimer=0;
+function toiletAction(action,id){
+ if(selectedTarget?.id===id)selectedTarget=null;
+ const status=$("toilet-status"),messages={sit:"Siedzisz. Użyj F, aby skorzystać.",use:"Gotowe. Wstań i spłucz wodę.",stand:"Wstałeś.",flush:"Spłukano wodę. Umyj ręce."};
+ if(!status||!messages[action])return;
+ chime(action==="flush"?"flush":action==="use"?"water":"interaction");
+ clearTimeout(toiletFeedbackTimer);status.dataset.action=action;status.hidden=false;status.textContent=messages[action];
+ toiletFeedbackTimer=setTimeout(()=>{status.hidden=true;},action==="flush"?2100:1250);
+ rendered=false;updateHUD();
 }
 function openWashroom(){
  activeLesson=null;quest=null;showModal("lesson");
@@ -695,7 +699,7 @@ function openStaffRoom(){
 }
 function openChessClub(){
  showModal('lesson');
- window.SchoolChessClub.open({host:$('lesson-content'),dayNumber:sim.state.day,exit:closeModal});
+ window.SchoolChessClub.open({host:$('lesson-content'),dayNumber:sim.state.day,exit:closeModal,motionAllowed:()=>!player.getReducedMotion?.().effective,onMate:()=>{chime('correct');speakNPC('Szachmat!',narratorActor,'direct');}});
 }
 function interact(item){
  if(!canInput()||!item)return;
@@ -710,7 +714,7 @@ function interact(item){
  if(item.kind==="lesson"){openLesson(item);return;}
  if(item.kind==="director"){openDirector();return;}
  if(item.kind==="washroom"){openWashroom();return;}
- if(item.kind==="toilet"){openToilet();return;}
+ if(item.kind==="toilet"){toast("Podejdź do toalety i użyj małego przycisku interakcji.");return;}
  if(world.concertHall&&item.id===world.concertHall.stationId){openParty($("interact-btn"));return;}
  if(item.kind==="assembly"){openAssembly();return;}
  if(item.kind==="playground"){openPlayground();return;}
@@ -897,6 +901,12 @@ $("menu-btn").addEventListener("click",showMenu);
 $("close-menu").addEventListener("click",closeModal);
 $("close-lesson").addEventListener("click",closeModal);
 $("interact-btn").addEventListener("click",()=>player.interact());
+{
+ const hint=$("interact-hint"),quick=document.createElement("button"),status=document.createElement("div");
+ quick.id="toilet-use";quick.type="button";quick.className="interact";quick.hidden=true;quick.textContent="F • Skorzystaj";quick.setAttribute("aria-label","Skorzystaj z toalety");
+ quick.addEventListener("click",()=>player.useToilet?.());
+ status.id="toilet-status";status.hidden=true;status.setAttribute("role","status");status.setAttribute("aria-live","polite");hint.append(quick,status);
+}
 document.addEventListener("keydown",ev=>{
  if($("character-gallery")?.open||party?.isOpen?.())return;
  if(modal==="lesson"&&quest&&$("answers")&&!quest.answered&&!quest.done&&!ev.repeat&&/^Key[A-D]$/.test(ev.code)&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey){const i=ev.code.charCodeAt(3)-65;const q=activeLesson?.lesson?.questions[quest.q];if(q&&i>=0&&i<q.choices.length){ev.preventDefault();chooseAnswer(i);return;}}

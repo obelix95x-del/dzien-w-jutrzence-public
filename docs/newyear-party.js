@@ -78,11 +78,12 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
  function targetGain(){return wants&&!muted&&!hidden?own*master*(speaking?.22:1):0;}
  function applyVolume(immediate=false,dt=0){
   if(!audio)return;
-  audio.muted=muted||hidden||master===0;
+  const silent=muted||hidden||master===0;
+  if(audio.muted!==silent)audio.muted=silent;
   const target=targetGain();
   gain=immediate?target:gain+(target-gain)*(1-Math.exp(-Math.max(0,dt)/(speaking?125:230)));
   if(Math.abs(gain-target)<.0008)gain=target;
-  audio.volume=clamp(gain);
+  const level=clamp(gain);if(audio.volume!==level)audio.volume=level;
  }
  function halt(message='Muzyka zatrzymana.'){
   nonce++;wants=playing=false;gain=0;
@@ -187,9 +188,9 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
  function updateCelebration(now){
   if(!celebrationUntil||!celebration)return;
   const elapsed=Math.max(0,Math.min(CELEBRATION_MS,(now-(celebrationUntil-CELEBRATION_MS)))),second=Math.floor(elapsed/1000);
-  const view=viewAvailable();if(liveSky!==view){liveSky=view;overlayClass();}celebrationView.hidden=!view;
+  const view=viewAvailable();if(liveSky!==view){liveSky=view;overlayClass();}if(celebrationView.hidden!==!view)celebrationView.hidden=!view;
   // Live 3D caption uses no decorative duplicate of the actor once the cue ends.
-  celebrationLaunch.hidden=elapsed>=4600||!celebrationLed||liveSky&&!dialog?.open;
+  const launchHidden=elapsed>=4600||!celebrationLed||liveSky&&!dialog?.open;if(celebrationLaunch.hidden!==launchHidden)celebrationLaunch.hidden=launchHidden;
   const label=root.SchoolConcertSky?.actAt?.(elapsed/1000)?.title||(elapsed<10800?'1 / 4 · Powitanie 2027':elapsed<21000?'2 / 4 · Taniec zorzy':elapsed<32000?'3 / 4 · Korony światła':'4 / 4 · Złoty finał');
   if(label!==lastCelebrationAct){lastCelebrationAct=label;celebrationPhase.textContent=label;}
   if(second!==lastCelebrationSecond){lastCelebrationSecond=second;celebrationProgress.style.setProperty('--party-progress',Math.min(100,elapsed/CELEBRATION_MS*100)+'%');}
@@ -210,11 +211,11 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   onCelebrate?.({demo:!!demo,at:real});
  }
  function showSpeechNotice(mode){
-  if(!mode){if(speechNotice)speechNotice.hidden=true;speechVisible=false;return;}
+  if(!mode){if(speechNotice&&!speechNotice.hidden)speechNotice.hidden=true;speechVisible=false;return;}
   if(!speechNotice){speechNotice=el('aside',{id:'party-speech-notice',class:'party-speech-notice',role:'status'});}
   if(speechVisible!==mode){speechNotice.textContent=mode==='real'?'Przemowa dyrektora w grze do północy':'Próba · fikcyjna przemowa dyrektora w grze';speechVisible=mode;}
   const parent=dialog?.open?dialog:doc.body;if(speechNotice.parentNode!==parent)parent.append(speechNotice);
-  speechNotice.className='party-speech-notice'+(dialog?.open?' in-party-dialog':'');speechNotice.hidden=false;
+  const noticeClass='party-speech-notice'+(dialog?.open?' in-party-dialog':'');if(speechNotice.className!==noticeClass)speechNotice.className=noticeClass;if(speechNotice.hidden)speechNotice.hidden=false;
  }
  function startDemo(type){
   const real=wallNow();

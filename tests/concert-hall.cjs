@@ -14,7 +14,7 @@ assert.deepEqual(w.signs.slice(0,old.signs.length),old.signs);assert.deepEqual(w
 assert.deepEqual(w.interactables.slice(0,old.stations.length),old.stations);
 assert.equal(JSON.stringify(w.npcs),old.npcs);assert.equal(JSON.stringify(w.seats),old.seats);assert.equal(JSON.stringify(w.spawn),old.spawn);assert.equal(JSON.stringify(w.stair),old.stair);
 const added=w.boxes.filter(q=>q.eventDecor==='concert-hall-v40');
-assert.equal(added.length,S.boxes);
+assert.equal(added.length,S.totalBoxes);assert.equal(added.filter(o=>o.hallPresentation!=='daily').length,S.eventBoxes);
 for(const o of added){
  assert.equal(o.floor,0);assert([o.x,o.y,o.z,o.w,o.h,o.d].every(Number.isFinite));
  assert(o.w>0&&o.h>0&&o.d>0);assert.match(o.color,/^#[a-f0-9]{6}$/i);

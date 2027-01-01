@@ -27,9 +27,10 @@ const spec=Object.freeze({
 const P={navy:'#172539',wall:'#3d4a5d',metal:'#66778a',frame:'#59687b',roof:'#2e4055',black:'#171b29',deck:'#262e43',floor:'#484f62',dark:'#0d192d',screen:'#203854',white:'#fff2d6',gold:'#ffcf73',amber:'#bf8847',silver:'#aab9c5',cyan:'#6bcde0',ice:'#a9e3ee',purple:'#8686c5',magenta:'#d98eb6',pink:'#edbdd0',blue:'#6e9ae1',mint:'#80d2bb',pale:'#fff5da',velvet:'#233044',brass:'#92724b',panel:'#293c54'};
 const colours=[P.cyan,P.blue,P.gold,P.magenta,P.purple,P.ice],r=n=>+n.toFixed(3);
 function stats(world=global.SchoolWorld){
- const count=a=>Array.isArray(a)?a.filter(x=>x.eventDecor===TAG).length:0;
- const boxes=count(world?.boxes),signs=count(world?.signs),colliders=count(world?.colliders);
- return Object.freeze({active:world?.concertHall?.roomId===ID,roomId:ID,stationId:ID,boxes,signs,colliders,triangles:boxes*12+signs*2});
+ const count=(a,mode)=>Array.isArray(a)?a.filter(x=>x.eventDecor===TAG&&(!mode||!x.hallPresentation||x.hallPresentation===mode)).length:0;
+ const eventBoxes=count(world?.boxes,'event'),dailyBoxes=count(world?.boxes,'daily'),eventSigns=count(world?.signs,'event'),dailySigns=count(world?.signs,'daily');
+ const boxes=Math.max(eventBoxes,dailyBoxes),signs=Math.max(eventSigns,dailySigns),colliders=count(world?.colliders);
+ return Object.freeze({active:world?.concertHall?.roomId===ID,roomId:ID,stationId:ID,boxes,signs,colliders,triangles:boxes*12+signs*2,eventBoxes,dailyBoxes,eventSigns,dailySigns,totalBoxes:count(world?.boxes),totalSigns:count(world?.signs)});
 }
 function apply(world=global.SchoolWorld){
  if(!world||!['boxes','colliders','signs','rooms','interactables','floorZones'].every(k=>Array.isArray(world[k])))return stats(world);
@@ -158,6 +159,11 @@ function apply(world=global.SchoolWorld){
  }
  plaque(entryX,4.55,front-.19,5.1,.70,'HALA KONCERTOWA · 2027',0,-1,P.navy,P.gold);
  plaque(entryX,3.14,front+.18,3.44,.36,'WITAJ NA SYLWESTRZE!',0,1,P.navy,P.pale||P.white);
+ // Hall presentation is render-only. Both modes keep all structural/collision data unchanged.
+ const markPresentation=(items,mode)=>{for(const item of items)item.hallPresentation=mode;};
+ const dailySign=(sg,text)=>{sg.hallPresentation='event';signs.push({...sg,text,bg:'#31586a',color:'#ffffff',hallPresentation:'daily'});};
+ const entryLabels=signs.slice(-2);dailySign(entryLabels[0],'SALA GIMNASTYCZNA');dailySign(entryLabels[1],'SPORT I REKREACJA');
+ const dailyFloorStart=boxes.length;
  // Inlaid midnight dance floor, gold outer frame and quiet blue centreline.
  // All panels are flush and below the existing animated floor-wash plane
  // (y = 0.029), so the light pools actually illuminate the parkiet.
@@ -173,6 +179,12 @@ function apply(world=global.SchoolWorld){
  }
  box(0,.013,77.15,19.7,.013,2.53,'#3b3e50','floor');
  box(0,.022,75.91,19.6,.004,.082,P.gold,'light');
+ const danceFinish=boxes.slice(dailyFloorStart);
+ markPresentation(danceFinish,'event');
+ // Replace only the decorative surface overlay; same extents, no physical edits.
+ for(const b of danceFinish.filter(b=>b.kind==='floor'||(b.kind==='light'&&Math.max(b.w,b.d)>8*Math.min(b.w,b.d)))) {
+  boxes.push({...b,kind:'floor',color:b.kind==='floor'?'#cfaf79':'#f8f2da',hallPresentation:'daily'});
+ }
  // A small fictional digital light-art display beside the stage apron.
  // Its on-screen START action refers only to the game's abstract sky graphics;
  // the model depicts no pyrotechnics, firing equipment, wiring or mechanism.
@@ -194,15 +206,22 @@ function apply(world=global.SchoolWorld){
  box(dx,.74,dz-.191,.62,.055,.025,P.cyan,'light');
  block(dx,dz,desk.w,desk.d);
 
+ // The cabinet remains visible so its permanent collision is never hidden.
+ dailySign(signs[signs.length-1],'SPRZĘT');
+
  // The main stage is a raised solid platform, leaving a broad flat downstage
  // apron where the speaking characters and dancers have ordinary game physics.
  solid(0,.525,81.75,20.0,1.05,6.10,P.black,'furniture');
  box(0,1.048,81.75,19.94,.035,6.04,P.deck,'floor');
+ // Keep the existing solid stage base and deck visible in ordinary mode.
+ const stageFxStart=boxes.length;
  // Deep charcoal stage fascia and brass nosing, with discreet warm/cool
  // insets; the existing footlight positions and all stage physics stay fixed.
  box(0,.89,78.66,20.04,.12,.08,P.brass);
  box(0,.76,78.64,19.94,.035,.075,P.gold,'light');
  for(let i=0;i<8;i++)box((i-3.5)*2.34,.49,78.63,2.08,.14,.069,i%2?P.cyan:P.gold,'light');
+ markPresentation(boxes.slice(stageFxStart),'event');
+ const mediaStart=boxes.length,mediaSignStart=signs.length;
  // Layered media wall: satin outer mounting chassis, a darker inset screen,
  // a narrow brass reveal and soft cool inner accents. All bottom edges rest
  // on the raised deck or attach visibly to the back wall.
@@ -241,6 +260,7 @@ function apply(world=global.SchoolWorld){
    box(barX,1.45+h/2,Z-.203,.28,h,.05,j===2?P.gold:(j%2?P.blue:(s<0?P.cyan:P.magenta)),'light');
   }
  }
+ markPresentation(boxes.slice(mediaStart),'event');markPresentation(signs.slice(mediaSignStart),'event');
  // Front lighting truss: twin horizontal steel beams, crossed bracing and
  // four towers, with static speaker stacks and compact lamp housings.
  const trussZ=78.95;
@@ -272,6 +292,7 @@ function apply(world=global.SchoolWorld){
   box(x,6.91,trussZ-.20,.36,.25,.19,P.frame,'furniture',0,-.19);
   box(x,6.90,trussZ-.31,.28,.18,.075,colours[i],'light',0,-.19);
  }
+ const equipmentStart=boxes.length,equipmentSignStart=signs.length;
  // Low stage footlights and generic artist equipment. These are models, not
  // functional equipment schematics.
  for(let i=0;i<8;i++){const x=(i-3.5)*2.34;box(x,1.18,78.90,.47,.21,.34,P.black);box(x,1.26,78.78,.36,.105,.12,colours[i%colours.length],'light');}
@@ -307,6 +328,7 @@ function apply(world=global.SchoolWorld){
   box(4.8+s*.92,1.67,81.59,.065,1.22,.065,P.frame);box(4.8+s*.92,2.30,81.59,.66,.055,.58,P.gold);
   box(4.8+s*.92,1.09,81.59,.42,.045,.34,P.frame);
  }
+ markPresentation(boxes.slice(equipmentStart),'event');markPresentation(signs.slice(equipmentSignStart),'event');
  // A coordinated refreshment counter: matte cabinetry, brass plinth and
  // inset logo-free sign. No new footprint or changes to the approaching NPC.
  solid(13.45,.56,65.48,1.34,1.12,2.85,P.navy,'furniture');
@@ -315,6 +337,9 @@ function apply(world=global.SchoolWorld){
  box(12.776,.14,65.48,.055,.13,2.76,P.brass);
  for(const z of [64.13,66.83])box(12.778,.56,z,.055,.75,.05,P.brass);
  for(let i=0;i<5;i++){box(13.44,1.268,64.4+i*.52,.24,.17,.20,colours[i]);box(13.44,1.375,64.4+i*.52,.16,.045,.15,P.white);}
+ // The existing permanent cabinet stays; switch its display label.
+ dailySign(signs[signs.length-1],'SPRZĘT SPORTOWY');
+ const pennantStart=boxes.length;
  // Anchored hanging pennants. A short hanger reaches each polished diamond;
  // no ornaments or metal stars float unsupported in the audience lanes.
  for(let i=0;i<9;i++){
@@ -331,6 +356,8 @@ function apply(world=global.SchoolWorld){
    box(x-s*.092,3.62,z,.035,.06,.55,P.gold,'light');
   }
  }
+ markPresentation(boxes.slice(pennantStart),'event');
+ const confettiStart=boxes.length;
  // Sparse tiny flat metallic confetti pieces, pressed onto the dance floor
  // outside the central walking lane rather than floating centimetres above it.
  let seed=2027;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -338,9 +365,23 @@ function apply(world=global.SchoolWorld){
   const x=(i%2?1:-1)*(6.6+rnd()*2.9),z=62+rnd()*12.75;
   box(x,.007,z,.09+rnd()*.068,.006,.05+rnd()*.06,i%2?P.gold:P.ice);
  }
+ const confetti=boxes.slice(confettiStart);markPresentation(confetti,'event');
+ // Small logo-free sports props are display-only and use existing decorative
+ // anchors. No new rooms, walkers, colliders, interactions or route points.
+ for(const [i,b] of confetti.slice(0,3).entries()){
+  const radius=.105+i*.009,from=boxes.length;
+  for(let k=-2;k<=2;k++){
+   const h=radius*.4,yy=radius+k*h,rr=Math.sqrt(Math.max(.02,1-(k*.4)**2))*radius;
+   const ink=k===0?'#384452':['#db883c','#e4e6ea','#c95442'][i];
+   box(b.x,b.y+b.h*.5+yy,b.z,rr*2,h,rr*1.35,ink);
+   box(b.x,b.y+b.h*.5+yy,b.z,rr*1.35,h,rr*2,ink);
+  }
+  markPresentation(boxes.slice(from),'daily');
+ }
  // Structural mutation is atomic with respect to the planned geometry, and
  // uses the same floor chart as the rest of the virtual campus.
- if(boxes.length>540||signs.length>7||colliders.length>24)return stats(world);
+ const visibleCount=(items,mode)=>items.filter(i=>!i.hallPresentation||i.hallPresentation===mode).length;
+ if(['event','daily'].some(mode=>visibleCount(boxes,mode)>540||visibleCount(signs,mode)>7)||boxes.length>620||signs.length>14||colliders.length>24)return stats(world);
  world.boxes.splice(world.boxes.indexOf(oldFence),1);world.colliders.splice(world.colliders.indexOf(oldBlock),1);
  world.boxes.push(...boxes);world.colliders.push(...colliders);world.signs.push(...signs);
  world.boxes.push(...passageParts[0]);world.colliders.push(...passageParts[1]);world.signs.push(...passageParts[2]);

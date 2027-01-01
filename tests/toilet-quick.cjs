@@ -1,0 +1,22 @@
+'use strict';
+// Generic synthetic fixtures only. No campus geography, saved user state or actors.
+const assert=require('node:assert/strict'),path=require('node:path');
+global.window=global;require(path.join(__dirname,'../docs/player.js'));
+const handlers=new Map(),eventTarget={addEventListener(k,f){(handlers.get(k)||handlers.set(k,[]).get(k)).push(f);},removeEventListener(){}};
+let enabled=true;const doc={...eventTarget,hidden:false,getElementById:()=>null,defaultView:{...eventTarget,navigator:{getGamepads:()=>[]},performance:{now:()=>1000},matchMedia:()=>({matches:false})}};
+const canvas={...eventTarget,ownerDocument:doc},fixture={id:'sample-wc',kind:'toilet',label:'Toilet',x:0,z:.6,radius:1.6};
+const world={spawn:{x:0,z:0,yaw:0},interactables:[fixture],npcs:[],rooms:[],colliders:[],seats:[]};
+const actions=[],modals=[],p=SchoolPlayer.create(canvas,world,{canInput:()=>enabled,onToiletAction:(...args)=>actions.push(args),onInteract:x=>modals.push(x)});
+const emit=code=>{for(const key of ['keydown','keyup'])for(const cb of handlers.get(key)||[])cb({code,repeat:false,preventDefault(){},target:{tagName:'CANVAS'}});};
+const frames=(n=20)=>{for(let i=0;i<n;i++)p.update(1/60,true);};
+p.update(0,true);
+const original=p.getPose(),height=p.camera.y;assert.equal(p.getNear().kind,'toilet-sit');
+assert.equal(p.useToilet(),false);emit('KeyE');assert.equal(p.getFreeSeat().kind,'toilet');assert.equal(p.getNear().kind,'stand');assert.deepEqual(p.getPose(),original);
+frames();assert(p.camera.y<height-.4);assert(!p.startJump());emit('KeyF');assert.equal(p.getFreeSeat().used,true);emit('KeyF');assert.equal(actions.filter(a=>a[0]==='use').length,1);
+emit('KeyE');frames();assert.equal(p.getFreeSeat(),null);assert.equal(p.getNear().kind,'toilet-flush');assert.deepEqual(p.getPose(),original);assert.equal(p.camera.y,height);
+assert.equal(p.interact().kind,'toilet-flush');assert.equal(p.getNear().kind,'toilet-sit');assert.deepEqual(actions.map(a=>a[0]),['sit','use','stand','flush']);
+assert.equal(modals.length,0);
+p.setReducedMotion(true);assert.equal(p.interact().kind,'toilet-sit');assert.equal(p.camera.y,1.19);assert(p.useToilet());assert(p.interact().kind==='stand');assert.equal(p.camera.y,height);
+assert(p.setRoom(0,0,0));assert.equal(p.getNear().kind,'toilet-sit');
+enabled=false;assert.equal(p.interact(),null);assert.equal(p.useToilet(),false);
+p.dispose();console.log('PASS generic toilet fixture: E sit, F use once, E stand, contextual E flush, click APIs, smooth/reduced-motion seat, no modal or map/state changes');

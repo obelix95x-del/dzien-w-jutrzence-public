@@ -20,7 +20,7 @@
     function stopAssist(){if(assistSource){vx=vz=0;targetYaw=camera.yaw;targetPitch=camera.pitch;resetViewMotion();syncHeight();}assistSource=null;assistSpeed=assistStall=assistMissing=0;touchGuidePointer=null;touchGuideKey=null;syncGuideControl();}
     function setNavigationTarget(target){const p=target&&(world.interactables||[]).find(q=>q===target||(typeof target==='string'?q.id===target:q.id===target.id));if(p!==navTarget){stopAssist();navTarget=p||null;}syncGuideControl();return !!navTarget;}
     function getNavigationStatus(){return {active:!!assistSource,available:!!navTarget,targetId:navTarget?.id||null,source:assistSource};}
-    function startAssist(source){if(!allow())return false;if(!navTarget){options.onToast?.('Wybierz cel w dzienniku, aby skorzystać z prowadzenia.');return false;}if(getNear()===navTarget){options.onToast?.('Jesteś na miejscu. Naciśnij E lub użyj przycisku interakcji.');return false;}const via=getFloorTransition(navTarget);if(via&&getNear()===via){options.onToast?.('Schody. Naciśnij E lub użyj przycisku interakcji, aby zmienić piętro.');return false;}stopAssist();assistSource=source;assistSpeed=assistStall=assistMissing=0;vx=vz=0;targetPitch=0;syncGuideControl();return true;}
+    function startAssist(source){if(!allow())return false;if(!navTarget){options.onToast?.('Wybierz cel w dzienniku, aby skorzystać z prowadzenia.');return false;}if(nearMatches(navTarget)){options.onToast?.('Jesteś na miejscu. Naciśnij E lub użyj przycisku interakcji.');return false;}const via=getFloorTransition(navTarget);if(via&&getNear()===via){options.onToast?.('Schody. Naciśnij E lub użyj przycisku interakcji, aby zmienić piętro.');return false;}stopAssist();assistSource=source;assistSpeed=assistStall=assistMissing=0;vx=vz=0;targetPitch=0;syncGuideControl();return true;}
     function disarmPad(){padReady=false;padMask=0;padSprintLatched=false;}
     function getInputStatus(){return {source:inputSource,gamepadConnected:padConnected,gamepadReady:padReady};}
     function markLocal(source){stopAssist();if(inputSource==='gamepad'){vx=vz=0;}inputSource=source;disarmPad();}
@@ -28,7 +28,7 @@
     function getSettings(){return {...settings};}
     function setSettings(p={}){if(!p||typeof p!=='object')return getSettings();if(Number.isFinite(p.sensitivity))settings.sensitivity=clamp(p.sensitivity,.25,3);if(typeof p.invertY==='boolean')settings.invertY=p.invertY;if(typeof p.sprintToggle==='boolean'&&p.sprintToggle!==settings.sprintToggle){settings.sprintToggle=p.sprintToggle;sprintLatched=padSprintLatched=false;}return getSettings();}
     setSettings(options.settings||{});
-    const camera = {x:0,y:EYE,z:0,pitch:0,yaw:0};let lessonSeat=null,freeSeat=null;
+    const camera = {x:0,y:EYE,z:0,pitch:0,yaw:0};let lessonSeat=null,freeSeat=null,toiletPending=null,toiletSeatBlend=0;
     // A very small render-only vertical gait cue. Horizontal capsule coordinates,
     // yaw/pitch, interaction distances and saved pose remain completely independent.
     let motionQuery=null;try{motionQuery=win.matchMedia?.('(prefers-reduced-motion: reduce)')||null;}catch(e){}
@@ -55,8 +55,9 @@
     function sameZone(x,z,tx,tz){if(!floorZones.length)return true;const a=zoneAt(x,z);return !!a&&a===zoneAt(tx,tz);}
     function crouchRequested(){return keys.has('KeyC')||keys.has('ControlLeft')||keys.has('ControlRight')||touchCrouch||padCrouch;}
     function clearCrouch(){crouchAmount=0;touchCrouch=padCrouch=false;crouchButton?.setAttribute('aria-pressed','false');}
-    function stepCrouch(dt){const target=!freeSeat&&crouchRequested()&&jumpTime<0?1:0;crouchAmount=reducedMotion()?target:clamp(crouchAmount+Math.sign(target-crouchAmount)*Math.min(Math.abs(target-crouchAmount),dt*6.5),0,1);syncHeight();}
-    function syncHeight(){camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:freeSeat?1.19:EYE-.58*crouchAmount+(reducedMotion()?0:viewOffset)+jumpLift);}
+    function stepCrouch(dt){const target=!freeSeat&&crouchRequested()&&jumpTime<0?1:0;crouchAmount=reducedMotion()?target:clamp(crouchAmount+Math.sign(target-crouchAmount)*Math.min(Math.abs(target-crouchAmount),dt*6.5),0,1);
+      const t=freeSeat?.kind==='toilet'?1:0;toiletSeatBlend=reducedMotion()?t:clamp(toiletSeatBlend+Math.sign(t-toiletSeatBlend)*Math.min(Math.abs(t-toiletSeatBlend),dt*4.5),0,1);syncHeight();}
+    function syncHeight(){const eye=EYE-.58*crouchAmount+(reducedMotion()?0:viewOffset)+jumpLift;camera.y=baseY(camera.x,camera.z)+(lessonSeat?SEAT_EYE:freeSeat&&freeSeat.kind!=='toilet'?1.19:eye+(1.19-eye)*toiletSeatBlend);}
     // A higher virtual camera hop. Horizontal capsule/obstacles stay unchanged; no jumping over walls.
     function startJump(){if(!allow()||freeSeat||jumpTime>=0||crouchRequested()||crouchAmount>.05)return false;jumpTime=0;jumpLift=0;return true;}
     function clearJump(){jumpTime=-1;jumpLift=0;}
@@ -147,7 +148,7 @@
       const facing=num(n.yaw),count=24,distances=[Math.min(1.25,pos.radius*.9),Math.min(1.1,pos.radius*.78),Math.min(.9,pos.radius*.7),Math.min(.72,pos.radius*.55),Math.min(.55,pos.radius*.42)];
       for(const d of distances)for(let k=0;k<count;k++){const a=facing+(k%2?1:-1)*Math.ceil(k/2)*TAU/count,px=pos.x+Math.sin(a)*d,pz=pos.z+Math.cos(a)*d;
         if(!sameZone(px,pz,pos.x,pos.z)||blocked(px,pz)||!pathClear(px,pz,pos.x,pos.z,R)||getNearAt(px,pz)!==p)continue;
-        if(!setRoom(px,pz,Math.atan2(pos.x-px,pos.z-pz)))return false;setNavigationTarget(p);return getNear()===p;
+        if(!setRoom(px,pz,Math.atan2(pos.x-px,pos.z-pz)))return false;setNavigationTarget(p);return nearMatches(p);
       }return false;
     }
     function canInteractAt(p,x,z){const pos=getInteractionPosition(p);return !!pos&&sameZone(x,z,pos.x,pos.z)&&Math.hypot(pos.x-x,pos.z-z)<=pos.radius&&lineClear(x,z,pos.x,pos.z,.028);}
@@ -207,11 +208,36 @@
       options.onToast?.('Siedzisz. Naciśnij E lub F, aby wstać.');return true;
     }
     function leaveFreeSeat(){
-      if(!freeSeat)return false;const previous=freeSeat.previous;freeSeat=null;clear();
+      if(!freeSeat)return false;const previous=freeSeat.previous;
+      if(freeSeat.kind==='toilet'){
+        const seat=freeSeat;freeSeat=null;clear();toiletPending=seat.used?seat.id:null;if(reducedMotion()){toiletSeatBlend=0;syncHeight();}options.onToiletAction?.('stand',seat.id);return true;
+      }
+      freeSeat=null;clear();
       if(!setRoom(previous.x,previous.z,previous.yaw)){restorePose(previous);return true;}
       camera.pitch=targetPitch=previous.pitch;options.onToast?.('Wstajesz.');return true;
     }
-    function getFreeSeat(){return freeSeat?{active:true,id:freeSeat.id,eyeHeight:1.19}:null;}
+    function getFreeSeat(){return freeSeat?{active:true,id:freeSeat.id,eyeHeight:1.19,...(freeSeat.kind==='toilet'?{kind:'toilet',used:freeSeat.used}:{})}:null;}
+    // Generic fixture interaction only; no new station, layout or player relocation.
+    function contextToilet(item){
+      if(item?.kind!=='toilet')return item;
+      const flush=toiletPending===item.id;
+      return {...item,kind:flush?'toilet-flush':'toilet-sit',label:flush?'Spłucz wodę':'Usiądź'};
+    }
+    function sitAtToilet(item){
+      const fixture=allStations.find(p=>p.kind==='toilet'&&p.id===item?.id);
+      if(!allow()||freeSeat||lessonSeat||jumpTime>=0||!fixture||!canInteractAt(fixture,camera.x,camera.z)||blocked(camera.x,camera.z))return false;
+      const previous=getStandingPose();clear();routeMemo=null;toiletPending=null;freeSeat={kind:'toilet',id:fixture.id,used:false,previous};if(reducedMotion()){toiletSeatBlend=1;syncHeight();}
+      options.onToiletAction?.('sit',fixture.id);return true;
+    }
+    function useToilet(){
+      if(!allow()||freeSeat?.kind!=='toilet'||freeSeat.used)return false;
+      freeSeat.used=true;options.onToiletAction?.('use',freeSeat.id);return true;
+    }
+    function flushToilet(item){
+      const fixture=allStations.find(p=>p.kind==='toilet'&&p.id===item?.id);
+      if(!allow()||freeSeat||!fixture||toiletPending!==fixture.id||!canInteractAt(fixture,camera.x,camera.z))return false;
+      toiletPending=null;options.onToiletAction?.('flush',fixture.id);return true;
+    }
     const teacherTargets=(world.interactables||[]).filter(t=>t.kind==='teacher');
     // A seat's approach point can be closer than the person directly in view.
     function facingTeacher(x,z){
@@ -227,9 +253,12 @@
       }
       return nearest;
     }
-    function getNear(){if(freeSeat)return {id:'stand-up',kind:'stand',label:'Wstań'};const {x,z}=camera;if(navTarget){const preferred=getFloorTransition(navTarget)||navTarget;if(canInteractAt(preferred,x,z))return preferred;}const teacher=facingTeacher(x,z);
+    function getNear(){if(freeSeat)return {id:'stand-up',kind:'stand',label:'Wstań'};const {x,z}=camera;
+      if(toiletPending){const pending=allStations.find(p=>p.id===toiletPending&&p.kind==='toilet');if(!pending||!canInteractAt(pending,x,z))toiletPending=null;}
+      if(navTarget){const preferred=getFloorTransition(navTarget)||navTarget;if(canInteractAt(preferred,x,z))return contextToilet(preferred);}const teacher=facingTeacher(x,z);
       if(teacher)return teacher;
-      const item=getNearAt(x,z),seat=nearestSeat(x,z);const pos=item?getInteractionPosition(item):null;return seat&&(!pos||seat.distance+.18<Math.hypot(pos.x-x,pos.z-z))?seat:item;}
+      const item=getNearAt(x,z),seat=nearestSeat(x,z);const pos=item?getInteractionPosition(item):null;return seat&&(!pos||seat.distance+.18<Math.hypot(pos.x-x,pos.z-z))?seat:contextToilet(item);}
+    function nearMatches(target){const near=getNear();return near===target||(target?.kind==='toilet'&&near?.id===target.id&&(near.kind==='toilet-sit'||near.kind==='toilet-flush'));}
     function clearInput(){clear();unlock();}
 
     // Route planning operates only on the fictional world generated by the game.
@@ -361,9 +390,9 @@
       return result({distance,next:{...pts[0]},length:pts.length,approximate:true});
     }
 
-    function interact(){if(!allow())return null;const item=getNear();if(item?.kind==='stand'){leaveFreeSeat();return item;}if(item?.kind==='seat'){sitOnSeat(item);return item;}if(item&&options.onInteract){clear();unlock();options.onInteract(item);}return item;}
+    function interact(){if(!allow())return null;const item=getNear();if(item?.kind==='stand'){leaveFreeSeat();return item;}if(item?.kind==='seat'){sitOnSeat(item);return item;}if(item?.kind==='toilet-sit'){return sitAtToilet(item)?item:null;}if(item?.kind==='toilet-flush'){return flushToilet(item)?item:null;}if(item&&options.onInteract){clear();unlock();options.onInteract(item);}return item;}
     function reset(){const p=world.spawn||{};if(!setRoom(num(p.x),num(p.z),num(p.yaw)))setRoom(0,0,0);}
-    function setRoom(x,z,yaw){if(!place(x,z))return false;lessonSeat=freeSeat=null;routeMemo=null;clear();syncHeight();camera.pitch=targetPitch=0;targetYaw=camera.yaw=wrap(num(yaw,camera.yaw));return true;}
+    function setRoom(x,z,yaw){if(!place(x,z))return false;lessonSeat=freeSeat=null;toiletPending=null;toiletSeatBlend=0;routeMemo=null;clear();syncHeight();camera.pitch=targetPitch=0;targetYaw=camera.yaw=wrap(num(yaw,camera.yaw));return true;}
     // Explicit user camera shortcut. Change the view only, never the player's
     // position, floor, equipment, saved progression or collision capsule.
     function aimAt(x,y,z){
@@ -402,7 +431,7 @@
       if(!setRoom(p.x,p.z,p.yaw)){restorePose(p);return true;}camera.pitch=targetPitch=clamp(num(p.pitch),-1.03,1.08);return true;
     }
     function restorePose(pose){
-      if(dead)return {restored:false,kind:'unavailable',pose:getPose()};lessonSeat=freeSeat=null;
+      if(dead)return {restored:false,kind:'unavailable',pose:getPose()};lessonSeat=freeSeat=null;toiletPending=null;toiletSeatBlend=0;
       const spawn=world.spawn||{};let sx=num(spawn.x),sz=num(spawn.z),sy=wrap(num(spawn.yaw));
       const fallback=()=>{clearInput();reset();return {restored:false,kind:'spawn',pose:getPose()};};
       if(!pose||!Number.isFinite(pose.x)||!Number.isFinite(pose.z))return fallback();
@@ -436,7 +465,7 @@
       if(e.code==='KeyC'&&!e.ctrlKey||e.code==='ControlLeft'||e.code==='ControlRight'){e.preventDefault();if(!e.repeat){markLocal('keyboard');keys.add(e.code);}return;}
       if(e.ctrlKey&&!e.code.startsWith('Arrow'))return;
       if(movement.has(e.code)){e.preventDefault();if(!e.repeat||keys.has(e.code))markLocal('keyboard');if(settings.sprintToggle&&e.code.startsWith('Shift')&&!e.repeat&&!keys.has(e.code))sprintLatched=!sprintLatched;if(!e.repeat||keys.has(e.code))keys.add(e.code);return;}
-      if(e.code==='KeyF'&&!e.repeat){e.preventDefault();if(freeSeat)leaveFreeSeat();else{const s=nearestSeat();if(s)sitOnSeat(s);}return;}
+      if(e.code==='KeyF'&&!e.repeat){e.preventDefault();if(freeSeat?.kind==='toilet')useToilet();else if(freeSeat)leaveFreeSeat();else{const s=nearestSeat();if(s)sitOnSeat(s);}return;}
       if(e.code==='Space'){e.preventDefault();if(!e.repeat){markLocal('keyboard');startJump();}return;}
       if(e.code==='KeyG'){e.preventDefault();if(!e.repeat&&!keys.size&&!contacts.size&&stickId===null&&!drag){markLocal('keyboard');startAssist('keyboard');}return;}
       if(e.code==='KeyM'&&!e.repeat&&typeof options.onMap==='function'){e.preventDefault();markLocal('keyboard');clearInput();options.onMap();return;}
@@ -455,6 +484,7 @@
       look(e.clientX-drag.x,e.clientY-drag.y,drag.touch);drag.x=e.clientX;drag.y=e.clientY;});
     const endDrag=e=>{if(drag&&drag.id===e.pointerId)drag=null;};
     for(const t of ['pointerup','pointercancel','lostpointercapture'])listen(canvas,t,endDrag);
+    for(const t of ['pointerup','pointercancel'])listen(win,t,endDrag);
     listen(doc,'mousemove',e=>{if(doc.pointerLockElement===canvas)look(e.movementX,e.movementY);});
     listen(canvas,'dblclick',e=>{if(!allow()||!canvas.requestPointerLock||(e.pointerType&&e.pointerType!=='mouse'))return;
       try{const p=canvas.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(err){} });
@@ -463,7 +493,7 @@
     const pad=doc.getElementById&&doc.getElementById('touch-pad');
     if(pad){const dirs=Array.from(pad.querySelectorAll('[data-dir]'));
       function capture(el,e){if(el.setPointerCapture)try{el.setPointerCapture(e.pointerId);}catch(err){} if(e.cancelable)e.preventDefault();}
-      if(dirs.length){for(const b of dirs){listen(b,'pointerdown',e=>{if(!allow())return;markLocal('touch');contacts.set(e.pointerId,b.dataset.dir);if(b.dataset.dir==='sprint'&&settings.sprintToggle)sprintLatched=!sprintLatched;capture(b,e);});for(const t of ['pointerup','pointercancel','lostpointercapture'])listen(b,t,e=>contacts.delete(e.pointerId));}}
+      if(dirs.length){for(const b of dirs){listen(b,'pointerdown',e=>{if(!allow())return;markLocal('touch');contacts.set(e.pointerId,b.dataset.dir);if(b.dataset.dir==='sprint'&&settings.sprintToggle)sprintLatched=!sprintLatched;capture(b,e);});for(const t of ['pointerup','pointercancel','lostpointercapture'])listen(b,t,e=>contacts.delete(e.pointerId));}for(const t of ['pointerup','pointercancel'])listen(win,t,e=>contacts.delete(e.pointerId));}
       else{
         const ring=doc.createElement('div'), knob=doc.createElement('span'), sprint=doc.createElement('button');stickKnob=knob;
         ring.className='school-thumbstick';ring.setAttribute('role','group');ring.setAttribute('aria-label','Drążek ruchu');ring.title='Przeciągnij kciuk, aby iść';
@@ -475,7 +505,9 @@
         function placeStick(e){const rect=ring.getBoundingClientRect(),rx=(e.clientX-rect.left-rect.width*.5)/(rect.width*.40||1),rz=(rect.top+rect.height*.5-e.clientY)/(rect.height*.40||1),len=Math.hypot(rx,rz),a=Math.max(1,len);stickX=rx/a;stickY=rz/a;if(len<.08)stickX=stickY=0;knob.style.transform='translate('+Math.round(stickX*24)+'px,'+Math.round(-stickY*24)+'px)';}
         listen(ring,'pointerdown',e=>{if(!allow()||stickId!==null)return;markLocal('touch');stickId=e.pointerId;capture(ring,e);placeStick(e);});listen(ring,'pointermove',e=>{if(stickId===e.pointerId)placeStick(e);});
         let sprintId=null;listen(sprint,'pointerdown',e=>{if(!allow())return;markLocal('touch');sprintId=e.pointerId;if(settings.sprintToggle)sprintLatched=!sprintLatched;else sprintTouch=true;capture(sprint,e);});
-        for(const t of ['pointerup','pointercancel','lostpointercapture']){listen(ring,t,e=>{if(stickId===e.pointerId){stickCenter();stickId=null;}});listen(sprint,t,e=>{if(sprintId===e.pointerId){sprintId=null;sprintTouch=false;}});}
+        const releaseStick=e=>{if(stickId===e.pointerId){stickCenter();stickId=null;}};const releaseSprint=e=>{if(sprintId===e.pointerId){sprintId=null;sprintTouch=false;}};
+        for(const t of ['pointerup','pointercancel','lostpointercapture']){listen(ring,t,releaseStick);listen(sprint,t,releaseSprint);}
+        for(const t of ['pointerup','pointercancel']){listen(win,t,releaseStick);listen(win,t,releaseSprint);}
       }
       // Nested wrapper is deliberately separate from the direct sprint-button styling.
       // It occupies its own row above the entire touch pad (including compact layouts).
@@ -964,7 +996,7 @@
     function walkAssisted(t){
       if(!assistSource||!navTarget)return false;
       if(!allow()){stopAssist();return true;}
-      if(getNear()===navTarget){stopAssist();options.onToast?.('Jesteś na miejscu. Naciśnij E lub użyj przycisku interakcji.');return true;}
+      if(nearMatches(navTarget)){stopAssist();options.onToast?.('Jesteś na miejscu. Naciśnij E lub użyj przycisku interakcji.');return true;}
       let route=getRoute(navTarget);
       if(!route){if(mobileStation(navTarget)&&(assistMissing+=t)<1.6){assistSpeed=0;vx=vz=0;updateViewMotion(t,0);return true;}stopAssist();options.onToast?.('Nie znaleziono przejścia. Podejdź do korytarza i spróbuj ponownie.');return true;}assistMissing=0;
       let x=camera.x,z=camera.z,dx=route.next.x-x,dz=route.next.z-z,d=Math.hypot(dx,dz);
@@ -1016,7 +1048,7 @@
     }
     function dispose(){if(dead)return;dead=true;clear();unlock();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
     reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C / Ctrl lub X / □',seat:'E / F: usiądź lub wstań',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
-    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,aimAt,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,setPartyActive,setPartyDancing,beginDigitalShowCue,updateDigitalShowCue,getDigitalShowCueStatus,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
+    return {camera,npcs,controls,startJump,update,getNear,interact,useToilet,setRoom,aimAt,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,setPartyActive,setPartyDancing,beginDigitalShowCue,updateDigitalShowCue,getDigitalShowCueStatus,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
   }
   global.SchoolPlayer={create};
 })(window);

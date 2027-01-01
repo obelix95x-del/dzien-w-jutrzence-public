@@ -13,7 +13,7 @@ function create({audioFactory=()=>new root.Audio()}={}){
    const result=a.play();if(result&&typeof result.catch==='function')result.catch(finish);return true;
   }catch{stop();return false;}
  }
- function update({muted:m=false,volume:v=.65,hidden:h=false}={}){muted=!!m;volume=clamp(v);hidden=!!h;if(hidden&&audio)stop();else if(audio)try{audio.volume=muted?0:volume;}catch{}}
+ function update({muted:m=false,volume:v=.65,hidden:h=false}={}){muted=!!m;volume=clamp(v);hidden=!!h;if(hidden&&audio)stop();else if(audio)try{const level=muted?0:volume;if(audio.volume!==level)audio.volume=level;}catch{}}
  return Object.freeze({start,stop,update,status:()=>({playing,kind})});
 }
 root.SchoolNewYearAnnouncements=Object.freeze({create,tracks});if(typeof module!=='undefined'&&module.exports)module.exports=root.SchoolNewYearAnnouncements;

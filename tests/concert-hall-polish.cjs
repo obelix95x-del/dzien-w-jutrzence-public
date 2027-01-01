@@ -4,7 +4,10 @@
 global.window=global;const dist=process.env.SCHOOL_DIST||path.join(__dirname,'../docs');
 for(const f of ['faculty','world','concert-hall','concert-audience','newyear-concert','character-profiles','face-material','character-head','character-body','concert-lighting','renderer','player'])require(path.join(dist,f+'.js'));
 const W=SchoolWorld,H=W.concertHall,stats=SchoolConcertHall.stats();A(stats.active);A(stats.boxes<=539&&stats.boxes>=500);A.equal(stats.signs,7);A.equal(stats.colliders,17);A.equal(stats.triangles,stats.boxes*12+stats.signs*2);
-const boxes=W.boxes.filter(b=>b.eventDecor==='concert-hall-v40');
+const geometry=W.boxes.filter(b=>b.eventDecor==='concert-hall-v40');
+const daily=geometry.filter(b=>b.hallPresentation==='daily'),eventVisuals=geometry.filter(b=>b.hallPresentation==='event');
+A(daily.length>=30&&eventVisuals.length>100,'both decor presentations exist');A(W.colliders.every(b=>!b.hallPresentation),'conditional visuals never participate in collisions');A.equal(geometry.length,stats.totalBoxes);A(stats.dailyBoxes<stats.eventBoxes);
+const boxes=geometry.filter(b=>b.hallPresentation!=='daily');
 const findSign=text=>W.signs.find(s=>s.eventDecor==='concert-hall-v40'&&s.text===text);
 const subtitle=findSign('SYLWESTER  ·  2027'),headline=findSign('PULS NOWEGO ROKU'),counter=findSign('PRZEKĄSKI · NAPOJE');
 A(subtitle.y-subtitle.height/2>5.47,'stage subtitle must be ABOVE the year & live desk');
@@ -39,8 +42,12 @@ const pose=p.getPose();A(p.restorePose(pose).restored);A.deepEqual(p.getPose(),p
 function canvas(){let frame;const c={createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData(im){frame=new Uint8ClampedArray(im.data);},drawImage(){},fillText(){}};return {width:640,height:360,clientWidth:640,clientHeight:360,get frame(){return frame;},getContext:k=>k==='2d'?c:null,addEventListener(){},removeEventListener(){}};}
 const cam={x:0,z:63,y:1.65,yaw:0,pitch:0,floor:0};const lit=canvas(),unlit=canvas();const r=SchoolRenderer.create(lit,W),saved=SchoolConcertLighting;
 global.SchoolConcertLighting=undefined;const plain=SchoolRenderer.create(unlit,W);global.SchoolConcertLighting=saved;
-for(const q of [r,plain]){q.setReducedMotion(true);q.setAdaptiveResolution?.(false);q.setQuality('eco');q.setDaylight('18:30');q.render(cam,[],11.2);}
+for(const q of [r,plain]){q.setConcertActive(true);q.setReducedMotion(true);q.setAdaptiveResolution?.(false);q.setQuality('eco');q.setDaylight('18:30');q.render(cam,[],11.2);}
 A(r.getRenderStats().concertTriangles>0);A.equal(plain.getRenderStats().concertTriangles,0);A(lit.frame.length===unlit.frame.length);
+// The same frame must return exactly after toggling event mode and back.
+r.setConcertActive(false);r.render(cam,[],11.2);const dailyFrame=lit.frame.slice();A.equal(r.getRenderStats().concertTriangles,0);
+r.setConcertActive(true);r.render(cam,[],11.2);A(r.getRenderStats().concertTriangles>0);A.notDeepEqual(lit.frame,dailyFrame);
+r.setConcertActive(false);r.render(cam,[],11.2);A.deepEqual(lit.frame,dailyFrame,'daily visual state returns exactly');r.setConcertActive(true);r.render(cam,[],11.2);
 // Probe actual on-floor colored pool around the centre of one renderer-produced
 // low-detail pool triangle. This avoids counting only overhead beams.
 const shape=saved.create(W).frame(cam,11.2,0,true),centers=shape.triangles.filter(t=>Math.abs(t.points[0][1]-.029)<1e-5&&t.points[0][3]>.23).map(t=>t.points[0]);

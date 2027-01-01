@@ -152,7 +152,8 @@ function get(npc={},index=0){
   eyeWidth:formalPortrait?1.015:ratio(15,1,.2)*(design?.eye||1),noseWidth:formalPortrait?1.015:ratio(16,1,.2)*(design?.nose||1),noseLength:formalPortrait?1.00:ratio(17,1,.2),
   eyeSpacing:formalPortrait?1.02:ratio(52,1,.12),eyeOpening:formalPortrait?1.005:ratio(53,1,.21),noseBridge:formalPortrait?1.015:ratio(54,1,.25),noseProjection:formalPortrait?1.025:ratio(55,1,.22),
   chinProjection:formalPortrait?1.02:ratio(56,1,.22),mouthWidth:formalPortrait?1.025:ratio(57,1,.20),lipFullness:formalPortrait?1.02:ratio(58,1,.30)*(design?.lip||1),browFullness:formalPortrait?1.03:ratio(59,1,.32),frameColor:formalPortrait?'#485965':null,
-  ...(id==='teacher-alfa'?{portrait:1,skin:'#c58b76',hair:'#654836',hairHighlight:'#98877a',faceLength:1,headWidth:1.145,jawWidth:1.06,cheekbone:1.05,shoulderRatio:.91,waistRatio:1.02,hipRatio:1.02,accessory:'watch',formalTie:'#831e3a'}:
+  ...(id==='teacher-xi'?{outfit:'cassock',shirt:'#202127',jacket:'#202127',pants:'#191a20',shoes:'#202025',shoeSole:'#14151a',accent:'#754a35',accessory:'book',fabric:'twill',seam:'#14161c',lining:'#33333b'}:
+      id==='teacher-alfa'?{portrait:1,skin:'#c58b76',hair:'#654836',hairHighlight:'#98877a',faceLength:1,headWidth:1.145,jawWidth:1.06,cheekbone:1.05,shoulderRatio:.91,waistRatio:1.02,hipRatio:1.02,accessory:'watch',formalTie:'#831e3a'}:
       id==='chess-coach'?{portrait:2,skin:'#bd8169',hair:'#d8cbbd',hairHighlight:'#f5f1ed',brow:'#aba59c',headWidth:1.01,faceLength:1.04,noseLength:1.02,noseProjection:.90,eyeOpening:.86}:
       id==='student-k'?{portrait:3,skin:'#d99f83',hair:'#725441',hairHighlight:'#9b7a60',headWidth:1.07,faceLength:1,jawWidth:1.06}:{})
  });

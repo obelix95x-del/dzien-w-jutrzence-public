@@ -11,7 +11,7 @@
   const width=clamp(Number(profile.build)||1,.84,profile.special==='snacks'?1.62:1.38),adult=profile.adult!==false;
   const fullness=clamp((width-1.18)/.20,0,profile.special==='snacks'?1.55:1);
   const skin=color(profile.skin,'#cf9e82'),shirt=color(profile.shirt,'#e1e4dc'),jacket=color(profile.jacket,'#657c88'),pants=color(profile.pants,'#454e5e'),shoes=color(profile.shoes,'#444a4d'),accent=color(profile.accent,'#d7c6a9');
-  const outfit=profile.outfit||'shirt',accessory=profile.accessory||'none';
+  const outfit=profile.outfit||'shirt',accessory=profile.accessory||'none',cassock=outfit==='cassock';
   const open=outfit==='blazer'||outfit==='cardigan',hood=outfit==='hoodie',sport=outfit==='sports',knit=outfit==='sweater'||hood,short=outfit==='polo'||outfit==='tee',hasJacket=open||knit||sport;
   const outer=hasJacket?jacket:shirt;
   const fit=(key)=>clamp(Number(profile[key])||1,.90,1.10);
@@ -74,11 +74,12 @@
   // Clothing weight distributes between seat, hips, patella and calf. Fine
   // angular folds join each row rather than intersecting separate cylinders.
   const hipX=.092*width*hipFit,ankle=.091*width;
-  tube(0,0,[[.758,.159*width*hipFit,.101,0,-.008,0,0,0,0,.048],[.829,.181*width*hipFit,.121*(1+.19*fullness),0,-.008],[.872,.184*width*hipFit,.119*(1+.21*fullness)],[.907,.174*width*hipFit,.11*(1+.20*fullness)]],pants,C.cloth,0,14,true,{q:.92});
+  if(!cassock)tube(0,0,[[.758,.159*width*hipFit,.101,0,-.008,0,0,0,0,.048],[.829,.181*width*hipFit,.121*(1+.19*fullness),0,-.008],[.872,.184*width*hipFit,.119*(1+.21*fullness)],[.907,.174*width*hipFit,.11*(1+.20*fullness)]],pants,C.cloth,0,14,true,{q:.92});
   for(const s of [-1,1]){const b=s<0?1:2;const strideX=ankle-hipX,loose=sport?1.07:dress?.955:1.;const leg=(r)=>r*width*loose;
-   tube(s*hipX,-.006,[[.103,leg(.050),.057,s*strideX,-.001,s*.005,.004],[.133,leg(.056),.06,s*strideX,-.005,-s*.008,.005,.002],[.157,leg(.05),.057,s*strideX,-.007,s*.008,.003],[.200,leg(.050),.057,s*strideX,-.014],[.31,leg(.061),.073,s*.004,-.023],[.385,leg(.066),.080,s*.004,-.021],[.455,leg(.059),.063,-s*.002,-.009],[.484,leg(.064),.069,-s*.003,.001,-s*.010,.006,.003],[.507,leg(.062),.075,-s*.004,.004,s*.009,-.007],[.545,leg(.067),.078,-s*.004,0],[.64,leg(.076),.092,0,-.006],[.77,leg(.087),.107,0,-.013],[.851,leg(.087),.102,0,-.013]],pants,C.cloth,b,12,true,{q:trainer?.96:.92});
+   if(cassock){tube(s*hipX,-.006,[[.09,leg(.048),.052,s*strideX,-.001],[.15,leg(.05),.058,s*strideX,-.006],[.245,leg(.054),.064,s*.006,-.013]],pants,C.cloth,b,9);}
+   else tube(s*hipX,-.006,[[.103,leg(.050),.057,s*strideX,-.001,s*.005,.004],[.133,leg(.056),.06,s*strideX,-.005,-s*.008,.005,.002],[.157,leg(.05),.057,s*strideX,-.007,s*.008,.003],[.200,leg(.050),.057,s*strideX,-.014],[.31,leg(.061),.073,s*.004,-.023],[.385,leg(.066),.080,s*.004,-.021],[.455,leg(.059),.063,-s*.002,-.009],[.484,leg(.064),.069,-s*.003,.001,-s*.010,.006,.003],[.507,leg(.062),.075,-s*.004,.004,s*.009,-.007],[.545,leg(.067),.078,-s*.004,0],[.64,leg(.076),.092,0,-.006],[.77,leg(.087),.107,0,-.013],[.851,leg(.087),.102,0,-.013]],pants,C.cloth,b,12,true,{q:trainer?.96:.92});
    shoe(s,b,s*ankle);
-   if(fine){ribbon([[s*(ankle+.049),.151, .012],[s*(ankle+.049),.22,.012],[s*(hipX+.064),.37,.012],[s*(hipX+.060),.48,.016],[s*(hipX+.073),.64,.019],[s*(hipX+.083),.77,.018]],.0028,shade(pants,.86),C.cloth,b);}
+   if(fine&&!cassock){ribbon([[s*(ankle+.049),.151, .012],[s*(ankle+.049),.22,.012],[s*(hipX+.064),.37,.012],[s*(hipX+.060),.48,.016],[s*(hipX+.073),.64,.019],[s*(hipX+.083),.77,.018]],.0028,shade(pants,.86),C.cloth,b);}
    if(sport){for(let k=0;k<2;k++){const a=s*(hipX+leg(.075)),dx=s*.0035*k;quad([a+dx,.61,.006],[a+dx,.70,.006],[a+dx,.70,.015],[a+dx,.61,.015],accent,C.cloth,b);}}
   }
   // Distinct shoulder/waist/hip ratios and garment-specific ease contribute
@@ -106,6 +107,16 @@
    }
   }
   tube(0,0,torsoRows,outer,C.cloth,0,high?22:18,true,{q:tq});
+  if(cassock){
+   // Continuous open hem; no separate trouser silhouette above the ankles.
+   const rows=[[.135,w(.252),.231,0,0,0,0,.005],[.20,w(.249),.226,0,0,0,.002,.006],[.36,w(.236),.210,0,0,0,0,.007],[.56,w(.217),.173,0,-.006,0,0,.005],[.72,w(.190)*hipFit,.143,0,-.009,0,0,.003],[.83,w(.177)*hipFit,.115,0,-.010]];
+   tube(0,0,rows,outer,C.cloth,0,fine?22:14,false,{q:.92});
+   const hem=rows[0];tube(0,0,[[hem[0]-.003,hem[1]*.997,hem[2]*.997],[hem[0]+.018,hem[1],hem[2]]],shade(outer,.86),C.cloth,0,14,false,{q:.92});
+   // Discreet front seam and buttons follow the skirt surface.
+   const frontZ=r=>r[2]+(r[4]||0)+.009;
+   for(let j=1;j<rows.length;j++){const a=rows[j-1],b=rows[j],x=.005;quad([-x,a[0],frontZ(a)],[x,a[0],frontZ(a)],[x,b[0],frontZ(b)],[-x,b[0],frontZ(b)],shade(outer,1.22));}
+   if(fine)for(const r of rows.slice(1,-1)){prism(0,r[0],frontZ(r)+.003,.009,.009,.006,'#111319');}
+  }
   const neckWidth=profile.portrait?Math.min(width,1.06):profile.special==='snacks'?Math.min(width,1.23):width;
   if(crafted){
    // The nape runs back into the skull; the chin extends in front of it. The
@@ -142,7 +153,13 @@
    for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){const p=[at(i,j),at(i+1,j),at(i,j+1)];patch(reverse?p.reverse():p);if(i+j<n-1){const q=[at(i+1,j),at(i+1,j+1),at(i,j+1)];patch(reverse?q.reverse():q);}}
   }
   function frontQuad(a,b,c,d,col,off=.004){frontTri(a,b,c,col,off);frontTri(a,c,d,col,off);}
-  if(profile.portrait===1){
+  if(cassock){
+   // A narrow white clerical tab in a black standing collar.
+   tube(0,.002,[[1.421,w(.081),.075],[1.441,w(.072),.072],[1.467,w(.065),.067]],outer,C.cloth,0,16,false);
+   prism(0,1.447,.075,.042,.034,.012,'#f3f0e2',C.cloth,0);
+   line([[0,.83],[0,1.414]],shade(outer,1.22),C.cloth,0,.010);
+   for(const y of [.89,.98,1.07,1.16,1.25,1.34]){const pt=front(0,y,.009);prism(pt[0],pt[1],pt[2],.009,.009,.006,'#121318');}
+  }else if(profile.portrait===1){
    tube(0,.002,[[1.404,.100,.084,0,-.006,0,0,0,-.012],[1.438,.082,.077,0,-.008,0,0,0,-.012],[1.463,.070,.069,0,-.009,0,0,0,-.014]],shirt,C.cloth,0,20);
    for(const s of [-1,1]){
     line([[s*.077,.95],[s*.144,.95]],shade(jacket,.73),C.cloth,0,.009);
@@ -189,7 +206,7 @@
   if(profile.portrait===3){
    tube(0,0,[[1.406,.105,.087,0,-.004],[1.441,.076,.073,0,-.007],[1.454,.066,.070,0,-.007]],jacket,C.cloth,0,20);
   }
-  if(!open&&!profile.portrait){const rib=hood?.008:.004;tube(0,.002,[[1.423,w(.091),.078,0,0,0,0,0,-rib],[1.432,w(.078),.074,0,0,0,0,0,-rib],[1.44,w(.066),.0645,0,0,0,0,0,-rib]],shade(outer,.88),C.cloth,0,15,false,{q:.96});}
+  if(!open&&!profile.portrait&&!cassock){const rib=hood?.008:.004;tube(0,.002,[[1.423,w(.091),.078,0,0,0,0,0,-rib],[1.432,w(.078),.074,0,0,0,0,0,-rib],[1.44,w(.066),.0645,0,0,0,0,0,-rib]],shade(outer,.88),C.cloth,0,15,false,{q:.96});}
   function pleat(ax,ay,bx,by,h,deep){let u=bx-ax,v=by-ay,l=Math.hypot(u,v)||1;const nx=-v/l*h,ny=u/l*h,mx=(ax+bx)/2,my=(ay+by)/2;
    let A=front(w(ax),ay,.0016),B=front(w(bx),by,.0016),R=front(w(mx),my,deep),L=front(w(mx+nx),my+ny,.0016),H=front(w(mx-nx),my-ny,.0016);
    // Front-facing winding on both sides of the raised ridge.
@@ -224,7 +241,7 @@
   // A signature piece must read across a classroom, not only in a portrait.
   // Panels are bent around the existing garment in bind pose; they share the
   // torso/armature, use opaque materials, and create no per-frame draw calls.
-  if(profile.design){
+  if(profile.design&&!cassock){
    const cut=profile.design.cut,peek=profile.design.sweep,hi=shade(accent,1.12),lo=shade(accent,.70);
    // Ruled cloth strip following the body, with a round fold across its width.
    function band(path,base,welt=false){
@@ -308,6 +325,20 @@
    // Rounded backpack with a small exterior pocket and shoulder straps.
    tube(0,-.159,[[.92,w(.103),.049],[.96,w(.138),.081],[1.09,w(.153),.09],[1.24,w(.144),.089],[1.307,w(.104),.061]],shade(accent,.84),C.cloth,0,16);
    if(fine){tube(0,-.226,[[.95,w(.079),.022],[1.00,w(.111),.046],[1.10,w(.115),.044],[1.14,w(.093),.027]],shade(accent,.75),C.cloth,0,12);for(const s of [-1,1])line([[s*.128,1.385],[s*.146,1.32],[s*.147,1.25],[s*.131,1.15],[s*.123,1.08],[s*.139,.968]],shade(accent,.77),C.cloth,0,.018);}
+  }else if(cassock){
+   // Both props are ordinary opaque mesh parts and share the wrist bones.
+   // Closed hardcover volume in the right hand, a small wooden cross in the left.
+   const bx=armEnd+.034,by=.850,bz=.063;
+   prism(bx,by,bz,.140,.196,.035,'#ede5d0',C.cloth,4);
+   prism(bx,by,bz+.024,.151,.208,.009,'#604335',C.cloth,4);
+   prism(bx,by,bz-.024,.151,.208,.009,'#604335',C.cloth,4);
+   prism(bx+.075,by,bz,.014,.208,.057,'#41352c',C.cloth,4);
+   prism(bx,by,bz+.030,.080,.003,.004,'#d7c09a',C.cloth,4);
+   const cx=-armEnd,cy=.925,cz=.078;
+   prism(cx,cy,cz,.024,.227,.023,'#987454',C.cloth,3);
+   for(const s of [-1,1])prism(cx+s*.03775,cy+.044,cz,.0515,.024,.023,'#987454',C.cloth,3);
+   prism(cx,cy,cz+.013,.007,.217,.004,'#c7a581',C.cloth,3);
+   for(const s of [-1,1])prism(cx+s*.03125,cy+.044,cz+.013,.0555,.007,.004,'#c7a581',C.cloth,3);
   }else if(accessory==='book'||accessory==='clipboard'){
    const x=armEnd+.003,book=accessory==='book',y=.806;
    prism(x,y,.04,.046,.258,.174,shade(accent,.65),C.cloth,4);
