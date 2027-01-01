@@ -129,3 +129,7 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 ## v50 - natural everyday NPC conversations
 - Replaced four meta phrases with existing natural Polish utterances in three fictional character types; the same bundled voices play the corresponding new words. Cosmetic banknote explanation is shown separately instead of spoken.
 - All fictional/synthetic identity, source and educational-model notices remain present, and no assets or game geometry were changed.
+
+## v51 - original neutral fictional formal avatar
+- A new procedural adult facial design, entirely from generic anatomy: proportioned cheek/jaw, rounded eyewear with thinner frames, softer eyelid and lip tones, and hand-authored analytic skin shading.
+- The distant renderer matches the eyewear style; the gallery and school use the same face model, with a tighter gallery portrait crop for the formal design. No real reference images, older likeness, identifying characteristics, personal data or voice media were used or changed.

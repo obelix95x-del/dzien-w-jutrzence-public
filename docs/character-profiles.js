@@ -123,7 +123,9 @@ function get(npc={},index=0){
  // An authored fictional formal avatar. Bind to the existing costume rather
  // than a person's name so the anonymous edition retains the same artwork.
  const formalPortrait=id.startsWith('teacher-')&&outfit==='blazer'&&validColor(formalTie);
- const portraitForm=formalPortrait?Object.freeze({hairFinish:'sweep',jaw:1.10,cheek:1.08,sweep:1,maturity:.64}):null;
+ // Original neutral adult studio design, authored from anatomical primitives only.
+ // No real-world reference, image, old likeness, name or biometrics enter this preset.
+ const portraitForm=formalPortrait?Object.freeze({artwork:'neutral-procedural-v51',seed:318197,hairFinish:'textured',jaw:1.015,cheek:1.035,sweep:-1,maturity:.38}):null;
  // Stable small shifts within one chromatic family: avoid rows of orange skin or black hair,
  // keep hair and eyebrow hues related, and preserve each established character's visual cues.
  const skin=mixColor(skinPalette[skinIndex],rand(32)<.5?'#b68376':'#dec1a6',.06+rand(33)*.07),
@@ -135,18 +137,18 @@ function get(npc={},index=0){
  const ratio=(salt,center,variation)=>Math.round((center+(rand(salt)-.5)*variation)*1000)/1000;
  const faceWidth={square:1.04,round:1.06,oval:1,narrow:.94}[faceShape];
  const profile=Object.freeze({
-  id,seed,adult,fictional:true,design,formalPortrait,portraitForm,height,build,special:id==='student-k'?'snacks':id==='student-bolek'?'money':null,faceShape,hairStyle,skin,hair,eyes,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,formalTie:validColor(formalTie)?formalTie:null,
+  id,seed,adult,fictional:true,design,formalPortrait,portraitForm,height,build,special:id==='student-k'?'snacks':id==='student-bolek'?'money':null,faceShape:formalPortrait?'oval':faceShape,hairStyle:formalPortrait?'short':hairStyle,skin,hair,eyes,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,formalTie:validColor(formalTie)?formalTie:null,
   brow:mixColor(hair,'#493b34',.16+rand(38)*.13),lip:mouthHue,
   skinFlush:mixColor(skin,'#b37170',.17),hairHighlight:mixColor(hair,'#b6a48c',.12+rand(39)*.07),
   fabric:textile[outfit]||'oxford',seam:mixColor(outer,'#282831',.17),lining:mixColor(shirt,accent,.19),
   shoeSole:mixColor(shoes,sneaker?'#e1ded1':'#372f2d',sneaker?.37:.43),
   shoulderRatio:ratio(40,shoulders,.058)*(design?.cut==='track-panel'?1.045:1),waistRatio:ratio(41,waist,.065)*(design?.cut==='overshirt'?1.04:design?.cut==='shawl'?.978:1),hipRatio:ratio(42,hips,.064)*(design?.cut==='shawl'?1.035:1),
-  cheekbone:ratio(43,faceShape==='round'?1.012:1,.068),jawWidth:ratio(44,faceShape==='square'?1.022:faceShape==='narrow'?.976:1,.07),
-  chinLength:ratio(45,faceShape==='round'?.987:1.005,.046),browRise:ratio(46,1,.075),
-  headWidth:formalPortrait?1.15:ratio(12,faceWidth,.08)*(design?Math.sqrt(design.jaw):1),headDepth:ratio(13,1,.12)*(formalPortrait?1.025:1),faceLength:formalPortrait?1.025:ratio(14,faceShape==='narrow'?1.04:faceShape==='round'?.95:1,.08)*(design?.faceHeight||1),
-  eyeWidth:formalPortrait?1.045:ratio(15,1,.2)*(design?.eye||1),noseWidth:ratio(16,1,.2)*(formalPortrait?1.06:(design?.nose||1)),noseLength:ratio(17,1,.2),
-  eyeSpacing:ratio(52,1,.12),eyeOpening:formalPortrait?1.06:ratio(53,1,.21),noseBridge:ratio(54,1,.25),noseProjection:ratio(55,1,.22),
-  chinProjection:ratio(56,1,.22),mouthWidth:formalPortrait?1.09:ratio(57,1,.20),lipFullness:ratio(58,1,.30)*(design?.lip||1),browFullness:formalPortrait?1.12:ratio(59,1,.32),frameColor:formalPortrait?'#4b4d51':null
+  cheekbone:formalPortrait?1.025:ratio(43,faceShape==='round'?1.012:1,.068),jawWidth:formalPortrait?1.015:ratio(44,faceShape==='square'?1.022:faceShape==='narrow'?.976:1,.07),
+  chinLength:formalPortrait?1.01:ratio(45,faceShape==='round'?.987:1.005,.046),browRise:formalPortrait?1.01:ratio(46,1,.075),
+  headWidth:formalPortrait?1.13:ratio(12,faceWidth,.08)*(design?Math.sqrt(design.jaw):1),headDepth:formalPortrait?1.03:ratio(13,1,.12),faceLength:formalPortrait?1.00:ratio(14,faceShape==='narrow'?1.04:faceShape==='round'?.95:1,.08)*(design?.faceHeight||1),
+  eyeWidth:formalPortrait?1.015:ratio(15,1,.2)*(design?.eye||1),noseWidth:formalPortrait?1.015:ratio(16,1,.2)*(design?.nose||1),noseLength:formalPortrait?1.00:ratio(17,1,.2),
+  eyeSpacing:formalPortrait?1.02:ratio(52,1,.12),eyeOpening:formalPortrait?1.005:ratio(53,1,.21),noseBridge:formalPortrait?1.015:ratio(54,1,.25),noseProjection:formalPortrait?1.025:ratio(55,1,.22),
+  chinProjection:formalPortrait?1.02:ratio(56,1,.22),mouthWidth:formalPortrait?1.025:ratio(57,1,.20),lipFullness:formalPortrait?1.02:ratio(58,1,.30)*(design?.lip||1),browFullness:formalPortrait?1.03:ratio(59,1,.32),frameColor:formalPortrait?'#485965':null
  });
  // Avoid an unbounded cache if this is called by another client with arbitrary IDs.
  if(cache.size>=128){const disposable=[...cache.keys()].find(k=>!Object.prototype.hasOwnProperty.call(cast,k));if(disposable)cache.delete(disposable);}

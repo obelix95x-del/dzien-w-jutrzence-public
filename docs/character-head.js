@@ -20,15 +20,15 @@ const skull=[
  [1.710,.067,.077,-.011],[1.730,.042,.049,-.011],[1.743,.010,.014,-.011]
 ];
 function build(api,p={},detail=1){
- const form=p.design||p.portraitForm||null,formal=!!p.formalPortrait;
+ const form=p.design||p.portraitForm||null,formal=!!p.formalPortrait,studio=formal&&p.portraitForm?.artwork==='neutral-procedural-v51';
  const n=detail<.8?20:detail>1.2?(form?46:52):30, seg=detail<.8?8:detail>1.2?16:12;
  const hw=get(p,'headWidth',1),hd=get(p,'headDepth',1),len=get(p,'faceLength',1,.9,1.1),nw=get(p,'noseWidth',1),nl=get(p,'noseLength',1),ew=get(p,'eyeWidth',1);
  const skin=p.skin||'#cfa88b',hair=p.hair||'#514137',iris=p.eyes||p.iris||'#65594e',brow=p.brow||tint(hair,.8),lip=p.lip||blend(skin,'#944a42',.38);
  const style=p.hairStyle||'short', shape=p.faceShape||'oval';
- const seed=(p.seed>>>0)||13819, signature=(k)=>((Math.imul(seed^(k*10007),2654435761)>>>0)%997)/997-.5;
+ const seed=((studio?p.portraitForm.seed:p.seed)>>>0)||13819, signature=(k)=>((Math.imul(seed^(k*10007),2654435761)>>>0)%997)/997-.5;
  const cheekBone=get(p,'cheekbone',1),jawWidth=get(p,'jawWidth',1),chin=get(p,'chinLength',1,.94,1.06);
  const eyeDist=hw*(.0335+.0024*signature(2))*get(p,'eyeSpacing',1,.94,1.06), mouthHalf=(.0235+signature(8)*.0042)*hw*get(p,'mouthWidth',1,.90,1.12);
- const faceWarm=p.skinFlush||blend(skin,'#ad614f',.28),eyeWhite=blend('#eee9df',skin,.12);
+ const faceWarm=p.skinFlush||blend(skin,'#ad614f',.28),eyeWhite=blend('#eee9df',skin,studio?.21:.12);
  const smooth=(t)=>{t=clamp(t,0,1);return t*t*(3-2*t);};
  const yWorld=y=>EYE+(y-EYE)*len + (y<1.53?(1-chin)*(1.53-y):0);
  const emit=(v,n,c,k=0,ao=.98)=>api.put(v,n,c,k,ao,0);
@@ -90,8 +90,11 @@ function build(api,p={},detail=1){
   const cheek=g(x,y,.055,1.585,.024,.022),nose=g(x,y,0,1.565,.021,.014),orbit=g(x,y,eyeDist/hw,1.613,.022,.013);
   const jaw=g(x,y,.043,1.522,.035,.021),temple=g(x,y,.075,1.632,.02,.031),chinHue=g(x,y,0,1.506,.028,.012);
   const shaded=blend(skin,faceWarm,c*(.45*cheek+.35*nose+.18*orbit+.12*chinHue));
-  const shade=blend(shaded,tint(skin,.82),c*(.34*orbit+.19*jaw+.12*temple+.26*g(x,y,0,1.554,.015,.006)));
+  const shade=blend(shaded,tint(skin,studio?.86:.82),c*((studio?.24:.34)*orbit+(studio?.15:.19)*jaw+.12*temple+(studio?.17:.26)*g(x,y,0,1.554,.015,.006)));
   const noise=1+(.007*Math.sin(t*37+signature(6)*3)*Math.sin(y*714))+.005*Math.cos(t*23-y*382);
+  // The neutral studio avatar uses only broad, hand-authored procedural skin tones.
+  // Avoid facial texture overprints; let the actual eyes, cheeks and lips provide the structure.
+  if(studio){const highlight=c*(.030*g(x,y,0,1.650,.045,.023)+.022*g(x,y,.040,1.588,.027,.018)-.020*g(x,y,.058,1.539,.025,.02));return tint(shade,noise*(1+highlight));}
   const xLocal=Math.sin(t)*ring(y)[0];const material=global.SchoolFaceMaterial?.sample(p,xLocal,y,Math.cos(t),hw);return material?shade.map((v,i)=>clamp(v*noise*material[i],0,1)):tint(shade,noise);
  }
  // Consecutive triangles share vertices, normals and skin samples. Keep only the
@@ -141,7 +144,7 @@ function build(api,p={},detail=1){
    for(let j=0;j<3;j++){const v=j/3,w=(j+1)/3,q=[surf(a,v,0),surf(b,v,0),surf(b,w,0),surf(a,w,0)];
    const nc=q.map(v=>eyeNormal(v[0],EYE+(v[1]-EYE)/len));quad(q,nc,blend(eyeWhite,faceWarm,.065*Math.abs((a+b)/2)),22);}
   }
-  const icx=cx+.00036*signature(3),icy=EYE+.00065,r=.0059*ew;
+  const icx=cx+.00036*signature(3),icy=EYE+.00065,r=(studio?.00625:.0059)*ew;
   function irisBand(radius,color,offset){
    const outline=[],N=detail<.8?14:detail>1.2?24:18;
    for(let j=0;j<N;j++){const a=j*TAU/N,x=icx+radius*Math.cos(a),u=(x-cx)/ex;
@@ -157,7 +160,7 @@ function build(api,p={},detail=1){
   strip(lo,.0014,.0025,blend(skin,'#ac786b',.25),22);
   strip(lidPath(u=>upper(u)+.0018*(1-u*u),10),.0025,.0019,blend(skin,faceWarm,.21),24);
   strip(lidPath(u=>lower(u)-.00135*(1-u*u),10),.0022,.0019,blend(skin,faceWarm,.16),24);
-  if(detail>=.8)strip(lidPath(u=>upper(u)+.0033*(1-u*u),7),.0014,.0025,blend(skin,'#866654',.28),24);
+  if(detail>=.8)strip(lidPath(u=>upper(u)+.0033*(1-u*u),7),studio?.0011:.0014,.0025,blend(skin,'#866654',studio?.16:.28),24);
   const by=1.626+signature(11)*.003+(get(p,'browRise',1)-1)*.025;
   const browPath=[[-.016,-.001,.32],[-.010,.0005,.93],[0,.002,1],[.008,.003,.78],[.014,.001,.50],[.019,-.002,.08]].map(([x,y,w])=>[cx+side*x,by+y,w]);
   strip(browPath,.0031*get(p,'browFullness',1,.85,1.2),.0026,blend(brow,skin,.08),23);
@@ -187,7 +190,7 @@ function build(api,p={},detail=1){
    const pts3=pts.map((z,j)=>point(...z,j<2?.0017:.0008)),normals=pts.map((z,j)=>{const a=faceNormal(...z);a[1]+=(1-(z[0]/mouthHalf)**2)*(hi?-.22:.19);return norm(a);});
    quad(pts3,normals,hi?blend(lip,skin,.22):blend(lip,skin,.38),mouthTag(hi?34:35));
   }seam.push([u*mouthHalf,crease(u),.18+.82*(1-u*u)]);
- }seam.push([mouthHalf,crease(1),.18]);strip(seam,formal?.00135:.00085,.0027,blend(lip,brow,formal?.30:.18),mouthTag(35));
+ }seam.push([mouthHalf,crease(1),.18]);strip(seam,studio?.0010:formal?.00135:.00085,.0027,blend(lip,brow,studio?.22:formal?.30:.18),mouthTag(35));
  // A dark inner-mouth surface is zero-area at rest. The very same vertices
  // separate into an aperture at speech time; upper/lower lips move with it.
  const cavity=blend(lip,'#2c1e23',.87);
@@ -326,11 +329,13 @@ function build(api,p={},detail=1){
  if(p.glasses){
  const frame=p.frameColor||'#4b403c';
  for(let s of [-1,1]){const cx=s*eyeDist,points=[];
-  for(let i=0;i<=12;i++){const t=i*TAU/12,cos=Math.cos(t),sin=Math.sin(t),r=formal?.0228:.019;points.push([cx+r*Math.sign(cos)*Math.abs(cos)**(formal?.55:.65),1.610+(formal?.0142:.012)*Math.sign(sin)*Math.abs(sin)**(formal?.62:.65)]);}
-  strip(points,formal?.00225:.0017,.0117,frame,26);
-  const outer=point(cx+s*(formal?.022:.018),1.61,.012),back=[s*.095*hw,1.61,-.005],w=.0015,normal=[s,0,0];quad([[outer[0],outer[1]-w,outer[2]],[back[0],back[1]-w,back[2]],[back[0],back[1]+w,back[2]],[outer[0],outer[1]+w,outer[2]]],[normal,normal,normal,normal],frame,26);
+  const rimSteps=studio?(detail>1.2?20:detail>=.8?16:12):12;
+  for(let i=0;i<=rimSteps;i++){const t=i*TAU/rimSteps,cos=Math.cos(t),sin=Math.sin(t),r=studio?.0217:formal?.0228:.019;points.push([cx+r*Math.sign(cos)*Math.abs(cos)**(studio?.80:formal?.55:.65),1.610+(studio?.0127:formal?.0142:.012)*Math.sign(sin)*Math.abs(sin)**(studio?.84:formal?.62:.65)]);}
+  strip(points,studio?.00185:formal?.00225:.0017,studio?.0095:.0117,frame,26);
+  const outer=point(cx+s*(studio?.0217:formal?.022:.018),1.61,studio?.0098:.012),back=[s*.095*hw,1.61,-.005],w=.0015,normal=[s,0,0];quad([[outer[0],outer[1]-w,outer[2]],[back[0],back[1]-w,back[2]],[back[0],back[1]+w,back[2]],[outer[0],outer[1]+w,outer[2]]],[normal,normal,normal,normal],frame,26);
  }
- strip([[formal?-.018*hw-.001:-.018*hw,1.612,.8],[0,1.615,1],[formal?.018*hw+.001:.018*hw,1.612,.8]],formal?.0021:.0018,.0112,frame,26);
+ const stem=studio?Math.max(.009,eyeDist-.0217):(formal?.018*hw+.001:.018*hw);
+ strip([[-stem,1.612,.8],[0,1.615,1],[stem,1.612,.8]],studio?.0017:formal?.0021:.0018,studio?.0092:.0112,frame,26);
  }
 }
 global.SchoolCharacterHead=Object.freeze({build});

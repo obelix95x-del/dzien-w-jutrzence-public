@@ -26,7 +26,7 @@ if(process.argv.includes('--browser'))(async()=>{
   const play=HTMLMediaElement.prototype.play;window.testVoicePlayback=[];HTMLMediaElement.prototype.play=function(){if(this.src.includes('/voices/'))window.testVoicePlayback.push(this.src);return play.call(this);};
   localStorage.setItem('jutrzenkaOptions',JSON.stringify({quality:'eco',adaptiveResolution:false,muted:false,npcVoices:true,ambientVoices:false,ambientSound:false}));
  });
- await p.goto(pathToFileURL(path.join(D,'index.html')).href);assert.equal(await p.locator('html').getAttribute('data-release'),'50');await p.locator('#free-btn').click();await p.evaluate(()=>testFrames());
+ await p.goto(pathToFileURL(path.join(D,'index.html')).href);assert(Number(await p.locator('html').getAttribute('data-release'))>=50);await p.locator('#free-btn').click();await p.evaluate(()=>testFrames());
  async function verifyAudio(expected){await p.waitForFunction(t=>{const key=SchoolNPCClips.entries[t][0];return window.testVoicePlayback.some(s=>s.includes('/'+key+'.mp3'));},expected);}
  for(const [id,greet,choice] of checks){
   // Place the independent browser fixture at a reachable interaction, then use the real E button.

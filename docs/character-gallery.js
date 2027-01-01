@@ -30,7 +30,7 @@ function frame(now){
  const p=actors[Number(select.value)]||actors[0], speaking=!!window.SchoolNPCSpeak?.isSpeaking?.(p?.id)&&allowsCosmetic();
  if(speaking!==talking){talking=speaking;dirty=true;r?.setReducedMotion?.(!walking&&!cosmetic&&!talking);}
  if(dirty||((walking||cosmetic||talking)&&now-last>=50)){
-  const portrait=zoom.value==="portrait", profile=window.SchoolCharacterProfiles?.get(p), h=profile?.height||1.72, extra=Math.max(0,(profile?.build||1)-1.18), camera={x:0,y:portrait?h*.90:h*.52,z:portrait?-(.68+extra*1.35):-Math.max(1.98,h*1.25)-extra*.8,yaw:0,pitch:0,floor:0};
+  const portrait=zoom.value==="portrait", profile=window.SchoolCharacterProfiles?.get(p), h=profile?.height||1.72, extra=Math.max(0,(profile?.build||1)-1.18), camera={x:0,y:portrait?h*.90:h*.52,z:portrait?-(profile?.portraitForm?.artwork==='neutral-procedural-v51'?.79:.68+extra*1.35):-Math.max(1.98,h*1.25)-extra*.8,yaw:0,pitch:0,floor:0};
   try{r.render(camera,[{...p,galleryFinePortrait:portrait&&!walking&&!cosmetic&&!drag,speaking:talking,talkAmount:talking?1:0,yaw:Math.PI+Number(angle.value)*Math.PI/180,walkPhase:walking?(now-walkStart)*.006:0,walkBlend:walking?.88:0}],now/1000);last=now;dirty=false;}catch(e){error.hidden=false;error.textContent="Nie udało się wyświetlić modelu w galerii.";stop();return;}
  }
  raf=requestAnimationFrame(frame);

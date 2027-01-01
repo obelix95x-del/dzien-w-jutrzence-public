@@ -469,6 +469,7 @@
   function markLine(x,y,X,Y,w,c,off,kind){const l=Math.hypot(X-x,Y-y)||1,dx=-(Y-y)*w/l/2,dy=(X-x)*w/l/2;
    let b=[markPoint(x-dx,y-dy,off),markPoint(X-dx,Y-dy,off),markPoint(X+dx,Y+dy,off),markPoint(x+dx,y+dy,off)];markTri([b[0],b[1],b[2]],c,kind);markTri([b[0],b[2],b[3]],c,kind);
   }
+  const studio=a.formalPortrait&&a.portraitForm?.artwork==='neutral-procedural-v51';
   const eyeX=hw*.34,eyeY=1.611,eyeWidth=hw*.135;
   for(const s of [-1,1]){
    const x=s*eyeX;markOval(x,eyeY,eyeWidth,.0065,'#f1e7d8',.003,22);markOval(x,eyeY,.0062,.0054,a.eyes||'#514940',.0042,22);
@@ -476,10 +477,11 @@
    markLine(x-.012,1.631,x+.012,1.632,.0038,a.brow||a.hair,.0032,23);
    if(a.glasses){
     const c=a.frameColor||'#4b403c',rx=eyeWidth+.005,ry=.0118,L=x-rx,R=x+rx,B=eyeY-ry,T=eyeY+ry;
-    for(const z of [[L+.002,B,R-.002,B],[R-.002,B,R,T],[R,T,L,T],[L,T,L+.002,B]])markLine(...z,.0028,c,.008,26);
+    if(studio){const ring=[];for(let i=0;i<8;i++){const t=i*Math.PI/4;ring.push([x+rx*Math.cos(t),eyeY+ry*Math.sin(t)]);}for(let i=0;i<ring.length;i++)markLine(...ring[i],...ring[(i+1)%ring.length],.0025,c,.008,26);}
+    else for(const z of [[L+.002,B,R-.002,B],[R-.002,B,R,T],[R,T,L,T],[L,T,L+.002,B]])markLine(...z,.0028,c,.008,26);
    }
   }
-  if(a.glasses)markLine(-eyeX+eyeWidth+.005,eyeY+.002,eyeX-eyeWidth-.005,eyeY+.002,.0028,a.frameColor||'#4b403c',.008,26);
+  if(a.glasses)markLine(-eyeX+eyeWidth+.005,eyeY+.002,eyeX-eyeWidth-.005,eyeY+.002,studio?.0023:.0028,a.frameColor||'#4b403c',.008,26);
   const nose=markPoint(0,1.566,.013),nl=markPoint(-.010,1.563,.002),nr=markPoint(.010,1.563,.002),nt=markPoint(0,1.595,.002);
   markTri([nl,nose,nt],a.skin);markTri([nose,nr,nt],a.skin);markTri([nl,nr,nose],rgb(a.skin).map(v=>v*.77));
   markLine(-.018,1.535,0,1.533,.003,a.lip||'#986960',.003,24);markLine(0,1.533,.018,1.535,.003,a.lip||'#986960',.003,24);
