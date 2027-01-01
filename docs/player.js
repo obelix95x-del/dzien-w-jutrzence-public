@@ -617,7 +617,7 @@
       if(tempo!==partyBpm){
         partyBpm=tempo;if(partyActive)for(let i=0;i<npcs.length;i++)if(eventRole(npcs[i],walkers[i],i))npcs[i].danceBpm=tempo;
       }
-      if(active===partyActive)return 0;partyActive=active;
+      if(active===partyActive)return 0;partyActive=active;if(!active&&digitalShowCue)clearDigitalShowCue('idle');
       let changed=0;
       for(let i=0;i<npcs.length;i++){const p=npcs[i],w=walkers[i],role=eventRole(p,w,i);
         if(!role)continue;
@@ -771,10 +771,67 @@
       }
       return true;
     }
+    // A short, purely fictional stage-art cue. The actual character walks from
+    // his existing apron position to the decorative unit; no player pose,
+    // school geometry, destructive effect, physical control or machinery changes.
+    let digitalShowCue=null,digitalShowResult='idle';
+    function getDigitalShowCueStatus(){
+      const cue=digitalShowCue;return {active:!!cue,ready:!!cue?.ready&&cue.phase==='ready',phase:cue?.phase||digitalShowResult,actorId:cue?.p.id||null};
+    }
+    function clearDigitalShowCue(result='idle'){
+      const cue=digitalShowCue;if(!cue){digitalShowResult=result;return;}
+      const p=cue.p;p.digitalShowCue=false;p.digitalShowCueAge=0;p.moving=false;p.moveSpeed=0;p.walkBlend=0;p.turning=0;cue.w.speedNow=0;
+      digitalShowCue=null;digitalShowResult=result;
+    }
+    function beginDigitalShowCue(){
+      if(dead||!partyActive||!hall||digitalShowCue)return false;
+      const i=npcs.findIndex(n=>n.id==='canteen-worker'),p=npcs[i],w=walkers[i],home=hall.performers?.canteenHost||hall.performers?.marek,goal=hall.showConsole?.approach||{x:5.5,z:77.15,floor:0,yaw:0};
+      if(!p||!w||!home||!p.partyPresent||p.floor!==goal.floor||p.celebrating||Math.hypot(p.x-home.x,p.z-home.z)>.65){digitalShowResult='waiting';return false;}
+      const d=Math.hypot(goal.x-p.x,goal.z-p.z);
+      if(d<1.6||d>3.25||blocked(goal.x,goal.z,NPC_R)||!pathClear(p.x,p.z,goal.x,goal.z,NPC_R)||!roomToMove(p,i,goal.x,goal.z)){digitalShowResult='blocked';return false;}
+      digitalShowCue={i,p,w,goal,home:{x:p.x,z:p.z,yaw:num(home.yaw,Math.PI)},phase:'walk',age:0,speed:0,stall:0,ready:false,sawShow:false};digitalShowResult='walk';
+      return true;
+    }
+    function updateDigitalShowCue(dt,{showActive=false,demoActive=false}={}){
+      const cue=digitalShowCue;if(!cue||dead)return false;const {p,w,i}=cue,t=clamp(num(dt),0,.1);if(t<=0)return !!cue;
+      if(!partyActive||!p.partyPresent){clearDigitalShowCue('idle');return false;}
+      cue.age+=t;
+      function turn(want){const e=wrap(want-p.yaw),d=clamp(e,-3.15*t,3.15*t);p.yaw=wrap(p.yaw+d);p.turning=d/t;return Math.abs(e)<.09;}
+      function gait(d){p.moveSpeed=d/t;p.moving=d>1e-5;const cycle=.78+.23*clamp(p.moveSpeed/1.1,0,1.3);p.stride+=d*TAU/cycle;p.walkPhase=p.stride%TAU;const blend=clamp(p.moveSpeed/.84,0,1);p.walkBlend+=(blend-p.walkBlend)*(1-Math.exp(-(blend>p.walkBlend?12:15)*t));if(!blend&&p.walkBlend<.002)p.walkBlend=0;}
+      function moveTo(goal){
+        const dx=goal.x-p.x,dz=goal.z-p.z,d=Math.hypot(dx,dz);if(d<.012){gait(0);cue.speed=0;return true;}
+        turn(Math.atan2(dx,dz));const align=clamp((Math.cos(wrap(Math.atan2(dx,dz)-p.yaw))-.40)/.60,0,1),v=Math.min(1.13*align,Math.sqrt(Math.max(0,5.4*d))),before=cue.speed;
+        cue.speed=clamp(before+clamp(v-before,-2.7*t,2.1*t),0,1.13);
+        const step=Math.min(d,(before+cue.speed)*.5*t*align),x=p.x+dx/d*step,z=p.z+dz/d*step;
+        if(!pathClear(p.x,p.z,x,z,NPC_R)||!roomToMove(p,i,x,z)){cue.stall+=t;cue.speed=0;gait(0);return false;}
+        cue.stall=0;p.x=x;p.z=z;p.y=baseY(x,z);gait(step);return false;
+      }
+      // A missed real/demonstration deadline never fabricates a console visit.
+      // Let the already-scheduled abstract lights run, then walk back naturally.
+      if(showActive){cue.sawShow=true;if(cue.phase!=='show'){cue.phase='show';p.digitalShowCue=false;p.digitalShowCueAge=0;}gait(0);if(!p.celebrating)turn(cue.home.yaw);return true;}
+      if(cue.sawShow||!demoActive&&cue.phase!=='return'){cue.phase='return';p.digitalShowCue=false;p.digitalShowCueAge=0;}
+      if(cue.phase==='walk'){
+        if(moveTo(cue.goal)){cue.phase='face';cue.age=0;}
+        else if(cue.stall>1.3){cue.phase='return';digitalShowResult='blocked';}
+      }else if(cue.phase==='face'){
+        gait(0);if(turn(num(cue.goal.yaw,0))){cue.phase='gesture';cue.age=0;}
+      }else if(cue.phase==='gesture'){
+        gait(0);p.digitalShowCue=true;p.digitalShowCueAge=Math.min(.82,.48+cue.age*.63);
+        if(cue.age>=.48){p.digitalShowCue=false;p.digitalShowCueAge=0;cue.ready=true;cue.phase='ready';cue.age=0;}
+      }else if(cue.phase==='ready'){gait(0);turn(cue.home.yaw);}
+      else if(cue.phase==='return'){
+        if(moveTo(cue.home)){if(turn(cue.home.yaw)){clearDigitalShowCue('idle');return false;}}
+        else if(cue.stall>3.0){ // blocked by the player/crowd: resume the usual reserved route
+          const home=hall.performers?.canteenHost||hall.performers?.marek;clearDigitalShowCue('blocked');
+          p.partyPresent=false;invalidateNPC(w);w.partyGoal=home;w.wait=.4;return false;
+        }
+      }
+      return true;
+    }
     // Fictional pedestrian animation: accelerate/brake, turn before walking, and
     // advance the gait from actual distance. No use of any real person's gait.
     function stepNPCs(dt){if(dt<=0)return;planner(dt);for(let i=0;i<npcs.length;i++){
-      const p=npcs[i],w=walkers[i];p.moving=false;p.moveSpeed=0;p.turning=0;
+      const p=npcs[i],w=walkers[i];if(digitalShowCue?.p===p)continue;p.moving=false;p.moveSpeed=0;p.turning=0;
       function turn(want,limit){const old=p.yaw,err=wrap(want-old),delta=clamp(err*(1-Math.exp(-9*dt)),-limit*dt,limit*dt);p.yaw=wrap(old+delta);p.turning=delta/dt;}
       function gait(distance){
         p.moveSpeed=distance/dt;p.moving=distance>1e-5;
@@ -941,7 +998,7 @@
     }
     function dispose(){if(dead)return;dead=true;clear();unlock();while(listeners.length)listeners.pop()();for(const el of added)if(el.parentNode)el.parentNode.removeChild(el);}
     reset();const controls={walk:'WASD / ↑↓',turn:'← → lub przeciągnij widok',sprint:'Shift',jump:'Spacja / B / ○',crouch:'Przytrzymaj C / Ctrl lub X / □',seat:'E / F: usiądź lub wstań',interact:'E',pause:'Esc',touch:'Lewy drążek: ruch. Przeciągnij widok: rozejrzyj się.',assist:'Przytrzymaj G, Y / △ na padzie lub „Prowadź” na ekranie dotykowym. Puść, aby stanąć.',gamepad:'Lewy drążek / krzyżak: ruch · prawy drążek: widok · A / ×: interakcja · B / ○: skok · X / □: kucanie · LB / L1 / L3: bieg · przytrzymaj Y / △: prowadzenie · Start / Options: menu'};
-    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,setPartyActive,setPartyDancing,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
+    return {camera,npcs,controls,startJump,update,getNear,interact,setRoom,reset,dispose,getRoute,getSettings,setSettings,clearInput,getPose,restorePose,getInputStatus,setNavigationTarget,getNavigationStatus,getFloor,getFloorTransition,useStairs,getInteractionPosition,goToInteraction,setTeachingSubject,setPartyActive,setPartyDancing,beginDigitalShowCue,updateDigitalShowCue,getDigitalShowCueStatus,seatAtLesson,leaveLessonSeat,getLessonSeat,getFreeSeat,sitOnSeat,leaveFreeSeat,getReducedMotion,setReducedMotion};
   }
   global.SchoolPlayer={create};
 })(window);

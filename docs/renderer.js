@@ -119,9 +119,10 @@
  function gaitRotations(ph,amp,teacher,eat=0){const a=[];for(let b=0;b<5;b++){if(!b){a.push([1,0,0,1,0,0]);continue;}const arm=b>=3,side=b===1||b===3?1:-1,phase=ph+(side<0?Math.PI:0),grip=teacher&&b===4?.54:1;let swing=Math.sin(phase)*(arm?-.34:.44)*amp*grip,flex=arm?(-.10-.16*Math.max(0,Math.sin(phase+.55)))*amp*grip:.62*Math.max(0,Math.sin(phase+.50))*amp;if(eat>0&&arm){if(b===4){swing=-.30-.52*eat;flex=-.55-1.32*eat;}else{swing=-.45;flex=-.42;}} a.push([Math.cos(swing),Math.sin(swing),arm?1.37:.82,Math.cos(flex),Math.sin(flex),arm?1.115:.49]);}return a;}
  const NO_DANCE=Object.freeze([0,0,0,0]);
  function danceMotion(p,profile,index,time,reduced,walk){
-  if(reduced||!(p?.dancing===true||p?.celebrating===true)||p.galleryPreview||walk>.16||Number(p.walkBlend)>.16)return NO_DANCE;
-  const t=Number.isFinite(time)?time:0,bpm=clamp(Number(p.danceBpm)||124,90,150),cheer=p.celebrating===true,phase=cheer?clamp((Number.isFinite(p.celebrateAge)?p.celebrateAge:t%10.8)-clamp(Number(p.celebrateDelay)||0,0,.4),0,10.8):t*bpm/60*Math.PI+index*.47,
-   style=cheer?(p.celebrateLeader===true?5:4):profile?.special==='snacks'?1:profile?.special==='money'?2:1+((index^(index>>>3))%3),
+  const virtualCue=p?.digitalShowCue===true&&p?.celebrating!==true;
+  if(reduced||!(p?.dancing===true||p?.celebrating===true||virtualCue)||p.galleryPreview||walk>.16||Number(p.walkBlend)>.16)return NO_DANCE;
+  const t=Number.isFinite(time)?time:0,bpm=clamp(Number(p.danceBpm)||124,90,150),cheer=p.celebrating===true,phase=virtualCue?clamp(Number(p.digitalShowCueAge)||.52,.48,.82):cheer?clamp((Number.isFinite(p.celebrateAge)?p.celebrateAge:t%10.8)-clamp(Number(p.celebrateDelay)||0,0,.4),0,10.8):t*bpm/60*Math.PI+index*.47,
+   style=virtualCue?5:cheer?(p.celebrateLeader===true?5:4):profile?.special==='snacks'?1:profile?.special==='money'?2:1+((index^(index>>>3))%3),
    width=clamp(Number(profile?.build)||1,.84,profile?.special==='snacks'?1.62:1.38),sh=clamp(Number(profile?.shoulderRatio)||1,.9,1.1),hip=clamp(Number(profile?.hipRatio)||1,.9,1.1);
   return [phase,style,.179*width*sh*(profile?.special==='snacks'?.94:1),.092*width*hip];
  }

@@ -15,12 +15,12 @@ function split(seconds){
  const t=Math.max(0,Math.ceil(seconds));
  return [Math.floor(t/86400),Math.floor(t/3600)%24,Math.floor(t/60)%60,t%60];
 }
-function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wallNow=()=>Date.now(),onOpen,onClose,onJoin,onCelebrate,onSpeech,trackTitles}={}){
+function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wallNow=()=>Date.now(),onOpen,onClose,onJoin,onCelebrate,onSpeech,getShowCueStatus,onHallDemo,trackTitles}={}){
  let dialog=null,ui=null,audio=null,loadedFile=null,track=0,wants=false,playing=false,disposed=false,opener=null,joining=false;
  let master=1,muted=false,speaking=false,hidden=false,reduced=false,own=.58,gain=0,stamp=null,nonce=0;
  let remaining=null,afterMidnight=false,celebrated=false,lastWall=null,pendingMidnight=false,demoEnd=null,demoLeft=null,confettiEnd=0,lastPaint=-1,status='';
  const CELEBRATION_MS=24000;
- let celebration=null,celebrationFX=null,celebrationLaunch=null,celebrationTitle=null,celebrationMode=null,celebrationUntil=0,gameActive=false;
+ let celebration=null,celebrationFX=null,celebrationLaunch=null,celebrationTitle=null,celebrationMode=null,celebrationUntil=0,celebrationLed=false,gameActive=false;
  let speechFired=false,speechNotice=null,speechVisible=false,demoType=null;
  const listeners=[];
  function on(el,key,fn){if(!el?.addEventListener)return;el.addEventListener(key,fn);listeners.push(()=>el.removeEventListener?.(key,fn));}
@@ -176,7 +176,10 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   celebration.className='party-cheer-overlay'+(dialog?.open?' in-party-dialog':'');
   celebrationMode.textContent=demo?'PRÓBA · pokaz cyfrowy':'PÓŁNOC W POLSCE · pokaz cyfrowy';
   celebration.hidden=false;celebrationUntil=now+CELEBRATION_MS;
-  displayLaunch();displayFireworks(now);
+  const ready=typeof getShowCueStatus==='function'?!!getShowCueStatus()?.ready:true;celebrationLed=ready;
+  celebrationTitle.textContent=ready?'Pan Marek rozpoczyna pokaz!':'Rozpoczyna się cyfrowy pokaz świateł';
+  if(ready)displayLaunch();else celebrationLaunch.replaceChildren();
+  displayFireworks(now);
   // Parent owns opt-in audio and game choreography. This module never starts
   // new audio in response to a wall-clock event.
   onCelebrate?.({demo:!!demo,at:real});
@@ -222,7 +225,13 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   }
   if(ui&&demoEnd!==null){
    const n=Math.max(0,Math.ceil((demoEnd-now)/1000));
-   if(n!==demoLeft){demoLeft=n;ui.demo.textContent=n?(demoType==='speech'?'Próba przemowy: ':'Próba pokazu: ')+n+' s':'Próba zakończona! Tak wyglądałoby powitanie roku.';}
+   if(n!==demoLeft){
+    demoLeft=n;ui.demo.textContent=n?(demoType==='speech'?'Próba przemowy: ':'Próba pokazu: ')+n+' s':'Próba zakończona! Tak wyglądałoby powitanie roku.';
+    if(n>0&&n<=6&&gameActive&&typeof getShowCueStatus==='function'){
+      const cue=getShowCueStatus();
+      ui.demo.textContent+=' · '+(cue?.ready?'Pan Marek jest przy konsoli.':cue?.active?'Zamknij panel, aby zobaczyć podejście Pana Marka.':'Pan Marek jeszcze idzie do hali — gdy będzie przy scenie, uruchom próbę ponownie.');
+    }
+   }
    if(n===0){demoEnd=null;demoType=null;ui.tryDemo.textContent='Powtórz próbę 10 s';ui.fullDemo.textContent='Powtórz przemowę i pokaz (60 s)';showSpeechNotice(null);showCelebration(true,now,real);}
   }
   if(ui&&confettiEnd&&now>=confettiEnd){ui.confetti.replaceChildren();confettiEnd=0;}
@@ -237,7 +246,7 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   for(const name of ['dni','godziny','minuty','sekundy']){const d=el('strong',{text:'00'});digits.push(d);blocks.append(el('div',{},d,el('small',{text:name})));}
   const before=el('p',{class:'party-hint',text:'Odliczanie do 1 stycznia 2027, godz. 00:00 w Polsce (Europe/Warsaw). Opiera się na zegarze twojego urządzenia.'});
   const congrats=el('div',{class:'party-congrats',hidden:true},el('strong',{text:'Szczęśliwego Nowego Roku 2027!'}),el('span',{text:'Niech to będzie dobry rok, pełen pomysłów, nauki i zabawy.'}));
-  const tryDemo=button('Próba odliczania · 10 s'),fullDemo=button('Próba: przemowa + pokaz (60 s)'),demo=el('p',{class:'party-demo',text:'Próba jest osobną zabawą, nie zmienia prawdziwego odliczania.'});
+  const tryDemo=button('Próba odliczania · 10 s'),fullDemo=button('Próba: przemowa + pokaz (60 s)'),hallDemo=typeof onHallDemo==='function'?button('Próba pokazu w hali · 10 s'):null,demo=el('p',{class:'party-demo',text:'Próba jest osobną zabawą, nie zmienia prawdziwego odliczania.'});
   const select=el('select',{id:'party-track','aria-label':'Wybór muzyki'});
   const files=el('input',{type:'file',multiple:'',accept:'audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac,.opus',hidden:true,id:'party-files'});
   const add=button('Dodaj utwory'),reset=button('Muzyka gry');
@@ -258,7 +267,7 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   const volume=el('input',{type:'range',min:'0',max:'100',step:'1',value:String(Math.round(own*100)),'aria-label':'Głośność muzyki'}),vol=el('output',{text:Math.round(own*100)+'%'});
   const statusEl=el('p',{class:'party-status',role:'status','aria-live':'polite',text:'Muzyka odtwarzana wyłącznie po kliknięciu.'});
   const controls=el('section',{class:'party-section'},el('h3',{text:'Muzyka na imprezę'}),nowText,select,el('div',{class:'party-actions'},playButton,next),files,el('div',{class:'party-actions party-files'},add,reset),el('p',{class:'party-local-note',text:'Wybierz kilka plików z urządzenia. Zagrają po kolei w pętli, tylko u Ciebie, do odświeżenia strony.'}),el('label',{class:'party-volume'},el('span',{text:'Głośność'}),volume,vol),badge,statusEl);
-  const countdown=el('section',{class:'party-section party-midnight'},el('h3',{text:'Prawdziwe odliczanie do północy'}),blocks,before,congrats,el('div',{class:'party-actions'},tryDemo,fullDemo),demo);
+  const countdown=el('section',{class:'party-section party-midnight'},el('h3',{text:'Prawdziwe odliczanie do północy'}),blocks,before,congrats,el('div',{class:'party-actions'},...([tryDemo,fullDemo,hallDemo].filter(Boolean))),demo);
   const footer=el('footer',{class:'party-foot'},el('p',{text:'Kliknij ‘Idź na imprezę’, aby włączyć muzykę i wybrać wielką arenę. Muzyka gra także po zamknięciu tego okna.'}));
   if(typeof onJoin==='function'){const join=button('Idź na imprezę');join.className='party-primary';footer.append(join);on(join,'click',()=>{if(!wants)play();joining=true;closeParty();onJoin();});}
   const program=el('section',{class:'party-program','aria-label':'Program koncertu'},
@@ -276,6 +285,7 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   on(volume,'input',()=>{own=clamp(Number(volume.value)/100);vol.textContent=Math.round(own*100)+'%';});
   on(tryDemo,'click',()=>startDemo('quick'));
   on(fullDemo,'click',()=>startDemo('speech'));
+  if(hallDemo)on(hallDemo,'click',()=>{if(onHallDemo?.()){startDemo('quick');if(demoEnd!==null&&demoType==='quick'){joining=true;closeParty();}}else ui.demo.textContent='Najpierw wejdź do fikcyjnej hali, aby obejrzeć postać Pana Marka i cyfrowy pokaz.';});
   on(doc,'visibilitychange',()=>{if(doc.hidden)halt('Zakładka została ukryta. Kliknij Odtwórz, aby wznowić.');});
   on(root,'pagehide',()=>halt('Muzyka zatrzymana.'));
   buttons();
@@ -305,7 +315,7 @@ function create({document:doc=root.document,audioFactory=()=>new root.Audio(),wa
   if(audio&&(gain>0||wants||changed))applyVolume(false,dt);
   if(dialog?.open&&changed)buttons();
   if(reduced&&confettiEnd){ui?.confetti.replaceChildren();confettiEnd=0;}
-  if(motionChanged&&reduced&&celebrationUntil){displayLaunch();displayFireworks(now);}
+  if(motionChanged&&reduced&&celebrationUntil){if(celebrationLed)displayLaunch();displayFireworks(now);}
   // Track actual midnight even when the party dialog is closed. Time is sampled
   // rather than recalculated per frame; no late startup show or repeated midnight.
   const interval=gameActive||wants||dialog?.open||celebrationUntil||demoEnd!==null?150:750;

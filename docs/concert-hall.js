@@ -15,6 +15,7 @@ const spec=Object.freeze({
  entry:Object.freeze({x:6.8,z:56.6,floor:0,yaw:0}),
  center:Object.freeze({x:0,z:70,floor:0,yaw:0}),
  performers:Object.freeze({director:Object.freeze({x:0,z:77.15,floor:0,yaw:Math.PI}),canteenHost:Object.freeze({x:3,z:77.15,floor:0,yaw:Math.PI})}),
+ showConsole:Object.freeze({id:'digital-show-console',x:5.5,z:78.0,w:1.30,d:.48,label:'START POKAZU',kind:'digital-light-art',approach:Object.freeze({x:5.5,z:77.15,floor:0,yaw:0})}),
  stageActors:Object.freeze({host:Object.freeze({x:0,z:79.4,y:1.07,floor:0,yaw:Math.PI}),keys:Object.freeze({x:-4.8,z:81.3,y:1.07,floor:0,yaw:Math.PI}),drums:Object.freeze({x:4.8,z:81.9,y:1.07,floor:0,yaw:Math.PI})}),
  concession:Object.freeze({x:11.6,z:65.5,floor:0,yaw:-Math.PI/2})
 });
@@ -131,6 +132,27 @@ function apply(world=global.SchoolWorld){
  }
  box(0,.043,77.15,19.7,.014,2.53,'#524961','floor');
  box(0,.055,75.91,19.6,.016,.082,P.gold,'light');
+ // A small fictional digital light-art display beside the stage apron.
+ // Its on-screen START action refers only to the game's abstract sky graphics;
+ // the model depicts no pyrotechnics, firing equipment, wiring or mechanism.
+ // The console's entire physical footprint is outside the dance area and the
+ // predefined walking approach, and its bright text faces the audience.
+ const desk=spec.showConsole,dx=desk.x,dz=desk.z;
+ box(dx,.065,dz,desk.w,.12,desk.d,P.black);
+ box(dx,.49,dz,.88,.79,.36,P.navy);
+ box(dx,.88,dz,1.03,.095,.43,P.frame);
+ box(dx,.98,dz,desk.w,.125,desk.d,P.screen);
+ box(dx,1.29,dz+.13,1.22,.47,.12,P.black,'board');
+ plaque(dx,1.29,dz+.043,1.12,.29,desk.label,0,-1,P.navy,P.white);
+ box(dx,1.53,dz+.040,1.22,.045,.065,P.cyan,'light');
+ box(dx-.54,1.29,dz+.045,.045,.43,.075,P.cyan,'light');
+ box(dx+.54,1.29,dz+.045,.045,.43,.075,P.gold,'light');
+ box(dx,1.057,dz-.11,.28,.043,.19,P.cyan,'light');
+ box(dx-.39,1.055,dz-.10,.19,.038,.105,P.blue,'light');
+ box(dx+.39,1.055,dz-.10,.19,.038,.105,P.purple,'light');
+ box(dx,.74,dz-.191,.62,.055,.025,P.cyan,'light');
+ block(dx,dz,desk.w,desk.d);
+
  // The main stage is a raised solid platform, leaving a broad flat downstage
  // apron where the speaking characters and dancers have ordinary game physics.
  solid(0,.525,81.75,20.0,1.05,6.10,P.black,'furniture');

@@ -152,6 +152,8 @@ const galleryDialog=$("character-gallery");
 const galleryOpen=()=>!!galleryDialog?.open;
 const party=window.SchoolNewYearParty?.create?.({
  trackTitles:["Korytarz disco","Północny błysk","Trójka odlicza"],onSpeech:eventSpeech,onCelebrate:eventCelebrate,
+ getShowCueStatus:()=>player.getDigitalShowCueStatus?.(),
+ onHallDemo(){if(!running||!nearConcert())return false;partyGatherUntil=Math.max(partyGatherUntil,performance.now()+300000);return true;},
  onOpen(){partyAudioAllowed=true;player.clearInput?.();releasePointer();stopNPCSpeech();rendered=false;},
  onClose(){rendered=false;if(running&&!modal)canvas.focus({preventScroll:true});},
  onJoin(){partyGatherUntil=Math.max(partyGatherUntil,performance.now()+300000);if(modal)closeModal();if(!running)go("free");const station=world.interactables.find(p=>p.id===(world.concertHall?.stationId||"apel"));if(station){selectedTarget=station;updateHUD();toast(world.concertHall?"Wielka hala koncertowa · przytrzymaj G, aby dojść tam pieszo.":"Sylwester w sali gimnastycznej. Przytrzymaj G, aby dojść do imprezy.");}}
@@ -821,6 +823,7 @@ window.addEventListener("resize",()=>{renderer.resize();rendered=false;});
 window.addEventListener("pagehide",()=>{saveProgress();stopNPCSpeech();partyAnnouncements?.stop?.();});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){player.clearInput?.();saveProgress();classroomSession?.clock.pause();stopNPCSpeech();updateClassroomClock();}last=performance.now();fpsSampleStart=null;fpsFrames=0;framePolicy.reset();rendered=false;});
 let renderRetry=0,renderErrors=0;
+let digitalCueStarted=false,digitalCueNotice=false;
 let partyDanceActive=false,partyDanceCheckAt=0,partyDanceBpm=124,partyMusicActive=false;
 function nearConcert(){const h=world.concertHall?.bounds,c=player.camera;return !!h&&c.x>=h.minX&&c.x<=h.maxX&&c.z>=h.minZ&&c.z<=h.maxZ;}
 function updatePartyAttendance(now,st){
@@ -848,10 +851,23 @@ function loop(now){
   concertShow?.update?.({now,active:running,playing:!!st?.playing,wants:!!st?.wants,track:st?.local?1:st?.track,timeSec:st?.timeSec,durationSec:st?.durationSec,hidden:document.hidden,midnightSpeaking:partyEventSpeaking(),nearby:!!world.concertHall&&Math.abs(player.camera.x)<=16&&player.camera.z>=55&&player.camera.z<=85.8,reducedMotion:player.getReducedMotion?.().effective,actors:player.npcs});
   if(!running||document.hidden||paused){fpsSampleStart=null;fpsFrames=0;}
   updatePartyActors(now);
+  // Countdown and historical midnight remain authoritative. A visible, opt-in
+  // fictional character cue may prepare during the final seconds of either.
+  const prep=st?.demoRemaining!==null&&st?.demoRemaining!==undefined?st.demoRemaining:!st?.afterMidnight?st?.remaining:null;
+  const preparing=Number.isFinite(prep)&&prep>0&&prep<=6;
+  const showActive=!!st?.celebrating||partyCheerActive(now);
+  let paintCue=false;
+  if(running&&!document.hidden&&!studio&&!meeting.isOpen()&&!modal){
+   if(!preparing){digitalCueStarted=false;digitalCueNotice=false;}
+   else if(nearConcert()&&!showActive&&!digitalCueStarted&&prep>=4){
+    if(player.beginDigitalShowCue?.()){digitalCueStarted=true;toast("Pan Marek podchodzi do dekoracyjnej konsoli cyfrowego pokazu.");}
+   }else if(nearConcert()&&!showActive&&!digitalCueStarted&&prep<=3&&!digitalCueNotice){digitalCueNotice=true;toast("Pan Marek jeszcze idzie do hali — gdy będzie przy scenie, uruchom próbę ponownie.");}
+   paintCue=!!player.updateDigitalShowCue?.(dt,{showActive,demoActive:preparing});
+  }
   if(!document.hidden){player.update(dt,canInput());updateSteps();ambientTick(now);meeting.tick(now,dt);}
   const speakingForeground=partyEventSpeaking()||(voiceStateCache?.speaking&&voiceStateCache.priority!=="ambient");
   dialogueScene?.update?.({now,active:running&&!document.hidden&&!studio&&!paused&&!speakingForeground&&ambientVoices&&(npcVoices||npcSubtitles)&&(npcSubtitles||(!muted&&soundVolume>0&&voiceVolume>0)),player:player.camera,actors:campusDialogueActors,phase:phase(),world});
-  const paintCelebration=(partyCheerActive(now)||now<partySpeechUntil||st?.celebrating)&&!!party?.isOpen?.()&&!modal&&!studio&&!meeting.isOpen();
+  const paintCelebration=(partyCheerActive(now)||now<partySpeechUntil||st?.celebrating||paintCue)&&!!party?.isOpen?.()&&!modal&&!studio&&!meeting.isOpen();
   if(framePolicy.shouldRender(now,{running,hidden:document.hidden||studio,paused:paused&&!paintCelebration,quality:qualityPrefs,dirty:!rendered})&&now>=renderRetry){
    try{renderer.render(player.camera,dialogueScene?.decorate?.(meeting.actors(),now)||meeting.actors(),now/1000);rendered=true;renderErrors=0;if(!paused)sampleFPS(now);}
    catch(e){if(!renderErrors){console.error(e);toast("Błąd grafiki. Ponawiam próbę wyświetlenia; dziennik nadal działa.");}renderErrors++;renderRetry=now+Math.min(8000,1000*2**Math.min(3,renderErrors-1));rendered=false;}
