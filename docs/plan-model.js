@@ -13,23 +13,25 @@ function example(){
  function add(floor,x,y,w,h,type,name,side,at){
   p.rooms.push({floor,x,y,w,h,type,name,note:'',doors:side?[{side,at}]:[]});
  }
- add(0,0,0,7.5,7,'room','Sala 01','E',3.5);
- add(0,0,7,7.5,6.5,'room','Sala 02','E',3);
- add(0,0,13.5,7.5,7,'office','Sekretariat','E',3.5);
+ add(0,0,0,7.5,7,'office','Sekretariat','E',3.5);
+ add(0,0,7,7.5,6.5,'office','Dyrekcja','E',3);
+ add(0,0,13.5,7.5,7,'service','Zaplecze','E',3.5);
  add(0,7.5,0,3,20.5,'corridor','Korytarz');
- add(0,0,20.5,10.5,6.5,'corridor','Hol wejściowy');
- add(0,0,27,10.5,10,'other','Biblioteka','N',6);
- for(let f=0;f<2;f++){
-  if(f){
-   add(1,0,20.5,10.5,5.5,'office','Gabinet','S',6);
-   add(1,0,30,10.5,7,'room','Sala 10','N',6);
-  }
-  add(f,f?0:10.5,26,f?42:31.5,4,'corridor','Korytarz główny');
-  add(f,10.5,20.5,10,5.5,'room',f?'Sala 11':'Sala 03','S',5);
-  add(f,20.5,20.5,6,5.5,'wc','WC','S',3);
-  add(f,26.5,20.5,8,5.5,'office',f?'Gabinet':'Dyrekcja','S',4);
-  add(f,34.5,20.5,7.5,5.5,'service','Zaplecze','S',4);
-  for(let i=0;i<3;i++)add(f,10.5+i*10.5,30,10.5,7,'room','Sala '+(f?12+i:'0'+(4+i)),'N',3);
+ const rows=[
+  [['Atelier liczb i ruchu','Laboratorium natury','Klub projektowy','Pracownia atlasów','Stołówka pod lipą'],
+   ['Studio słowa','Klub uczniowski','Strefa odpoczynku','Sala ruchu','Biblioteka i czytelnia']],
+  [['Pracownia matematyczna','Strefa cichej nauki','Pracownia obywatelska','Scena i kolor','Strefa odpoczynku'],
+   ['Pracownia fizyczna','Galeria inspiracji','Laboratorium kodu','Pokój nauczycielski','Kącik czytelniczy']]
+ ];
+ for(const f of [0,1]){
+  const ends=f?[0,8.5,17,26,34.5,42]:[0,8.5,17,25,33.5,42];
+  add(f,0,26,42,4,'corridor',f?'Hol galerii':'Aleja pracowni');
+  if(!f)add(0,0,20.5,2,5.5,'corridor','Hol wejściowy');
+  for(const side of [0,1])rows[f][side].forEach((name,i)=>{
+   const start=!f&&!side&&!i?2:ends[i],w=ends[i+1]-start;
+   const type=name==='Pokój nauczycielski'?'office':name==='Sala ruchu'?'sport':i===4?'other':'room';
+   add(f,start,side?30:20.5,w,side?7:5.5,type,name,side?'N':'S',Math.round(w)/2);
+  });
  }
  add(0,42,24,4.5,8,'corridor','Łącznik');
  add(0,46.5,8,13,27,'sport','Hala sportowa','W',20);

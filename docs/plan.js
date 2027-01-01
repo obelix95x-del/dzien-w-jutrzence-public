@@ -33,7 +33,7 @@ function notice(message){
 }
 try{
  const raw=localStorage.getItem(key);
- if(raw)p=M.parse(raw);
+ if(raw){const saved=M.parse(raw);if(!saved.example)p=saved;}
  $('save').textContent=raw?'Zapisano w przeglądarce':'Zapis lokalny po pierwszej zmianie';
 }catch{$('save').textContent='Nie odczytano zapisu • pobierz kopię';}
 const snapshot=()=>JSON.stringify(p);
@@ -97,10 +97,15 @@ function draw(){
   if(active)handles+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${bad?'#b93220':'#087b5b'}" stroke-width=".25" pointer-events="none"/>`;
   const vertical=h>w*1.6&&w<5,wide=vertical?h:w,short=vertical?w:h;
   if(wide>2){
-   const size=Math.min(.99,wide/Math.max(3,r.name.length*.56+1),short*.55);
    const labelX=w>29&&r.type==="corridor"?x+7:x+w/2;
    const area=short>=4&&wide>=5&&w/h<5;
-   labels+=`<g transform="translate(${labelX} ${y+h/2}) rotate(${vertical?-90:0})">${text(0,area?-.52:0,clipText(r.name,Math.floor(wide*2.7)),Math.max(.56,size),'#173e37','font-weight="650"')}${area?text(0,.68,metres(w*h)+' m²',.76,'#44605a'):''}</g>`;
+   const lines=[''];
+   for(const word of r.name.split(/\s+/)){
+    if(area&&lines.length<3&&lines.at(-1)&&lines.at(-1).length+word.length+1>wide*1.85)lines.push('');
+    lines[lines.length-1]=(lines.at(-1)+' '+word).trim();
+   }
+   const size=Math.max(.56,Math.min(.99,wide/Math.max(3,Math.max(...lines.map(s=>s.length))*.57+1),short*.55));
+   labels+=`<g transform="translate(${labelX} ${y+h/2}) rotate(${vertical?-90:0})">${lines.map((s,k)=>text(0,(k-(lines.length-1)/2)*1.04-(area?.49:0),clipText(s,Math.floor(wide*2.7)),size,'#173e37','font-weight="650"')).join('')}${area?text(0,.68+(lines.length-1)*.52,metres(w*h)+' m²',.76,'#44605a'):''}</g>`;
   }
   r.doors.forEach((d,j)=>{
    const a=M.edge(r,d);
@@ -163,8 +168,9 @@ function buttons(){
  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===tool));
 }
 function refresh(){
+ $('upper').hidden=f!==1;
  buttons();$('hint').textContent=tools[tool][1];$('level').textContent=floors[f]+(p.example?' · przykład':'');
- $('spec').textContent=p.rooms.filter(visible).length+' pom.  /  '+(f?'42 × 16,5':'59,5 × 37')+' m';
+ $('spec').textContent=p.rooms.filter(r=>visible(r)&&r.type!=='corridor').length+' pom.  /  '+(f?'42 × 16,5':'59,5 × 37')+' m';
  svg.style.cursor=tool==='select'?'default':tool==='pan'?'grab':'crosshair';
  bindText($('notes'),p,'notes');draw();panel();
 }
@@ -244,6 +250,12 @@ function replace(next){
  const prev=snapshot();p=next;record(prev);f=0;choose();magnify(0);
 }
 $('new').onclick=()=>{replace(M.blank());};
+$('upper').onclick=()=>{
+ if(!confirm('Zastąpić pomieszczenia na piętrze układem z gry? Parter, schody i notatki na mapie zostaną zachowane.'))return;
+ const rooms=p.rooms.filter(r=>!r.floor).concat(M.example().rooms.filter(r=>r.floor));
+ if(rooms.length>500)return notice('Za dużo pomieszczeń w projekcie.');
+ choose();edit(()=>p.rooms=rooms);magnify(0);
+};
 $('example').onclick=()=>replace(M.example());
 $('download').onclick=()=>{
  const link=document.createElement('a');
