@@ -133,3 +133,8 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 ## v51 - original neutral fictional formal avatar
 - A new procedural adult facial design, entirely from generic anatomy: proportioned cheek/jaw, rounded eyewear with thinner frames, softer eyelid and lip tones, and hand-authored analytic skin shading.
 - The distant renderer matches the eyewear style; the gallery and school use the same face model, with a tighter gallery portrait crop for the formal design. No real reference images, older likeness, identifying characteristics, personal data or voice media were used or changed.
+
+## v52 - entirely fictional student cohort model catalogue
+- Nine school-age studio groups from preschool through class VIII, with illustrative model counts, height-proportional fictional avatars and class name badges. The two established special pupils retain their original meshes and are marked class VIII.
+- Existing anonymous and invented walkers represent all nine groups; no new walkers, room layouts, collision, attendance, schedules or real pupil lists are added. Catalogue-only examples use one reusable gallery preview slot.
+- Fictional homeroom roles only for IV–VIII. No staff names or real grade-to-person assignments are used in these groups. The existing game, saved grades, playlist and multiplayer remain independent of the catalogue.

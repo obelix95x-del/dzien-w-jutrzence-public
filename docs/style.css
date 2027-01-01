@@ -1609,3 +1609,16 @@ html[data-quality="eco"] .npc-caption{box-shadow:none}
 .launch-voice-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
 .launch-voice-row .launch-voices{margin-top:0}
 .launch-voice-row button{padding:7px 10px;font-size:.82rem}
+
+/* Fictional model catalogue, never a real attendance display. */
+.student-directory{margin-top:24px;scroll-margin-top:80px}
+.student-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;align-items:start}
+.student-group{padding:10px;margin:0;min-width:0}
+.student-group summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.student-group summary::before{content:'▸';color:#345c60}.student-group[open] summary::before{content:'▾'}
+.student-count{font-size:.76rem;color:#495f52;background:#e8eee1;border-radius:20px;padding:4px 8px;white-space:nowrap}
+.student-homeroom{margin:8px 0;font-size:.81rem;color:#45574e}
+.student-samples{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:5px}
+.student-samples button{display:flex;justify-content:space-between;gap:7px;align-items:center;text-align:left;width:100%;min-height:44px;padding:8px 10px;overflow-wrap:anywhere;white-space:normal}
+.student-samples small{font-size:.68rem;color:#4f625b;white-space:normal;flex-shrink:0}
+@media (max-width:480px){.student-groups{grid-template-columns:1fr}.student-samples button{align-items:flex-start;flex-direction:column;gap:3px}}

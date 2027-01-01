@@ -20,11 +20,14 @@ for(const [i,p] of (window.SchoolFaculty?.staff||[]).entries()){
  staffActors.set(p.name,actors.length);
  actors.push({id,kind:'adult',name:p.name,staffName:p.name,role:p.role,subjects:p.subjects,fictional:true,x:0,y:0,z:0,yaw:Math.PI,waypoints:[],floor:0,galleryPreview:true});
 }
-for(let i=0;i<actors.length;i++){const p=actors[i],o=d.createElement("option");o.value=String(i);o.textContent=p.id?.startsWith("apel-uczen-")?"Uczeń w grze "+p.id.slice(-1):(p.name||p.staffName||"Postać "+(i+1));select.appendChild(o);}
+const studentCatalogue=new Map();for(const group of window.SchoolWorld.studentGroups||[])for(const sample of group.samples)studentCatalogue.set(sample.id,{group,sample});
+function optionLabel(p,i){const name=p.name||p.staffName||"Postać "+(i+1);return name+(p.cohortLabel?" · "+p.cohortLabel:"");}
+for(let i=0;i<actors.length;i++){const p=actors[i],o=d.createElement("option");o.value=String(i);o.textContent=optionLabel(p,i);select.appendChild(o);}
+let catalogueSlot=-1,catalogueOption=null;
 let r=null,canvas=null,raf=0,observer=null,dirty=true,last=0,walking=false,walkStart=0,drag=null,cosmetic=false, talking=false;
 const allowsCosmetic=()=>!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 function selectedSpecial(p){return !!window.SchoolCharacterProfiles?.get(p)?.special && allowsCosmetic();}
-function changed(){const p=actors[Number(select.value)]||actors[0];role.textContent=p?.role||"Postać fikcyjna";const next=selectedSpecial(p);if(next!==cosmetic){cosmetic=next;r?.setReducedMotion?.(!walking&&!cosmetic&&!talking);}dirty=true;}
+function changed(){const p=actors[Number(select.value)]||actors[0];role.textContent=(p?.role||"Postać fikcyjna")+(p?.cohortLabel?" · "+p.cohortLabel+" (fikcyjna grupa)":"");const next=selectedSpecial(p);if(next!==cosmetic){cosmetic=next;r?.setReducedMotion?.(!walking&&!cosmetic&&!talking);}dirty=true;}
 function frame(now){
  if(!r||!dialog.open)return;
  const p=actors[Number(select.value)]||actors[0], speaking=!!window.SchoolNPCSpeak?.isSpeaking?.(p?.id)&&allowsCosmetic();
@@ -48,6 +51,17 @@ let returnFocus=trigger;
 window.SchoolStaffStudio=Object.freeze({
  show(name,opener){const i=staffActors.get(name);if(i===undefined)return false;
   returnFocus=opener||trigger;select.value=String(i);angle.value="0";changed();open();return true;}
+});
+// Only the selected catalogue-only sample exists as a preview. It never joins the
+// school's world, movement, attendance, save state or multiplayer packets.
+window.SchoolStudentStudio=Object.freeze({
+ show(id,opener){const row=studentCatalogue.get(id);if(!row)return false;let i=actors.findIndex(a=>a.id===id);
+  if(i<0){const {group,sample}=row,p={id:sample.id,name:sample.alias,kind:'student',role:'Przykładowy model ucznia',fictional:true,cohortId:group.id,cohortLabel:group.label,color:sample.color||'#829eaa',x:0,z:0,y:0,yaw:Math.PI,floor:0,waypoints:[],galleryPreview:true};
+   if(catalogueSlot<0){catalogueSlot=actors.length;catalogueOption=d.createElement('option');catalogueOption.value=String(catalogueSlot);actors.push(p);select.appendChild(catalogueOption);}else actors[catalogueSlot]=p;
+   i=catalogueSlot;catalogueOption.textContent=optionLabel(p,i);
+  }
+  returnFocus=opener||trigger;select.value=String(i);angle.value='0';changed();open();return true;
+ }
 });
 trigger.addEventListener("click",()=>{returnFocus=trigger;open();});
 $("gallery-close").addEventListener("click",()=>dialog.close());

@@ -1040,5 +1040,32 @@ for(const [id,x] of [['kalina',-1.00],['pietro-mila',44.2],['cleaner-two',43],['
 // Physical rendering coordinates. The logical charts retain all room, save and collision identifiers;
 // both sides of each seam have precisely the same physical position and height.
 function physical(p){const floor=Number.isInteger(p.floor)?p.floor:(floors.find(f=>p.x>=f.minX&&p.x<=f.maxX&&p.z>=f.minZ&&p.z<=f.maxZ)?.id??0);const shift=floor===1?43:floor===2?72:0;return {...p,x:p.x-shift,floor};}
-window.SchoolWorld={boxes,colliders,rooms,interactables,npcs,signs,seats,stair,physical,floorZones:floors,spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
+// Entirely invented class-model catalogue, not a school population or class list.
+// A few existing fictional avatars are representative models; no new walkers,
+// classrooms, timetables, locations or other population information are created.
+const grades=['Przedszkole','Klasa I','Klasa II','Klasa III','Klasa IV','Klasa V','Klasa VI','Klasa VII','Klasa VIII'];
+const romans=['0','I','II','III','IV','V','VI','VII','VIII'];
+const modelCounts=[7,6,8,7,6,9,7,8,6]; // arbitrary illustrative catalogue sizes only
+const sizeBases=[1.07,1.15,1.23,1.30,1.38,1.46,1.53,1.60,1.67];
+const assignment={
+ 'apel-uczen-1':[0,'Pestka',1.07],'apel-uczen-2':[1,'Kropka',1.17],
+ 'apel-uczen-3':[2,'Piórko',1.24],'apel-uczen-4':[3,'Sówka',1.32],
+ 'lena':[4,null,1.39],'olo':[5,null,1.46],'maks':[6,null,1.52],
+ 'pietro-mila':[7],'rozmowa-nela':[7],'rozmowa-feliks':[7],
+ 'kalina':[8],'rozmowa-irys':[8],'student-k':[8],'student-bolek':[8]
+};
+const cohortProfiles={};
+for(const n of npcs){const a=assignment[n.id];if(!a)continue;const [grade,alias,height]=a;n.cohortId=grade;n.cohortLabel=grades[grade];n.fictional=true;if(alias)n.name=alias;cohortProfiles[n.id]=Object.freeze({grade,height:Number.isFinite(height)?height:null});}
+for(const q of interactables){const a=assignment[q.npcId||q.id];if(a){q.cohortId=a[0];q.cohortLabel=grades[a[0]];}}
+const catalogueMotifs=['Promyk','Koral','Motyl','Żwirek','Mięta','Fala','Płatek','Rysik','Zefir'];
+const catalogueColors=['#6489ac','#c68c74','#92a77a','#b28bab','#cfac65','#6e9995','#7485a1','#b87d90','#8da787'];
+const studentGroups=Object.freeze(grades.map((label,grade)=>{
+ const samples=npcs.filter(n=>n.cohortId===grade).map(n=>Object.freeze({id:n.id,alias:n.name,active:true}));
+ for(let j=samples.length;j<modelCounts[grade];j++){
+  const id='class-preview-'+grade+'-'+(j+1),alias=catalogueMotifs[(grade*3+j)%catalogueMotifs.length]+' '+romans[grade]+'-'+(j+1),height=+(sizeBases[grade]+(((j*3+grade*2)%7)-3)*.008).toFixed(3);
+  samples.push(Object.freeze({id,alias,active:false,color:catalogueColors[(grade+j*2)%catalogueColors.length]}));cohortProfiles[id]=Object.freeze({grade,height});
+ }
+ return Object.freeze({id:grade,label,homeroom:grade>=4?'Wychowawca grupy '+romans[grade]+' • fikcyjna rola':null,samples:Object.freeze(samples)});
+}));
+window.SchoolWorld={boxes,colliders,rooms,interactables,npcs,signs,seats,stair,physical,floorZones:floors,studentGroups,cohortProfiles:Object.freeze(cohortProfiles),spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
 })();

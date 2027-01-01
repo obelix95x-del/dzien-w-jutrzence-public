@@ -119,7 +119,9 @@ function get(npc={},index=0){
  const seed=hash('fictional-cast-v12:'+id),rand=n=>unit(seed,n),adult=isAdult(npc)||id.startsWith('teacher-')||otherAdultIds.has(id)||!!extraFor(id);
  const row=Object.prototype.hasOwnProperty.call(cast,id)?cast[id]:(extraFor(id)||genericProfile(npc,rand,adult));
  const design=getDesign(id,row);
- const [height,build,faceShape,hairStyle,skinIndex,hairIndex,eyeIndex,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,formalTie]=row;
+ const [baseHeight,baseBuild,faceShape,hairStyle,skinIndex,hairIndex,eyeIndex,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,formalTie]=row;
+ const cohort=global.SchoolWorld?.cohortProfiles?.[id]||null,cohortSized=!!(cohort&&Number.isFinite(cohort.height)),young=cohortSized&&cohort.grade<=3,childShape=young?(1-cohort.grade/4):0;
+ const height=cohortSized?cohort.height:baseHeight,build=young?baseBuild*(.96-.04*childShape):baseBuild;
  // An authored fictional formal avatar. Bind to the existing costume rather
  // than a person's name so the anonymous edition retains the same artwork.
  const formalPortrait=id.startsWith('teacher-')&&outfit==='blazer'&&validColor(formalTie);
@@ -137,7 +139,7 @@ function get(npc={},index=0){
  const ratio=(salt,center,variation)=>Math.round((center+(rand(salt)-.5)*variation)*1000)/1000;
  const faceWidth={square:1.04,round:1.06,oval:1,narrow:.94}[faceShape];
  const profile=Object.freeze({
-  id,seed,adult,fictional:true,design,formalPortrait,portraitForm,height,build,special:id==='student-k'?'snacks':id==='student-bolek'?'money':null,faceShape:formalPortrait?'oval':faceShape,hairStyle:formalPortrait?'short':hairStyle,skin,hair,eyes,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,formalTie:validColor(formalTie)?formalTie:null,
+  id,seed,adult,fictional:true,design,formalPortrait,portraitForm,height,build,studentCohort:cohort?.grade??null,cohortSized,special:id==='student-k'?'snacks':id==='student-bolek'?'money':null,faceShape:formalPortrait?'oval':faceShape,hairStyle:formalPortrait?'short':hairStyle,skin,hair,eyes,glasses,outfit,shirt,jacket,pants,shoes,accent,accessory,formalTie:validColor(formalTie)?formalTie:null,
   brow:mixColor(hair,'#493b34',.16+rand(38)*.13),lip:mouthHue,
   skinFlush:mixColor(skin,'#b37170',.17),hairHighlight:mixColor(hair,'#b6a48c',.12+rand(39)*.07),
   fabric:textile[outfit]||'oxford',seam:mixColor(outer,'#282831',.17),lining:mixColor(shirt,accent,.19),
@@ -145,7 +147,7 @@ function get(npc={},index=0){
   shoulderRatio:ratio(40,shoulders,.058)*(design?.cut==='track-panel'?1.045:1),waistRatio:ratio(41,waist,.065)*(design?.cut==='overshirt'?1.04:design?.cut==='shawl'?.978:1),hipRatio:ratio(42,hips,.064)*(design?.cut==='shawl'?1.035:1),
   cheekbone:formalPortrait?1.025:ratio(43,faceShape==='round'?1.012:1,.068),jawWidth:formalPortrait?1.015:ratio(44,faceShape==='square'?1.022:faceShape==='narrow'?.976:1,.07),
   chinLength:formalPortrait?1.01:ratio(45,faceShape==='round'?.987:1.005,.046),browRise:formalPortrait?1.01:ratio(46,1,.075),
-  headWidth:formalPortrait?1.13:ratio(12,faceWidth,.08)*(design?Math.sqrt(design.jaw):1),headDepth:formalPortrait?1.03:ratio(13,1,.12),faceLength:formalPortrait?1.00:ratio(14,faceShape==='narrow'?1.04:faceShape==='round'?.95:1,.08)*(design?.faceHeight||1),
+  headWidth:formalPortrait?1.13:ratio(12,faceWidth,.08)*(design?Math.sqrt(design.jaw):1)*(1+.075*childShape),headDepth:formalPortrait?1.03:ratio(13,1,.12)*(1+.04*childShape),faceLength:formalPortrait?1.00:ratio(14,faceShape==='narrow'?1.04:faceShape==='round'?.95:1,.08)*(design?.faceHeight||1)*(1-.025*childShape),
   eyeWidth:formalPortrait?1.015:ratio(15,1,.2)*(design?.eye||1),noseWidth:formalPortrait?1.015:ratio(16,1,.2)*(design?.nose||1),noseLength:formalPortrait?1.00:ratio(17,1,.2),
   eyeSpacing:formalPortrait?1.02:ratio(52,1,.12),eyeOpening:formalPortrait?1.005:ratio(53,1,.21),noseBridge:formalPortrait?1.015:ratio(54,1,.25),noseProjection:formalPortrait?1.025:ratio(55,1,.22),
   chinProjection:formalPortrait?1.02:ratio(56,1,.22),mouthWidth:formalPortrait?1.025:ratio(57,1,.20),lipFullness:formalPortrait?1.02:ratio(58,1,.30)*(design?.lip||1),browFullness:formalPortrait?1.03:ratio(59,1,.32),frameColor:formalPortrait?'#485965':null

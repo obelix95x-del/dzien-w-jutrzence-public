@@ -502,7 +502,7 @@
       listen(guideButton,'blur',()=>{if(touchGuideKey!==null)stopAssist();});
       listen(guideButton,'click',swallow);listen(guideButton,'contextmenu',e=>{swallow(e);if(assistSource==='touch')stopAssist();});
     }
-    const npcs=(world.npcs||[]).map((p,i)=>({id:p.id,name:p.name,role:p.role,color:p.color,kind:p.kind,staffName:p.staffName,teacherKey:p.teacherKey,subjects:Array.isArray(p.subjects)?p.subjects.slice():undefined,appearance:p.appearance,stageOnly:!!p.stageOnly,concertAudience:!!p.concertAudience,performerRole:p.performerRole,ambientDisabled:!!p.ambientDisabled,x:num(p.x),z:num(p.z),y:p.stageOnly&&Number.isFinite(p.y)?p.y:floorZones.length?baseY(num(p.x),num(p.z)):num(p.y),floor:zoneAt(num(p.x),num(p.z))?.id??num(p.floor,0),yaw:num(p.yaw),stride:i*.87,moving:false,walkPhase:(i*.87)%TAU,walkBlend:0,moveSpeed:0,turning:0}));
+    const npcs=(world.npcs||[]).map((p,i)=>({id:p.id,name:p.name,role:p.role,color:p.color,kind:p.kind,cohortId:p.cohortId,cohortLabel:p.cohortLabel,staffName:p.staffName,teacherKey:p.teacherKey,subjects:Array.isArray(p.subjects)?p.subjects.slice():undefined,appearance:p.appearance,stageOnly:!!p.stageOnly,concertAudience:!!p.concertAudience,performerRole:p.performerRole,ambientDisabled:!!p.ambientDisabled,x:num(p.x),z:num(p.z),y:p.stageOnly&&Number.isFinite(p.y)?p.y:floorZones.length?baseY(num(p.x),num(p.z)):num(p.y),floor:zoneAt(num(p.x),num(p.z))?.id??num(p.floor,0),yaw:num(p.yaw),stride:i*.87,moving:false,walkPhase:(i*.87)%TAU,walkBlend:0,moveSpeed:0,turning:0}));
     const npcById=new Map(npcs.map(p=>[p.id,p]));
     // NPC trips are local to the invented campus. Unlike the navigation hint's
     // dense distance fields, this planner explores a small sparse lattice on
