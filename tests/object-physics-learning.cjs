@@ -1,0 +1,26 @@
+'use strict';
+// Independent acceptance of the toy tabletop model; no world/room state required.
+const assert = require('node:assert/strict');
+require('../docs/object-physics.js');
+const api = globalThis.SchoolObjectPhysics;
+assert.equal(typeof api.create, 'function');
+const create = () => api.create();
+const pos = p => [p.x, p.y, p.z];
+const snapshot = s => s.props.map(p=> ({id:p.id,position:pos(p)}));
+const find = (s,id) => s.props.find(p=>p.id===id);
+const near = (a,b,tol=1e-8) => assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tol, `${a} vs ${b}`);
+const same = (a,b) => {assert.equal(a.length,b.length);for(let i=0;i<a.length;i++){assert.equal(a[i].id,b[i].id);a[i].position.forEach((v,j)=>near(v,b[i].position[j]));}};
+const safeBounds = s => {for(const p of s.props){const [x,y,z]=pos(p);assert.ok([x,y,z,p.vx,p.vy,p.vz].every(Number.isFinite));assert.ok(x>=s.bounds.minX+p.radius-1e-8&&x<=s.bounds.maxX-p.radius+1e-8);assert.ok(z>=s.bounds.minZ+p.radius-1e-8&&z<=s.bounds.maxZ-p.radius+1e-8);assert.ok(y>=-1e-8&&y<=.45+1e-8);}};
+const step = (s,n,dt) => {for(let i=0;i<n;i++){s.tick(dt);safeBounds(s);}};
+const a = create();const original=snapshot(a);assert.deepEqual(a.props.map(p=>p.id).sort(),['ball','book','plant']);safeBounds(a);assert.equal(a.held,null);
+assert.equal(a.pick('not-a-toy'),false);assert.equal(a.move(0,0),false);assert.equal(a.drop(),false);assert.equal(a.toss(),false);same(snapshot(a),original);
+assert.equal(a.pick('ball'),true);assert.equal(a.held,find(a,'ball'));assert.equal(a.pick('plant'),false);assert.deepEqual([a.held.vx,a.held.vy,a.held.vz],[0,0,0]);assert.equal(a.move(100,-100),true);safeBounds(a);const heldPos=pos(a.held);assert.equal(a.move(NaN, 0),false);assert.equal(a.move(0,Infinity),false);assert.deepEqual(pos(a.held),heldPos);step(a,60,1/120);assert.deepEqual(pos(a.held),heldPos);
+assert.equal(a.drop(),true);assert.equal(a.held,null);assert.deepEqual([find(a,'ball').vx,find(a,'ball').vy,find(a,'ball').vz],[0,0,0]);assert.equal(a.drop(),false);assert.equal(a.toss(),false);step(a,72,1/120);assert.equal(a.moving,false);assert.deepEqual([find(a,'ball').vx,find(a,'ball').vy,find(a,'ball').vz],[0,0,0]);const settled=snapshot(a);step(a,120,1/120);same(snapshot(a),settled);a.reset();same(snapshot(a),original);assert.equal(a.held,null);
+const at=(n,dt)=>{const s=create();assert.equal(s.pick('book'),true);assert.equal(s.move(.3,-.25),true);assert.equal(s.toss(),true);assert.equal(s.toss(),false);step(s,n,dt);return s;};
+const p120=at(24,1/120),p60=at(12,1/60),p30=at(6,1/30);same(snapshot(p120),snapshot(p60));same(snapshot(p60),snapshot(p30));
+step(p120,48,1/120);step(p60,24,1/60);step(p30,12,1/30);same(snapshot(p120),snapshot(p60));same(snapshot(p60),snapshot(p30));
+const longFrame=at(0,1/120),eight=at(8,1/120);longFrame.tick(10);same(snapshot(longFrame),snapshot(eight));safeBounds(longFrame);
+const before=snapshot(longFrame);for(const d of [NaN,Infinity,-1,0])longFrame.tick(d);same(snapshot(longFrame),before);
+a.pick('plant');a.move(.8,.3);a.reset();assert.equal(a.held,null);same(snapshot(a),original);a.pick('ball');a.move(-.8,-.4);a.toss();a.tick(1/120);a.reset();same(snapshot(a),original);step(a,120,1/120);same(snapshot(a),original);
+const multi=create();multi.pick('book');multi.move(.55,.35);multi.drop();multi.tick(1/120);multi.pick('ball');multi.move(-.25,.25);multi.toss();assert.equal(multi.held,null);step(multi,12,1/120);assert.ok(find(multi,'book').y>0);assert.ok(find(multi,'ball').y>0);multi.pick('book');assert.deepEqual([multi.held.vx,multi.held.vy,multi.held.vz],[0,0,0]);const freeze=snapshot(multi).find(p=>p.id==='book');step(multi,120,1/120);assert.deepEqual(snapshot(multi).find(p=>p.id==='book'),freeze);assert.equal(find(multi,'ball').y,0);assert.equal(multi.moving,false);multi.reset();same(snapshot(multi),original);
+console.log('PASS independent tabletop acceptance: fixed-step partitioning, hold/release, bounds, bad input, repeated reset and stall handling');

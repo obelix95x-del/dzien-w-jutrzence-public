@@ -13,6 +13,7 @@ html=html.replace('<link rel="stylesheet" href="break-game.css">','<style>\n'+(d
 html=html.replace('<link rel="stylesheet" href="football-break.css">','<style>\n'+(d/'football-break.css').read_text(encoding='utf-8')+'\n</style>')
 html=re.sub(r'<link rel="stylesheet" href="newyear-party\.css(?:\?[^"]*)?">',lambda _: '<style>\n'+(d/'newyear-party.css').read_text(encoding='utf-8')+'\n</style>',html)
 html=re.sub(r'<link rel="stylesheet" href="motion-lab\.css(?:\?[^"]*)?">',lambda _: '<style>\n'+(d/'motion-lab.css').read_text(encoding='utf-8')+'\n</style>',html)
+html=re.sub(r'<link rel="stylesheet" href="object-lab\.css(?:\?[^"]*)?">',lambda _: '<style>\n'+(d/'object-lab.css').read_text(encoding='utf-8')+'\n</style>',html)
 scripts_order=re.findall(r'<script defer src="([^"]+)"></script>',html)
 html=re.sub(r'<script defer src="([^"]+)"></script>', '', html)
 clip_data={}

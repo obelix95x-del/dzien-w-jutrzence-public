@@ -1,0 +1,98 @@
+/* Object laboratory — contained, responsive, keyboard/touch-readable UI. */
+.object-lab{
+ --ol-paper:#fbfaf1;--ol-ink:#213b36;--ol-muted:#4f645d;
+ --ol-sage:#e9efdf;--ol-sage-edge:#9eaf99;--ol-blue:#e3eff4;
+ --ol-blue-edge:#9eb8c5;--ol-accent:#285b4a;--ol-focus:#075a90;
+ display:grid;gap:12px;min-width:0;color:var(--ol-ink);text-align:left;
+}
+.object-lab *{box-sizing:border-box}
+.object-lab :is(h2,h3,p){margin:0;max-width:none;overflow-wrap:anywhere}
+.object-lab h2{color:var(--ol-ink);line-height:1.2}
+.object-lab h3{line-height:1.3}
+.object-lab .ol-toolbar{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ flex-wrap:wrap;background:var(--ol-paper);border:1px solid var(--ol-sage-edge);
+ border-radius:12px;padding:10px 12px;min-width:0;
+}
+.object-lab .ol-toolbar>*{min-width:0;max-width:100%}
+.object-lab .ol-toolbar label{font-weight:700;font-size:.88rem;display:block}
+.object-lab .ol-toolbar select{max-width:100%;min-height:44px;background:white;color:var(--ol-ink);border:1px solid #718a80;border-radius:8px;padding:8px 10px}
+.object-lab .ol-stage{
+ display:block;position:relative;width:100%;min-width:0;overflow:hidden;
+ border:1px solid #879f99;border-radius:12px;background:#dce6e4;
+ /* A page swipe must still scroll the modal normally; buttons mirror any drag. */
+ touch-action:pan-y;
+}
+.object-lab .ol-stage>svg,.object-lab svg.ol-stage{
+ display:block;width:100%;height:auto;max-width:100%;aspect-ratio:780/430;
+ /* The SVG itself is a dedicated drag surface; scrolling is available beside
+    it and in the instruction strip. No gesture is required for the buttons. */
+ user-select:none;-webkit-user-select:none;touch-action:none;
+}
+.object-lab .ol-stage :is([role="button"],[tabindex]){cursor:pointer}
+.object-lab .ol-stage :is([role="button"],[tabindex]):focus-visible{
+ outline:3px solid var(--ol-focus);outline-offset:3px;
+}
+.object-lab .ol-selected{
+ background:var(--ol-blue);border:1px solid var(--ol-blue-edge);
+ border-radius:10px;padding:9px 12px;color:#294c5b;font-weight:650;min-width:0;
+}
+.object-lab :is(.ol-controls,.ol-grid){
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));
+ gap:8px;align-items:stretch;min-width:0;
+}
+.object-lab .ol-grid>*{min-width:0;max-width:100%}
+.object-lab :is(button,.primary,.secondary,.choice){
+ min-height:44px;min-width:0;max-width:100%;padding:9px 12px;
+ color:var(--ol-ink);background:#fffdf5;border:1px solid #779082;
+ border-radius:9px;white-space:normal;overflow-wrap:anywhere;
+ box-shadow:none;text-shadow:none;line-height:1.25;font-weight:680;touch-action:manipulation;
+}
+.object-lab :is(button,.primary,.secondary,.choice):hover:enabled{background:#edf3e6;border-color:#487863}
+.object-lab :is(.primary,button[aria-pressed="true"],button[data-selected="true"]){
+ color:#fff;background:var(--ol-accent);border-color:#255142;
+}
+.object-lab :is(.primary,button[aria-pressed="true"],button[data-selected="true"]):hover:enabled{
+ color:white;background:#214c3d;
+}
+.object-lab button[aria-pressed="true"]{font-weight:800}
+.object-lab button:disabled,.object-lab button[aria-disabled="true"]{
+ opacity:1;color:#58635f;background:#e6e9e3;border-color:#a6b0a7;cursor:default;
+}
+.object-lab :is(button,select,[tabindex]):focus-visible{
+ outline:3px solid var(--ol-focus);outline-offset:3px;
+}
+.object-lab .ol-status{
+ min-height:3em;display:flex;align-items:center;gap:8px;
+ border:1px solid var(--ol-sage-edge);border-radius:10px;background:var(--ol-sage);
+ color:#294638;padding:9px 11px;font-size:.9rem;font-weight:620;line-height:1.4;
+ overflow-wrap:anywhere;
+}
+.object-lab .ol-status:empty{display:none}
+.object-lab .ol-note{
+ color:var(--ol-muted);font-size:.84rem;line-height:1.45;
+ background:var(--ol-paper);border-left:3px solid var(--ol-sage-edge);padding:7px 10px;
+}
+.object-lab :is(.ol-grid,.ol-toolbar) kbd{font-size:.75em}
+.object-lab [hidden]{display:none!important}
+@media(max-width:500px){
+ .object-lab{gap:9px}
+ .object-lab .ol-toolbar,.object-lab .ol-selected{padding:9px}
+ .object-lab :is(.ol-controls,.ol-grid){grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .object-lab :is(button,.primary,.secondary,.choice){padding:8px 6px;font-size:.85rem}
+ .object-lab .ol-toolbar label{font-size:.83rem}
+ .object-lab .ol-toolbar select{width:100%}
+ .object-lab .ol-status{font-size:.85rem}
+ .object-lab .ol-note{font-size:.8rem}
+}
+@media(max-width:360px){.object-lab .ol-toolbar>*{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){.object-lab *, .object-lab *::before,.object-lab *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){
+ .object-lab :is(.ol-stage,.ol-toolbar,.ol-selected,.ol-status,button){border:1px solid ButtonText;background:Canvas;color:CanvasText}
+ .object-lab button[aria-pressed="true"]{border:3px solid Highlight}
+ .object-lab :is(button,select,[tabindex]):focus-visible{outline:3px solid Highlight}
+}
+.object-lab .ol-selected{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.object-lab .ol-kicker{display:block;font-size:.72rem;letter-spacing:.08em;font-weight:600;line-height:1.55}
+.object-lab .ol-selected strong{display:block;font-size:1.08rem;line-height:1.34}
+.object-lab .ol-stage>svg{max-height:min(340px,48vh)}

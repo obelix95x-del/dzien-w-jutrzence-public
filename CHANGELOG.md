@@ -151,3 +151,8 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Gra nie zacina ruchu po puszczeniu dotyku poza kontrolką; ograniczono powtarzanie identycznych ustawień dźwięku i komunikatów. Nie obniżono ustawień jakości grafiki.
 - W ćwiczeniach szachowych faktyczny mat wyświetla „Szachmat!” i prosi o wypowiedzenie tej kwestii przez dostępny głos syntetyczny, z uwzględnieniem wyciszenia i ograniczenia animacji.
 - Hala ma spokojną sportową oprawę na zwykły dzień i odświętne dekoracje podczas celowo włączonej imprezy. Bez zmian przejść, kolizji, pojemności, danych postaci czy układu pomieszczeń.
+
+## v59 · Pracownia przedmiotów
+- Dziennik → Pracownia przedmiotów. Osobna rysunkowa mata z książką, piankową piłką i rośliną dekoracyjną. Widoczne dłonie, podniesienie, przesunięcie, odłożenie i delikatne animowane podrzucenie ku środkowi maty; lekkie odbicia piłki.
+- Działa klawiaturą, myszą, dotykiem i przyciskami ekranowymi. Reset i powrót do dziennika bez zmiany zapisu, oceny lub XP. Animacja ma stałe kroki czasowe i respektuje ograniczenie ruchu.
+- Wyłącznie samodzielna demonstracja wizualna: nie połączono przedmiotów z budynkiem, postaciami, wyposażeniem ani fizyką szkoły. Nic się nie uszkadza.
