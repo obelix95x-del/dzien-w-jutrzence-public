@@ -723,11 +723,16 @@
       const up=here.id===0||(here.id===2&&there.id===1);
       const center=here.id===0?st.lowerX:here.id===1?st.upperX:st.stairX;
       const seam=here.id===0?st.entryZ:here.id===1?st.exitZ:up?st.exitZ:st.entryZ,dir=up?1:-1;
-      // Three narrow lanes on the fictional staircase. A walker already at the
-      // seam may continue across instead of turning back into a waiting crowd.
-      // All chart transitions still use the existing exact collision/spacing check.
-      const closeToSeam=dir*(p.z-seam)>=-.47&&Math.abs(p.x-center)<.94;
-      const lane=closeToSeam?clamp(p.x,center-.67,center+.67):center+((w.seed%3)-1)*.52;
+      // Keep opposite flows on separate halves of each landing. A crossing
+      // starts only once the pedestrian has lined up on the correct side.
+      let lane=center+dir*.54;
+      if(Math.abs(p.z-seam)<.6&&Math.abs(p.x-center)<1.02){
+        // Two actors can arrive abreast. Continue in the open part of the
+        // landing instead of converging on one point before the first step.
+        const other=npcs.find(n=>n!==p&&n.floor===p.floor&&Math.abs(n.z-seam)<.6&&Math.abs(n.x-p.x)<.55);
+        if(other)lane=center+clamp(p.x-center+Math.sign(p.x-other.x)*.18,-.99,.99);
+      }
+      const closeToSeam=dir*(p.z-seam)>=-.47&&Math.abs(p.x-lane)<.27;
       const target={x:lane,z:seam-dir*.30};
       const portal={dir,seam,center,lane,to:here.id===2?(up?1:0):2,shift:here.id===0?st.stairX-st.lowerX:here.id===1?st.stairX-st.upperX:up?st.upperX-st.stairX:st.lowerX-st.stairX};
       const immediateCross=closeToSeam&&lineClear(p.x,p.z,lane,seam,NPC_R);

@@ -11,5 +11,5 @@ const under=(x,z)=>roofs.some(b=>{const [w,d]=extent(b);return Math.abs(x-b.x)<w
 for(let x=-10;x<=10;x+=.5)for(let z=65;z<=75.2;z+=.5)assert(!under(x,z),'roof above dance floor');
 for(const [x,z] of [[0,57],[0,82.5],[14,69],[-14,69]])assert(under(x,z),'preserved roof area missing');
 const consoleAddition=h.showConsole?1:0;assert.equal(SchoolConcertHall.stats().colliders,16+consoleAddition);assert.equal(SchoolConcertHall.stats().signs,6+consoleAddition);
-assert(w.interactables.some(x=>x.id==='party-hall'));assert.equal(w.floorZones[0].maxZ,86.2);
+assert(w.interactables.some(x=>x.id==='party-hall'));assert.equal(w.floorZones[0].maxZ,104);
 console.log(JSON.stringify({opening:o,clearSquareMetres:(o.maxX-o.minX)*(o.maxZ-o.minZ),roofBoxes:roofs.length,stageCanopy:true,entranceCanopy:true,colliders:SchoolConcertHall.stats().colliders,boxes:SchoolConcertHall.stats().boxes}));

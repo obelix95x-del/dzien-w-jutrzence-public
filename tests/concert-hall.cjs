@@ -8,7 +8,7 @@ assert(oldFence&&oldCollider);
 require(path.join(dist,'concert-hall.js'));const H=SchoolConcertHall,S=H.stats();
 assert(S.active);assert.equal(S.roomId,'party-hall');assert.equal(S.stationId,'party-hall');assert.equal(w.concertHall.roomId,H.roomId);assert(w.concertHall===w.concertHall);
 assert(S.boxes>=250&&S.boxes<=540);assert(S.signs<=7&&S.signs>=3);assert(S.colliders<=24&&S.colliders>=8);
-assert(w.floorZones[0].maxZ===86.2&&old.zone<47);
+assert(w.floorZones[0].maxZ===104&&old.zone<47);
 assert.deepEqual(w.boxes.slice(0,old.boxes.length-1),old.boxes.filter(q=>q!==oldFence));assert.deepEqual(w.colliders.slice(0,old.colliders.length-1),old.colliders.filter(q=>q!==oldCollider));
 assert.deepEqual(w.signs.slice(0,old.signs.length),old.signs);assert.deepEqual(w.rooms.slice(0,old.rooms.length),old.rooms);
 assert.deepEqual(w.interactables.slice(0,old.stations.length),old.stations);

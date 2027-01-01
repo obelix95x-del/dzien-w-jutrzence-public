@@ -1,0 +1,22 @@
+'use strict';
+const assert=require('node:assert/strict');
+global.window=global;
+for(const file of ['faculty','world','concert-hall','campus'])require('../docs/'+file+'.js');
+const w=SchoolWorld,e=w.exterior;
+const shell=e.shell;
+assert(shell.every(p=>[p.x,p.y,p.z,p.w,p.h,p.d].every(Number.isFinite)&&Math.min(p.w,p.h,p.d)>0));
+const roofs=shell.filter(b=>b.kind==='roof');
+const covered=(x,z)=>roofs.some(b=>Math.abs(x-b.x)<=b.w*.5&&Math.abs(z-b.z)<=b.d*.5);
+for(let z=0;z<59;z+=.1)assert(covered(6.8,z),'roof gap at '+z);
+assert(!covered(-12,23),'courtyard must stay open');
+assert(covered(-19,4)&&covered(-12,54),'transverse wings missing');
+const hits=(x,z)=>w.colliders.some(o=>o.floor===0&&Math.abs(o.x-x)<o.w/2+.27&&Math.abs(o.z-z)<o.d/2+.27);
+const indoor=(x,z)=>{
+ assert(!hits(x,z),'obstacle at '+[x,z]);
+ e.draw(c=>assert.equal(c.floor,0,'exterior on inside path'),{floor:0,x,z},[],0);
+};
+for(let z=31;z<44.2;z+=.05)indoor(2,z);
+for(let x=2;x<6.8;x+=.05)indoor(x,44.2);
+for(let z=44.2;z<60;z+=.05)indoor(6.8,z);
+for(let z=-20;z<101;z+=.1)assert(!hits(21.6,z));
+console.log('PASS roof continuity, inside route, open yard and approach');

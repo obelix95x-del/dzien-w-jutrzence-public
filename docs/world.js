@@ -114,31 +114,31 @@ plaque(playSignX+.10,1.05,playSignZ,1,0,.98,.30,'PLAC ZABAW',P.white,playgroundP
 plaque(playSignX+.10,.80,playSignZ,1,0,.98,.22,'KLASY • ODPOCZYNEK',P.ink,'#f7dda4');
 // Relocate the entire play set together with its seats and colliders.
 for(const [list,start] of playParts)for(const obj of list.slice(start)){
- obj.x=rnd(obj.x-11);obj.z=rnd(obj.z+29.65);
- if(Number.isFinite(obj.benchX))obj.benchX-=11;
+ obj.x=rnd(obj.x-20);obj.z=rnd(obj.z+29.65);
+ if(Number.isFinite(obj.benchX))obj.benchX-=20;
 }
 // Fictional outdoor loop: a continuous garden walk around the invented building,
 // no replication of real entry points or security layout.
 b(0,-.17,18,40,.20,62,'#9cc393','floor');
 for(const side of [-1,1]){
- const x=side*16.8;
+ const x=side>0?16.8:-25.5;
  b(x,-.027,21,3.55,.055,49.5,'#c8d0bc','floor');
  b(x,.005,21,2.95,.015,48.9,'#dfe0cd','floor');
  for(let z=2;z<44;z+=2.2)b(x,.016,z,2.9,.012,.05,'#b3c5b3','floor');
- for(let z=4;z<43;z+=6.8){tree(side*19,z,1.1);b(side*19,.02,z,1.25,.04,1.25,'#8da88c','floor');}
- const edge=side>0?19.7:-26;
+ for(let z=4;z<43;z+=6.8){if(side>0)tree(19,z,1.1);}
+ const edge=side>0?19.7:-35;
  block(edge,17.625,.12,57.95);
  for(const y of [.12,1.19])b(edge,y,17.625,.046,.054,57.95,'#373638');
  for(let i=0;i<=300;i++){
    const post=i%12===0;
    b(edge,.635,-11.35+i*57.95/300,post?.081:.028,post?1.27:1.04,post?.081:.028,'#393839');
  }
- room('aleja-'+(side<0?'zachod':'wschod'),'Aleja ogrodowa',side*16.8,21,6,49.5);
+ room('aleja-'+(side<0?'zachod':'wschod'),'Aleja ogrodowa',x,21,6,49.5);
 }
  // Street frontage. Coordinates in game metres, positive Z toward the school.
  const iron='#39383a',red='#b83c34',ivory='#fff4db';
  function paving(x,z,w,d,c,top=0){b(x,top-.045,z,w,.09,d,c,'floor');}
- paving(0,-11,156,90,'#839657',-.105);
+ paving(0,-11,156,90,'#74864a',-.105);
  b(0,-.085,-20.5,152,.09,6,'#88827b','asphalt');
  paving(-4,-15.25,44,4.5,'#c9b297');
  paving(-4,-12.17,44,1.66,'#bc806b',.009);
@@ -172,7 +172,7 @@ for(const side of [-1,1]){
      if(i<n)for(let j=step;j<w-.07;j+=step)b(x+j,.65,z,.027,1.05,.027,c);
    }
  }
- fence(-26,-.72,-11.35,iron);fence(1.05,19.7,-11.35,iron);
+ fence(-35,-.72,-11.35,iron);fence(1.05,19.7,-11.35,iron);
  fence(-34,34,-26,'#924938',.32);
  for(const x of [-.72,1.05]){
    block(x,-10.78,.07,1.14);b(x,.62,-10.21,.07,1.24,.07,iron);
@@ -180,23 +180,17 @@ for(const side of [-1,1]){
    for(let j=1;j<8;j++)b(x,.64,-11.35+j*.145,.03,1.06,.03,iron);
  }
  for(const x of [-1.17,-1.69])b(x,.95,-11.404,.4,.25,.032,x===-1.17?red:ivory);
- for(const x of [-13,-11.5])b(x,.95,-11.44,.065,1.9,.065,iron);
- b(-12.25,1.27,-11.46,1.53,1.06,.09,'#896849');
- b(-12.25,1.87,-11.46,1.76,.085,.45,iron);
- for(let i=0;i<10;i++)b(-12.82+i%5*.28,1.04+Math.floor(i/5)*.45,-11.52,.25,.39,.02,[ivory,'#edc586','#c0d0db'][i%3]);
+ for(const x of [-22,-20.5])b(x,.95,-11.44,.065,1.9,.065,iron);
+ b(-21.25,1.27,-11.46,1.53,1.06,.09,'#896849');
+ b(-21.25,1.87,-11.46,1.76,.085,.45,iron);
+ for(let i=0;i<10;i++)b(-21.82+i%5*.28,1.04+Math.floor(i/5)*.45,-11.52,.25,.39,.02,[ivory,'#edc586','#c0d0db'][i%3]);
  // Planted verge, spruce and columnar thuja.
  function evergreen(x,z,h,w){
    b(x,h*.3,z,.21,h*.6,.21,'#705441','plant');
-   for(let j=0;j<7;j++){
-     const r=w*(1-.135*j);
-     if(h>6)for(let k=0;k<6;k++){
-       const a=k*Math.PI/3+j*2.24;
-       b(x+Math.cos(a)*r*.4,h*(.18+j*.115)+.11*Math.sin(a),z+Math.sin(a)*r*.4,r*.39,h*.122,r*.39,k%2?'#49643b':'#516e43','plant');
-     }
-     b(x,h*(.21+j*.115),z,r,h*.253,r*.96,['#365332','#425c36','#526e42'][j%3],'plant');
-   }
+   b(x,h*.55,z,w,h*.90,w,'#415b32','plant');
+   boxes.at(-1).conifer=true;
  }
- for(const [x,z,h,w] of [[-3.65,-7,7.65,3.76],[7.25,-7.4,7.25,3.9],[4.17,-5.7,4.9,1.38],[10,-6,3.6,2.1]]){
+ for(const [x,z,h,w] of [[-3.65,-7,8.35,3.98],[7.25,-7.4,7.65,4.2],[4.17,-5.7,4.9,1.38],[10,-6,3.6,2.1]]){
    evergreen(x,z,h,w);block(x,z,w*.63,w*.63);
  }
  for(const side of [-1,1]){
@@ -207,7 +201,7 @@ for(const side of [-1,1]){
    }
    block(side*4,-9.96,5,.88);
  }
- for(let i=0;i<12;i++)evergreen(24.8,-11+i*2.7,3.35+.3*Math.sin(i),2.65);
+
  // Low houses on the far side of the road.
  for(let i=-3;i<=3;i++){
    const x=i*16+3,w=10,h=i%2?3.5:5.7,c=i%2?'#ecd4af':'#e9c384';
@@ -229,7 +223,7 @@ for(const side of [-1,1]){
  }
 
  for(const side of [-1,1])for(let i=0;i<4;i++){
-   const x=side*(32+i*14),h=i%2?5:3.85;
+   const x=side*((side<0?43:32)+i*14),h=i%2?5:3.85;
    for(let j=0;j<20;j++)b(x,h,-7.75+j*.5,9.98,6*(1-Math.abs(j-9.5)/10),.5,'#dfba91','wall');
    b(x,h/2,-3,10,h,10,i%2?'#ecd6b6':'#dcad79','wall');
    for(const k of [-1,1]){
@@ -246,15 +240,17 @@ for(const side of [-1,1]){
  b(5.35,2.56,-25.23,.068,.07,.02,iron);
  b(5.35,2.45,-25.23,.064,.16,.02,iron);
  for(const s of [-1,1])for(const y of [2.32,2.45]){b(5.35+s*.054,y,-25.229,.028,.157,.021,iron);boxes.at(-1).rotZ=s*.77;}
- block(0,-25.94,40,.12);
+ block(-7.5,-25.94,55,.12);
 
- block(-19.7,-18.68,.17,14.8);block(21.75,-25.94,4,.12);
+ block(-34.8,-18.68,.17,14.8);block(21.75,-25.94,4,.12);
  block(23.74,39,.2,130);block(19.72,66.3,.14,39.6);
  paving(21.75,58,4.1,79,'#b7aa94',-.014);
  paving(0,66,123,81,'#87985d',-.13);
- paving(-23,17,7,60,'#849956',-.055);
- block(-22.8,46.6,6.5,.15);b(-22.8,.51,46.6,6.5,1.02,.15,'#625544');
- room('rowery','Wiata i plac zabaw',-22.86,17.63,6.2,57.96);
+ paving(-27,17,17,60,'#849956',-.055);
+ block(-27.3,46.6,15.5,.15);b(-27.3,.51,46.6,15.5,1.02,.15,'#625544');
+ room('rowery','Wiata i plac zabaw',-28.75,17.63,12.5,57.96);
+ block(-18.38,5.25,9.24,10.5);
+ room('patio','Dziedziniec przy hali',-19,28.55,10.4,36.1);
  room('dojazd','Droga wzdłuż szkoły',21.75,30.5,4.2,113);
  // The long classroom wing faces the narrow lane.
  b(13.88,4.14,21,.11,8.28,42,'#eed7b8','wall');
@@ -275,6 +271,7 @@ for(const side of [-1,1]){
    b(25,.96,z,.18,2,.19,'#785b40','plant');
    b(25,2.48,z,2.47,2.94,4.87,i%2?'#475d32':'#51663b','plant');
  }
+ const bikeParts=[boxes,colliders].map(list=>[list,list.length]);
  // Covered bicycle stand and fenced bin bay
  paving(-17,-8.7,7,4.9,'#b5957c',.015);
  for(const x of [-17.2,-13.75])for(const z of [-10.65,-7.95])solid(x,1.08,z,.091,2.16,.09,'#316648');
@@ -294,31 +291,33 @@ for(const side of [-1,1]){
    solid(x,.57,-9.4,1.06,1.14,1.23,'#bdb9ac');
    b(x,1.16,-9.4,1.13,.11,1.3,'#4e5851');
  }
+ for(const [list,start] of bikeParts)for(const obj of list.slice(start))obj.x-=9;
  for(let i=0;i<9;i++)b(-8+i*.77,.52,-9.9,.91,.7,.76,'#637241','plant');
  block(-6.6,-9.9,3.74,.64);
- for(const z of [5,13,28,38])tree(-23,z,3);
+ for(const z of [5,13,28,38])tree(-33,z,3);
  for(const x of [-12,-9,-5]){b(x,7.93,1.35,.49,1.52,.6,'#ddc6a9');b(x,8.74,1.35,.59,.12,.68,'#614f43');}
 
- room('ulica','Przejście przed szkołą',0,-24.46,39.6,2);
- room('zatoka','Chodnik i zatoka',0,-17.4,39.6,12.2);
+ room('ulica','Przejście przed szkołą',-7.5,-24.46,54.6,2);
+ room('zatoka','Chodnik i zatoka',-7.5,-17.4,54.6,12.2);
 
+const groundsEnd=boxes.length,groundsSigns=signs.length;
 solid(0,.35,46.6,39.6,.7,.2,'#b2c4ac');
 b(0,-.027,44.1,36.8,.055,3.4,'#c8d0bc','floor');b(0,.005,44.1,35.9,.015,2.8,'#dfe0cd','floor');
 for(let x=-16;x<=16;x+=2.2)b(x,.014,44.1,.05,.01,2.75,'#b3c5b3','floor');
-for(const x of [-10.5,0,10.5]){tree(x,46.05,.78);b(x,.03,45.9,1.3,.055,.65,'#82a78e','floor');}
-bench(-4.4,45.3,1.8);bench(4.4,45.3,1.8);
+for(const x of [-10.5,-1.7,10.5]){tree(x,46.05,.78);b(x,.03,45.9,1.3,.055,.65,'#82a78e','floor');}
+bench(-4.4,45.3,1.8);bench(12.4,45.3,1.8);
 // Painted timber and a pollinator border in the fictional garden. These sit on existing
 // fixtures and are static art only: no new path, seat, station or obstacle.
 function gardenFinish(part,x,y,z,w,h,d,color,angle=0){
  b(x,y,z,w,h,d,color);const q=boxes[boxes.length-1];q.gardenArt=part;if(angle)q.rotZ=angle;
 }
-for(const x of [-4.4,4.4]){
+for(const x of [-4.4,12.4]){
  for(const [i,tone] of ['#ad7856','#bd8a61','#c7956d'].entries())
   gardenFinish('seat-slat',x,.531,45.3+(i-1)*.164,1.77,.018,.144,tone);
  for(const dy of [-.064,.064])gardenFinish('back-slat',x,.78+dy,45.459,1.78,.094,.023,'#bd8a61');
  for(const dx of [-.68,.68])gardenFinish('pin',x+dx,.844,45.44,.038,.038,.02,'#5b635b');
 }
-for(const [bed,x] of [-10.5,0,10.5].entries()){
+for(const [bed,x] of [-10.5,-1.7,10.5].entries()){
  const z=45.9;
  gardenFinish('soil',x,.079,z,1.23,.063,.57,'#6f594b');
  for(const side of [-1,1])gardenFinish('clay-rim',x,.105,z+side*.30,1.30,.10,.045,'#c2866c');
@@ -349,10 +348,10 @@ for(const side of [-1,1]){
   for(let k=0;k<4;k++){const zz=z+(k-1.5)*.21;b(side*14.25,.42,zz,.20,.27,.25,'#78a776','plant');b(side*14.25,.58,zz,.12,.08,.13,['#e2ae74','#e8cfd2','#dba3a2','#f2d881'][k],'furniture');}
  }
 }
-b(0,.52,42.15,27.3,.52,.06,'#91aa9e','wall');b(0,3.39,42.15,27.3,.13,.06,'#96b6aa','wall');
+b(-6.48,.52,42.15,14.3,.52,.06,'#91aa9e','wall');b(0,3.39,42.15,27.3,.13,.06,'#96b6aa','wall');
 // Four hand-painted botanical panels: each same-colour run is a single mesh.
 const gardenTiles=['...ppp...','..ppcpp..','...ppp...','.....g...','.gg..g...','..gg.ggg.','...gggg..','.....g...'];
-for(const [i,x] of [-9,-3,3,9].entries()){
+for(const [i,x] of [-9,-3,6,9].entries()){
  b(x,1.9,42.17,2.64,1.35,.09,'#e1e4d0','wall');
  const pigments={g:['#5f806c','#527b71'][i%2],p:['#b89fbd','#d6997d','#d5ac63','#91abb3'][i],c:'#806246'};
  for(const [r,row] of gardenTiles.entries()){
@@ -405,7 +404,7 @@ for(const x of [-2.17,2.17]){
 }
 plaque(0,3.45,-1.94,0,-1,5.22,.55,'SZKOŁA • JUTRZENKA',exterior.white,exterior.roof);plaque(-3.0,1.85,-.31,0,-1,1.35,.70,'SZKOŁA',exterior.trim,exterior.cream);
 point('wejscie','entrance','Wejdź do szkoły',0,-.88,1.95,'Przed Tobą przestronny hol. Za drzwiami zaczyna się Twój szkolny dzień.');
-room('dziedziniec','Dziedziniec',0,-5.65,39.6,11.3);room('hol','Aleja pracowni',0,21,5.7,42);
+room('dziedziniec','Dziedziniec',-7.5,-5.65,54.6,11.3);room('hol','Aleja pracowni',0,21,5.7,42);
 b(0,-.035,21,2*C,.075,42,'#e6d9ba','floor');b(0,.008,21,1.35,.022,41.7,'#ede1c5','floor');for(const x of [-2.02,2.02])b(x,.012,21,.07,.025,41.7,'#78978a','floor');
 b(0,H+.05,21,2*C+.08,.15,42,'#f3eddf','roof');
 const spec=[
@@ -746,9 +745,12 @@ for(let i=0;i<5;i++){const zc=(i+.5)*S;lamp(0,zc);b(0,H-.22,zc+3.4,5.8,.22,.27,'
   b(s*(C-.28),.052,z,.34,.104,1.48,'#465b59');boxes.at(-1).fixtureFinish='locker-plinth';
   for(let j=0;j<3;j++){const zz=z+(j-1)*.52;const c=['#719991','#8ca69c','#a6bbaa'][(i+j)%3];b(s*(C-.28),.92,zz,.41,1.64,.49,c);b(s*(C-.515),1.10,zz+.14,.042,.14,.037,P.ink);b(s*(C-.51),1.57,zz,.035,.038,.20,P.ink);}block(s*(C-.28),z,.46,1.55);}
 }
-solid(0,H/2,L,2*C,H,.19,P.milk);plaque(0,2.19,L-.14,0,-1,3.64,.76,'KLUB ODKRYWCÓW',P.white,P.pine);bench(8.75,L-.55,2.6);
+solid(-.95,H/2,L,3.8,H,.19,P.milk);
+b(1.9,3.21,L,1.9,.88,.19,P.milk,'wall');
+plaque(1.88,3.06,L-.14,0,-1,1.71,.39,'HALA  ↑',P.white,P.pine);
+bench(8.75,L-.55,2.6);
 plaque(-1.48,1.87,L-.14,0,-1,.75,.49,'✦',P.ink,P.sun);
-b(1.70,2.76,L-.16,1.05,.32,.045,'#f8f4e7','sign');b(1.70,2.44,L-.16,1.05,.32,.045,'#c93b53','sign');
+
 plaque(-1.36,2.85,L-.14,0,-1,1.65,.42,'SZACUNEK · POMOC',P.white,'#547668');
 // Fictional reception desk for the game's director information panel. This is not a map reference.
 const receptionX=-2.42,receptionZ=1.55;
@@ -809,7 +811,7 @@ conversation('melania','Pani Melania','Wirtualna opiekunka klubu czytelnika',9.0
   ]);
 // The upper interior is a separate logical collision layer, rendered directly above the ground floor.
 // Attach a default level tag only after the entire original ground-floor scene has been built.
-const floors=[{id:0,label:'Parter',minX:-26.1,maxX:23.8,minZ:-26,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:42,y:3.9},{id:2,label:"Schody",minX:70.57,maxX:73.43,minZ:34,maxZ:40.95,y:0}];
+const floors=[{id:0,label:'Parter',minX:-35.1,maxX:23.8,minZ:-26,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:42,y:3.9},{id:2,label:"Schody",minX:70.57,maxX:73.43,minZ:34,maxZ:40.95,y:0}];
 const lists=[boxes,colliders,rooms,interactables,npcs,signs];const split=lists.map(list=>list.length);
 for(const list of lists)for(const e of list)e.floor=0;
 // Upper floor: original fictional plan. West/east wing and an open hall with large bright windows.
@@ -1051,7 +1053,7 @@ for(let i=0;i<audience.length;i++){
   const [x,z,color]=audience[i];npcs.push({id:'apel-uczen-'+(i+1),kind:'student',name:'Uczeń w grze',role:'Fikcyjny uczestnik apelu szkolnego',x,z,yaw:Math.atan2(apX-x,apZ-z),color,floor:0,fictional:true,waypoints:[]});
 }
 interactables.push({id:'apel',kind:'assembly',label:'Apel szkolny (w grze)',x:11.10,z:32.0,radius:1.45,floor:0,description:'Rozpocznij krótki apel w fikcyjnej sali gimnastycznej. Przemówienie, uczestnicy i miejsce zgromadzenia należą wyłącznie do świata gry.'});
-interactables.push({id:'playground',kind:'playground',label:'Plac zabaw (w grze)',x:-18.60,z:20.17,radius:1.65,floor:0,description:'Fikcyjna kolorowa strefa rekreacji za wiatą rowerową. Dekoracje służą wyłącznie grze; nie odwzorowują prawdziwego placu zabaw ani jego lokalizacji.'});
+interactables.push({id:'playground',kind:'playground',label:'Plac zabaw (w grze)',x:-27.60,z:20.17,radius:1.65,floor:0,description:'Fikcyjna kolorowa strefa rekreacji za wiatą rowerową. Dekoracje służą wyłącznie grze; nie odwzorowują prawdziwego placu zabaw ani jego lokalizacji.'});
 // All scene dimensions, levels and connecting areas are imaginary and should not be used for real navigation.
 // Fictional support staff; names and routines are invented for this game.
 const canteenCounter=interactables.find(p=>p.id==='bufet');
@@ -1264,5 +1266,5 @@ const studentGroups=Object.freeze(grades.map((label,grade)=>{
  }
  return Object.freeze({id:grade,label,homeroom:grade>=4?'Wychowawca grupy '+romans[grade]+' • fikcyjna rola':null,samples:Object.freeze(samples)});
 }));
-window.SchoolWorld={boxes,colliders,rooms,interactables,npcs,signs,seats,stair,physical,floorZones:floors,studentGroups,cohortProfiles:Object.freeze(cohortProfiles),spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
+window.SchoolWorld={grounds:boxes.slice(0,groundsEnd),groundsSigns:signs.slice(0,groundsSigns),boxes,colliders,rooms,interactables,npcs,signs,seats,stair,physical,floorZones:floors,studentGroups,cohortProfiles:Object.freeze(cohortProfiles),spawn:{x:0,z:-8.5,yaw:0},title:'Szkoła w Jutrzence',note:'Wirtualne wnętrza, postacie i plan dnia są fikcyjne. Autorska fikcyjna gra edukacyjna; nie przedstawia rzeczywistego planu szkoły.'};
 })();

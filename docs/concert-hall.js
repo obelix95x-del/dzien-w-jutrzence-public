@@ -63,10 +63,41 @@ function apply(world=global.SchoolWorld){
  for(const [a,b] of [[-19.8,leftGate],[rightGate,19.8]])solid((a+b)/2,.35,46.6,b-a,.7,.2,oldFence.color,'wall');
  for(const s of [-1,1])solid(s*19.7,.35,66.28,.2,.7,39.36,oldFence.color);
  solid(0,.35,86.05,39.6,.7,.2,oldFence.color);
- for(let i=0;i<5;i++){
-  const z=47.4+i*1.52;
-  for(const s of [-1,1]){box(entryX+s*1.99,.43,z,.11,.86,.11,P.frame);box(entryX+s*1.99,.885,z,.16,.09,.16,i%2?P.gold:P.cyan,'light');}
+
+ // Enclosed school-to-hall passage. The two garden doorways preserve the outdoor route.
+ const linkStarts=[boxes.length,colliders.length,signs.length];
+ const plaster='#efe4ce',oak='#986f51',steel='#3e5855';
+ function passage(x,z,w,d){
+   box(x,.008,z,w,.071,d,'#ccc0ab','floor');
+   box(x,3.28,z,w,.17,d,plaster,'roof');
+   box(x,3.52,z,w+.14,.26,d+.12,'#66554b','roof');
  }
+ passage(4.83,44.3,8.06,4.6);passage(6.8,50.8,4.06,8.4);
+ for(const x of [.88,8.78]){
+   for(const z of [42.43,46.15])solid(x,1.6,z,.14,3.2,.84,plaster);
+   box(x,2.97,44.29,.14,.48,2.95,plaster);
+   for(const z of [42.93,45.65])box(x,1.37,z,.19,2.74,.11,steel);
+   box(x,2.74,44.29,.19,.11,2.82,steel);
+ }
+ for(const [a,c] of [[.81,5],[8.6,8.86]])solid((a+c)/2,1.95,46.6,c-a,2.52,.17,plaster);
+ box(6.8,3,46.6,3.6,.45,.17,plaster);
+ plaque(6.8,2.98,46.47,2.68,.37,'HALA SPORTOWA   ↑');
+ plaque(3.47,1.96,46.47,2.09,.43,'←  SZKOŁA');
+ for(const x of [4.88,8.72]){
+   solid(x,.52,50.81,.17,1.04,8.42,plaster);
+   box(x,2.96,50.81,.17,.55,8.42,plaster);
+   box(x,1.86,50.81,.08,1.68,8.4,'#98b7bc','window');
+   box(x,1.04,50.81,.32,.068,8.42,oak);
+   for(let j=0;j<=6;j++)box(x,1.87,46.65+1.38*j,.165,1.65,.073,plaster);
+   box(x,.12,50.81,.22,.21,8.42,steel);
+ }
+ for(const [x,z] of [[2,44.3],[6.8,44.3],[6.8,48.2],[6.8,51.3],[6.8,54.1]]){
+   box(x,3.15,z,1.19,.078,.38,'#fff2d6','light');
+ }
+ box(4.39,.05,44.18,4.96,.009,.075,steel);
+ box(6.83,.05,49.59,.075,.009,10.89,steel);
+ const passageParts=[boxes,colliders,signs].map((list,i)=>list.splice(linkStarts[i]));
+ for(const part of passageParts.flat()){delete part.eventDecor;part.schoolLink=true;}
  // Massive hangar shell: 32 x 30.8 m inside, tall ribbed metal sides and
  // pitched roof. Ground floor remains clear across the whole crowd space.
  const wallH=7.42;
@@ -312,6 +343,7 @@ function apply(world=global.SchoolWorld){
  if(boxes.length>540||signs.length>7||colliders.length>24)return stats(world);
  world.boxes.splice(world.boxes.indexOf(oldFence),1);world.colliders.splice(world.colliders.indexOf(oldBlock),1);
  world.boxes.push(...boxes);world.colliders.push(...colliders);world.signs.push(...signs);
+ world.boxes.push(...passageParts[0]);world.colliders.push(...passageParts[1]);world.signs.push(...passageParts[2]);
  zone.maxZ=104;
  // Rear elevation seen across gardens. Keep all stage geometry inside.
  function rear(x,y,z,w,h,d,c,k='wall'){world.boxes.push({x,y,z,w,h,d,color:c,kind:k,floor:0});}
@@ -355,7 +387,7 @@ function apply(world=global.SchoolWorld){
  // Route planning intentionally stays within known fictional spaces. The
  // outdoor extension bridges the existing courtyard and venue doorway without
  // asking the pathfinder to cross an unregistered void.
- world.rooms.push({id:'koncert-aleja',label:'Aleja do hali koncertowej',x:0,z:50.975,w:39.6,d:9.15,floor:0,yaw:0,fictional:true,eventDecor:TAG});
+ world.rooms.push({id:'koncert-aleja',label:'Łącznik szkolny',x:0,z:50.975,w:39.6,d:9.15,floor:0,yaw:0,fictional:true,eventDecor:TAG});
  world.rooms.push({id:ID,label:'Hala koncertowa · Sylwester 2027',x:0,z:70.4,w:31.6,d:30.4,floor:0,yaw:0,fictional:true,eventDecor:TAG});
  world.interactables.push({id:ID,kind:'assembly',label:'Sylwester 2027 — hala koncertowa',x:3,z:68.4,radius:1.65,floor:0,description:'Fikcyjna hala koncertowa, scena, odliczanie i zabawa sylwestrowa.',eventDecor:TAG});
  world.concertHall=spec;
