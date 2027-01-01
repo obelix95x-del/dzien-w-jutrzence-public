@@ -312,7 +312,46 @@ function apply(world=global.SchoolWorld){
  if(boxes.length>540||signs.length>7||colliders.length>24)return stats(world);
  world.boxes.splice(world.boxes.indexOf(oldFence),1);world.colliders.splice(world.colliders.indexOf(oldBlock),1);
  world.boxes.push(...boxes);world.colliders.push(...colliders);world.signs.push(...signs);
- zone.maxZ=86.2;
+ zone.maxZ=104;
+ // Rear elevation seen across gardens. Keep all stage geometry inside.
+ function rear(x,y,z,w,h,d,c,k='wall'){world.boxes.push({x,y,z,w,h,d,color:c,kind:k,floor:0});}
+ rear(0,3.9,86.22,32.4,7.8,.23,'#e1c49d');
+ rear(0,7.88,86.38,32.85,.19,.88,'#594e41');
+ rear(0,.39,86.39,32.42,.78,.23,'#927c69');
+ for(let i=0;i<9;i++){
+   const x=(i-4)*3.47;
+   rear(x,4.12,86.39,3.21,5.45,.14,'#fff2d6');
+   rear(x,4.12,86.47,3.02,5.25,.04,'#46585d','window');
+   for(const dx of [-.51,.51])rear(x+dx,4.12,86.51,.079,5.36,.06,'#ede3ce');
+   for(const dy of [-1.32,0,1.32])rear(x,4.12+dy,86.52,3.13,.107,.07,'#ede3ce');
+   rear(x,1.36,86.53,3.32,.11,.34,'#766253');
+ }
+ for(const x of [-6,0,6]){
+   const y=9.18-Math.abs(x)*.11;
+   rear(x,y+.27,83,.49,.59,.47,'#afa696');rear(x,y+.6,83,.83,.21,.78,'#827c71');
+ }
+ function limit(x,z,w,d){world.colliders.push({x,z,w,d,floor:0});}
+ rear(0,-.076,99,112,.09,3.8,'#88827b','floor');
+ rear(0,-.24,109,112,.3,28,'#89945a','floor');
+ limit(0,103.9,48,.15);limit(-23.74,95,.15,18);limit(-21.8,86,4.2,.19);
+ for(const z of [86.35,103.85]){
+   rear(0,.64,z,39.4,.035,.04,'#5b5143');
+   rear(0,1.24,z,39.4,.045,.045,'#5b5143');
+   for(let i=-9;i<=9;i++)rear(i*2.15,.66,z,.096,1.32,.096,'#664d3c');
+   limit(0,z,39.4,.1);
+ }
+ for(let i=-4;i<=4;i++){
+   const x=i*5.2,z=91.6+Math.sin(i*3.7)*2;
+   if(i%3===0)continue;
+   rear(x,1.37,z,.22,2.74,.22,'#74543a');limit(x,z,.35,.35);
+   for(let j=0;j<4;j++)rear(x,2.2+j*.81,z,3.3-.72*j,2.2,3.3-.72*j,j%2?'#465d39':'#395436','plant');
+ }
+ for(let i=-3;i<=3;i++){
+   rear(i*14,2,114,10,4,9,'#dec19e');
+   for(const side of [-1,1]){rear(i*14+side*2.64,5.24,114,6,.17,9.7,i%2?'#7a4b37':'#a44f42','roof');world.boxes.at(-1).rotZ=-side*.47;}
+ }
+ world.rooms.push({id:'tyl-hali',label:'Ogrody za halą',x:0,z:95.1,w:47.4,d:17.4,floor:0,yaw:Math.PI});
+
  // Route planning intentionally stays within known fictional spaces. The
  // outdoor extension bridges the existing courtyard and venue doorway without
  // asking the pathfinder to cross an unregistered void.

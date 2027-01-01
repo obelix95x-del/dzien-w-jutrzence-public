@@ -277,7 +277,8 @@ function showModal(which){if(!running)return;stopNPCSpeech();disposeClassroom();
 function closeModal(){if(!modal)return;stopNPCSpeech();disposeClassroom();disposeWorkshop();player.clearInput?.();modal=null;$("lesson-modal").hidden=true;$("menu-modal").hidden=true;activeLesson=null;quest=null;showScreen();updateHUD();canvas.focus({preventScroll:true});}
 function go(mode){activateSound();running=true;sim.setMode(mode);showScreen();canvas.focus({preventScroll:true});updateHUD();toast(mode==="free"?"Swobodna eksploracja. Wybierz zajęcia w dowolnej sali.":phase()==="break"?"Witaj ponownie, Gracz! Trwa przerwa.":phase()==="done"?"Dzień zakończony. Możesz rozpocząć kolejny w dzienniku.":"Witaj, Gracz! Kieruj się na kolejną lekcję.");chime("bell");}
 function enterSchool(){go("school");}
-function showFacade(){if(modal)closeModal();if(!running)go(sim.state.mode||"school");const restored=player.restorePose?.({x:-1.6,z:-24.47,yaw:.06,pitch:.105});if(!restored?.restored)player.setRoom(-1.6,-24.47,.06);selectedTarget=null;rendered=false;updateHUD();saveProgress();toast("Widok z chodnika naprzeciwko szkoły.");}
+function showExterior(x,z,yaw,pitch,label){if(modal)closeModal();if(!running)go(sim.state.mode||"school");const restored=player.restorePose?.({x,z,yaw,pitch});if(!restored?.restored)player.setRoom(x,z,yaw);selectedTarget=null;rendered=false;updateHUD();saveProgress();toast(label);}
+function showFacade(){showExterior(-1.6,-24.47,.06,.105,"Widok z chodnika naprzeciwko szkoły.");}
 function schedule(){
  const list=sim.getSchedule()||[], s=sim.state;
  return list.map((l,i)=>`<li class="${i===s.period&&s.phase==="lesson"?"current":""}"><span>${safe(l.time)}</span><strong>${safe(label(l.subject))}</strong><small>${safe(facultyText(l.subject)||"Brak potwierdzonego przypisania")}</small></li>`).join("");
@@ -367,6 +368,8 @@ function showMenu(){if(!running)return;activeLesson=null;quest=null;showModal("m
  soundPanel($("sound-settings"));
  button(autoAdvance?"Wyłącz pomoc w dojściu":"Włącz pomoc w dojściu",()=>{autoAdvance=!autoAdvance;prefs();showMenu();},"secondary",prefsActions);
  button("Zobacz budynek",showFacade,"secondary",prefsActions);
+ for(const [label,x,z,yaw,pitch] of [["Wiata rowerowa",-16,-17,0,.03],["Bok szkoły",22,-7,-.43,.14],["Za halą",0,101,Math.PI,.16]])
+   button(label,()=>showExterior(x,z,yaw,pitch,label),"secondary",prefsActions);
  button("Ekran pełny",()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>toast("Tryb pełnego ekranu niedostępny."));else document.exitFullscreen?.();},"secondary",prefsActions);
  const controlBox=$("control-settings");
  if(player.getSettings&&player.setSettings){const cfg=player.getSettings();

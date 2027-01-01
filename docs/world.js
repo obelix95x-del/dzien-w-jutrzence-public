@@ -38,6 +38,7 @@ paving(0,-2.16,30,1.8,'#ccb399',.011);
 for(const x of [-10.8,11])bench(x,-3.15);
 // V14: wholly invented recreation scenery. No rendering of an actual playground or safety blueprint.
 // Equipment is decorative; only the harmless game and rest station are interactive.
+const playParts=[boxes,colliders,signs,seats].map(list=>[list,list.length]);
 const playX=-10.8,playZ=-9.65;
 const playgroundPalette={navy:'#315d71',teal:'#398e88',yellow:'#e9bf62',red:'#dd9078',blue:'#7babc8',white:'#fdf3dd',wood:'#c69b72',base:'#819c8e'};
 // Angled pieces are decorative meshes with independent static collision envelopes, not real equipment specifications.
@@ -111,6 +112,11 @@ solid(playSignX,.56,playSignZ,.13,1.12,.13,playgroundPalette.navy,'furniture');
 b(playSignX,.16,playSignZ,.36,.15,.25,playgroundPalette.base,'furniture');
 plaque(playSignX+.10,1.05,playSignZ,1,0,.98,.30,'PLAC ZABAW',P.white,playgroundPalette.teal);
 plaque(playSignX+.10,.80,playSignZ,1,0,.98,.22,'KLASY • ODPOCZYNEK',P.ink,'#f7dda4');
+// Relocate the entire play set together with its seats and colliders.
+for(const [list,start] of playParts)for(const obj of list.slice(start)){
+ obj.x=rnd(obj.x-11);obj.z=rnd(obj.z+29.65);
+ if(Number.isFinite(obj.benchX))obj.benchX-=11;
+}
 // Fictional outdoor loop: a continuous garden walk around the invented building,
 // no replication of real entry points or security layout.
 b(0,-.17,18,40,.20,62,'#9cc393','floor');
@@ -120,8 +126,13 @@ for(const side of [-1,1]){
  b(x,.005,21,2.95,.015,48.9,'#dfe0cd','floor');
  for(let z=2;z<44;z+=2.2)b(x,.016,z,2.9,.012,.05,'#b3c5b3','floor');
  for(let z=4;z<43;z+=6.8){tree(side*19,z,1.1);b(side*19,.02,z,1.25,.04,1.25,'#8da88c','floor');}
- solid(side*19.7,.35,18,.18,.7,58.7,'#b2c4ac');
- for(let z=-10;z<46;z+=4.5)b(side*19.7,.54,z,.23,1.05,.23,'#859e88');
+ const edge=side>0?19.7:-26;
+ block(edge,17.625,.12,57.95);
+ for(const y of [.12,1.19])b(edge,y,17.625,.046,.054,57.95,'#373638');
+ for(let i=0;i<=300;i++){
+   const post=i%12===0;
+   b(edge,.635,-11.35+i*57.95/300,post?.081:.028,post?1.27:1.04,post?.081:.028,'#393839');
+ }
  room('aleja-'+(side<0?'zachod':'wschod'),'Aleja ogrodowa',side*16.8,21,6,49.5);
 }
  // Street frontage. Coordinates in game metres, positive Z toward the school.
@@ -161,7 +172,7 @@ for(const side of [-1,1]){
      if(i<n)for(let j=step;j<w-.07;j+=step)b(x+j,.65,z,.027,1.05,.027,c);
    }
  }
- fence(-19.7,-.72,-11.35,iron);fence(1.05,19.7,-11.35,iron);
+ fence(-26,-.72,-11.35,iron);fence(1.05,19.7,-11.35,iron);
  fence(-34,34,-26,'#924938',.32);
  for(const x of [-.72,1.05]){
    block(x,-10.78,.07,1.14);b(x,.62,-10.21,.07,1.24,.07,iron);
@@ -169,10 +180,10 @@ for(const side of [-1,1]){
    for(let j=1;j<8;j++)b(x,.64,-11.35+j*.145,.03,1.06,.03,iron);
  }
  for(const x of [-1.17,-1.69])b(x,.95,-11.404,.4,.25,.032,x===-1.17?red:ivory);
- for(const x of [-16,-14.5])b(x,.95,-11.44,.065,1.9,.065,iron);
- b(-15.25,1.27,-11.46,1.53,1.06,.09,'#896849');
- b(-15.25,1.87,-11.46,1.76,.085,.45,iron);
- for(let i=0;i<10;i++)b(-15.82+i%5*.28,1.04+Math.floor(i/5)*.45,-11.52,.25,.39,.02,[ivory,'#edc586','#c0d0db'][i%3]);
+ for(const x of [-13,-11.5])b(x,.95,-11.44,.065,1.9,.065,iron);
+ b(-12.25,1.27,-11.46,1.53,1.06,.09,'#896849');
+ b(-12.25,1.87,-11.46,1.76,.085,.45,iron);
+ for(let i=0;i<10;i++)b(-12.82+i%5*.28,1.04+Math.floor(i/5)*.45,-11.52,.25,.39,.02,[ivory,'#edc586','#c0d0db'][i%3]);
  // Planted verge, spruce and columnar thuja.
  function evergreen(x,z,h,w){
    b(x,h*.3,z,.21,h*.6,.21,'#705441','plant');
@@ -236,7 +247,58 @@ for(const side of [-1,1]){
  b(5.35,2.45,-25.23,.064,.16,.02,iron);
  for(const s of [-1,1])for(const y of [2.32,2.45]){b(5.35+s*.054,y,-25.229,.028,.157,.021,iron);boxes.at(-1).rotZ=s*.77;}
  block(0,-25.94,40,.12);
- for(const s of [-1,1])block(s*19.7,-18.68,.17,14.8);
+
+ block(-19.7,-18.68,.17,14.8);block(21.75,-25.94,4,.12);
+ block(23.74,39,.2,130);block(19.72,66.3,.14,39.6);
+ paving(21.75,58,4.1,79,'#b7aa94',-.014);
+ paving(0,66,123,81,'#87985d',-.13);
+ paving(-23,17,7,60,'#849956',-.055);
+ block(-22.8,46.6,6.5,.15);b(-22.8,.51,46.6,6.5,1.02,.15,'#625544');
+ room('rowery','Wiata i plac zabaw',-22.86,17.63,6.2,57.96);
+ room('dojazd','Droga wzdłuż szkoły',21.75,30.5,4.2,113);
+ // The long classroom wing faces the narrow lane.
+ b(13.88,4.14,21,.11,8.28,42,'#eed7b8','wall');
+ b(13.99,.36,21,.14,.72,42,'#ac8a72','wall');
+ b(14.03,8.33,21,.66,.17,42.5,'#563f35','roof');
+ for(const z of [.2,14,28,41.8])b(14.09,4.12,z,.114,8.24,.114,'#57453c');
+ for(let i=0;i<15;i++)for(const y of [2.15,5.98]){
+   const z=1.4+2.8*i;
+   b(13.96,y,z,.09,2.13,1.89,'#ba9277');
+   b(14.02,y,z,.08,2,1.8,'#fff5dc');
+   b(14.07,y,z,.035,1.84,1.61,'#687779','window');
+   b(14.1,y,z,.04,1.9,.068,'#f9f0e2');
+   b(14.1,y+.46,z,.04,.074,1.75,'#f9f0e2');
+   b(14.11,y-1.04,z,.36,.076,1.95,'#735e51');
+ }
+ for(let i=0;i<19;i++){
+   const z=-9.5+5.25*i;
+   b(25,.96,z,.18,2,.19,'#785b40','plant');
+   b(25,2.48,z,2.47,2.94,4.87,i%2?'#475d32':'#51663b','plant');
+ }
+ // Covered bicycle stand and fenced bin bay
+ paving(-17,-8.7,7,4.9,'#b5957c',.015);
+ for(const x of [-17.2,-13.75])for(const z of [-10.65,-7.95])solid(x,1.08,z,.091,2.16,.09,'#316648');
+ b(-15.47,2.17,-9.3,3.98,.14,3.16,'#753e34','roof');boxes.at(-1).rotX=.065;
+ b(-15.47,1.14,-7.97,3.52,1.87,.084,'#486647');
+ block(-15.47,-9.3,3.55,2.75);
+ for(const z of [-9.92,-8.88]){
+   for(const x of [-16.17,-14.92])for(let j=0;j<16;j++){
+     const a=j*Math.PI/8;
+     b(x+.36*Math.sin(a),.38+.36*Math.cos(a),z,.154,.038,.049,'#373631');boxes.at(-1).rotZ=-a;
+   }
+   for(const [x,y,w,angle] of [[-15.87,.42,.65,.1],[-15.72,.71,.64,-1.96],[-15.31,.63,.79,.72],[-15.52,.9,.68,.08],[-15.07,.72,.83,1.9],[-15.87,1.04,.26,0],[-15.25,1.13,.3,0]]){
+     b(x,y,z,w,.049,.064,y>1?'#302e2c':z<-9?'#7db28a':'#d7c5a1');boxes.at(-1).rotZ=angle;
+   }
+ }
+ for(const x of [-19.94,-18.68]){
+   solid(x,.57,-9.4,1.06,1.14,1.23,'#bdb9ac');
+   b(x,1.16,-9.4,1.13,.11,1.3,'#4e5851');
+ }
+ for(let i=0;i<9;i++)b(-8+i*.77,.52,-9.9,.91,.7,.76,'#637241','plant');
+ block(-6.6,-9.9,3.74,.64);
+ for(const z of [5,13,28,38])tree(-23,z,3);
+ for(const x of [-12,-9,-5]){b(x,7.93,1.35,.49,1.52,.6,'#ddc6a9');b(x,8.74,1.35,.59,.12,.68,'#614f43');}
+
  room('ulica','Przejście przed szkołą',0,-24.46,39.6,2);
  room('zatoka','Chodnik i zatoka',0,-17.4,39.6,12.2);
 
@@ -747,7 +809,7 @@ conversation('melania','Pani Melania','Wirtualna opiekunka klubu czytelnika',9.0
   ]);
 // The upper interior is a separate logical collision layer, rendered directly above the ground floor.
 // Attach a default level tag only after the entire original ground-floor scene has been built.
-const floors=[{id:0,label:'Parter',minX:-19.8,maxX:19.8,minZ:-26,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:42,y:3.9},{id:2,label:"Schody",minX:70.57,maxX:73.43,minZ:34,maxZ:40.95,y:0}];
+const floors=[{id:0,label:'Parter',minX:-26.1,maxX:23.8,minZ:-26,maxZ:46.7,y:0},{id:1,label:'Piętro 1',minX:30,maxX:56,minZ:0,maxZ:42,y:3.9},{id:2,label:"Schody",minX:70.57,maxX:73.43,minZ:34,maxZ:40.95,y:0}];
 const lists=[boxes,colliders,rooms,interactables,npcs,signs];const split=lists.map(list=>list.length);
 for(const list of lists)for(const e of list)e.floor=0;
 // Upper floor: original fictional plan. West/east wing and an open hall with large bright windows.
@@ -989,7 +1051,7 @@ for(let i=0;i<audience.length;i++){
   const [x,z,color]=audience[i];npcs.push({id:'apel-uczen-'+(i+1),kind:'student',name:'Uczeń w grze',role:'Fikcyjny uczestnik apelu szkolnego',x,z,yaw:Math.atan2(apX-x,apZ-z),color,floor:0,fictional:true,waypoints:[]});
 }
 interactables.push({id:'apel',kind:'assembly',label:'Apel szkolny (w grze)',x:11.10,z:32.0,radius:1.45,floor:0,description:'Rozpocznij krótki apel w fikcyjnej sali gimnastycznej. Przemówienie, uczestnicy i miejsce zgromadzenia należą wyłącznie do świata gry.'});
-interactables.push({id:'playground',kind:'playground',label:'Plac zabaw (w grze)',x:-7.60,z:-9.48,radius:1.65,floor:0,description:'Fikcyjna kolorowa strefa rekreacji na dziedzińcu. Dekoracje służą wyłącznie grze; nie odwzorowują prawdziwego placu zabaw ani jego lokalizacji.'});
+interactables.push({id:'playground',kind:'playground',label:'Plac zabaw (w grze)',x:-18.60,z:20.17,radius:1.65,floor:0,description:'Fikcyjna kolorowa strefa rekreacji za wiatą rowerową. Dekoracje służą wyłącznie grze; nie odwzorowują prawdziwego placu zabaw ani jego lokalizacji.'});
 // All scene dimensions, levels and connecting areas are imaginary and should not be used for real navigation.
 // Fictional support staff; names and routines are invented for this game.
 const canteenCounter=interactables.find(p=>p.id==='bufet');
