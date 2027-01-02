@@ -168,3 +168,10 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Rozmowy w języku polskim z indywidualnym stylem fikcyjnych rozmówców; nowe wypowiedzi korzystają z lokalnego tekstu lub syntezy urządzenia.
 - Dobrowolna, niezależna scena krótkiej modlitwy i refleksji z wymyśloną grupą; bez ocen i danych osobowych.
 - Dodatkowy neutralny fikcyjny wariant sylwetki w galerii; bez zmiany tożsamości istniejących postaci.
+
+## Do przeglądu · ciągłość widoczności postaci
+
+- Canvas 3D nie odrzuca postaci przy 45 m; dla odległych modeli korzysta z uproszczonej geometrii. WebGL odrzuca tylko pewne zasłonięcia przez widoczne nieprzezroczyste elementy. Wspólne konserwatywne granice uwzględniają animacje.
+- Na granicy dwóch istniejących fikcyjnych widoków wejścia postacie pozostają ciągłe w otwartej strefie; nie zmieniono geometrii, kolizji ani zasłaniania ścianą.
+- Lekko ulepszony niezależny neutralny model sylwetki w galerii; istniejące profile, portrety, kadra i lista NPC bez zmian.
+- Testy regresji widoczności, klatek, ruchu i zmiany jakości oraz niezależne testy Canvas/WebGL.

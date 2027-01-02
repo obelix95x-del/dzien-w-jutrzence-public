@@ -242,18 +242,29 @@ w.exterior={shell,signs};
    if(z<46.6)return x<.88||x>8.78;
    return Math.abs(x)>19.65||z>86.22;
  }
+ // The two fictional render charts share the recessed entrance. The chart
+ // boundary lies in that open space rather than in a solid wall. Keep its
+ // figures in the exterior draw list as they cross it; the existing depth
+ // buffer still hides them behind the door, posts and back wall. Never import
+ // upper floors or arbitrary interior actors into the exterior presentation.
+ function inEntranceReveal(p){
+   return p.floor===0&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&
+     Math.abs(p.x)<1.49&&p.z>=-.74&&p.z<3.23;
+ }
  function position(p){
    let {x,z}=p;
    if(x<0&&x> -23&&z>10.5&&z<44){
      x+=11.1*Math.min((x+23)/9.28,-x/13.72)*Math.min(1,(44-z)/1.9);
    }
    if(z>46.6)z=z<86.3?46.6+(z-46.6)*.338:60+(z-86.3);
-   const step=p.z>0?0:Math.max(0,Math.min(.34,(p.z+3.45)*.26))*(Math.abs(x)<2.28?1:0);
+   // The recess has its own existing exterior landing. Use its top for
+   // newly shared figures instead of dropping their feet below that landing.
+   const step=p.z>0?(inEntranceReveal(p)?.31:0):Math.max(0,Math.min(.34,(p.z+3.45)*.26))*(Math.abs(x)<2.28?1:0);
    return {...p,x,z,y:(p.y||0)+step,floor:3};
  }
  function draw(draw,c,actors,time){
    if(c.aerial)return draw({...c,floor:3},[],time);
-   if(outside(c))return draw(position(c),actors.filter(outside).map(position),time);
+   if(outside(c))return draw(position(c),actors.filter(p=>outside(p)||inEntranceReveal(p)).map(position),time);
    return draw(c,actors,time);
  }
  Object.assign(outer,{draw,prepare});

@@ -89,6 +89,15 @@
   // A fuller silhouette has more volume at the waist, hips and lower chest,
   // rather than simply scaling the shoulders or stretching the head.
   for(const row of torsoRows){const y=row[0],mid=Math.exp(-Math.pow((y-1.005)/.185,2));row[1]*=1+.22*fullness*mid;row[2]*=1+.38*fullness*mid;row[4]+=.025*fullness*mid;if(profile.special==='snacks'&&!profile.portrait){row[1]*=.91+.13*mid;row[2]*=1+.11*mid;}}
+  // The original, unnamed wardrobe sample has its own relaxed sweater fit.
+  // Concentrate the extra fabric ease around the midsection, with smooth
+  // transitions into hem and chest; the rest of the cast is unchanged.
+  if(profile.id==='studio-model-moss'){
+   const ease=clamp(Number(profile.studioTorsoEase)||0,0,.10);
+   for(const row of torsoRows){const mid=Math.exp(-(((row[0]-1.025)/.16)**2));
+    row[2]*=1+ease*mid;row[4]+=.065*ease*mid;
+   }
+  }
   if(profile.portrait===1){
    for(const r of torsoRows){
     const belly=Math.exp(-(((r[0]-1.07)/.18)**2));

@@ -242,9 +242,9 @@
  // rays meet one shrunken opaque rectangle before reaching the actor. No
  // inferred room/door connectivity, no tracing from real buildings.
  function solidOccluders(boxes){const out=[];for(const b of boxes){
-  if(b.hallPresentation||b.rotX||b.rotZ||!['wall','floor','roof'].includes(b.kind))continue;
+  if(b.hallPresentation||b.rotX||b.rotZ||b.transparent===true||b.cutout===true||Number.isFinite(b.opacity)&&b.opacity<1||!['wall','floor','roof'].includes(b.kind))continue;
   const size=[b.w,b.h,b.d],mid=[b.x,b.y,b.z],i=size.indexOf(Math.min(...size)),j=(i+1)%3,k=(i+2)%3;
-  if(size[j]<1.7||size[k]<1.7||!mid.every(Number.isFinite))continue;
+  if(size[j]<1.7||size[k]<1.7||!mid.every(Number.isFinite)||!size.every(v=>Number.isFinite(v)&&v>0))continue;
   out.push({i,j,k,p:mid[i],jl:mid[j]-size[j]*.5+.035,jh:mid[j]+size[j]*.5-.035,kl:mid[k]-size[k]*.5+.035,kh:mid[k]+size[k]*.5-.035,floor:objectFloor(b),halfThickness:size[i]*.5,hallWall:hallDecor(b)&&b.kind==='wall'&&i>=0&&i!==1&&objectFloor(b)===0&&size.every(v=>Number.isFinite(v)&&v>0)&&b.transparent!==true&&b.cutout!==true&&!(Number.isFinite(b.opacity)&&b.opacity<1)});
  }return out;}
  // Venue-only static visibility. The camera must actually be inside this
@@ -299,13 +299,24 @@
   candidates.sort((a,b)=>a.d-b.d);const remaining=Math.max(0,cap-detail.size);for(let i=0;i<remaining&&i<candidates.length;i++)detail.add(candidates[i].p);
   return{count:list.length,detail,crowd};
  }
- function actorObscured(occluders,camera,point){const r=[.97,1.35,.97];
+ // One conservative actor envelope for both renderers. Extend it for raised
+ // arms, turns and hops: never decide visibility from a feet/head point or
+ // the smaller resting silhouette. This is a culling bound, not a collider.
+ const actorCenterY=1.15,restingActorExtent=Object.freeze([.97,1.35,.97]),activeActorExtent=Object.freeze([1.26,1.48,1.26]);
+ function actorExtent(p){return p.dancing===true||p.celebrating===true||p.digitalShowCue===true?activeActorExtent:restingActorExtent;}
+ // Only walls that can actually be drawn in this view may conceal an actor.
+ // Require the whole bounded silhouette to pass through one opaque rectangle,
+ // with the intersection in front of the camera's near clip plane.
+ function actorObscured(occluders,camera,point,r,forward){
   for(const w of occluders){const i=w.i,j=w.j,k=w.k,d=point[i]-camera[i],a=w.p-camera[i];
-   if(d*a<=0||Math.abs(a)<.09||Math.abs(d)-r[i]<=Math.abs(a)+.025)continue;
+   if(d*a<=0||Math.abs(a)<=w.halfThickness+.025||Math.abs(d)-r[i]<=Math.abs(a)+w.halfThickness+.025)continue;
    const jc=camera[j],kc=camera[k],jd=point[j]-jc,kd=point[k]-kc,t=a/d;
    if(jc+jd*t<w.jl||jc+jd*t>w.jh||kc+kd*t<w.kl||kc+kd*t>w.kh)continue;
    const t1=a/(d-r[i]),t2=a/(d+r[i]),lo=Math.min(t1,t2),hi=Math.max(t1,t2),j1=jd-r[j],j2=jd+r[j],k1=kd-r[k],k2=kd+r[k];
-   if(jc+Math.min(j1*lo,j1*hi)>=w.jl&&jc+Math.max(j2*lo,j2*hi)<=w.jh&&kc+Math.min(k1*lo,k1*hi)>=w.kl&&kc+Math.max(k2*lo,k2*hi)<=w.kh)return true;
+   const jl=Math.min(j1*lo,j1*hi),jh=Math.max(j2*lo,j2*hi),kl=Math.min(k1*lo,k1*hi),kh=Math.max(k2*lo,k2*hi);
+   const depth=a*forward[i]+Math.min(jl*forward[j],jh*forward[j])+Math.min(kl*forward[k],kh*forward[k]);
+   if(depth<=near+.025)continue;
+   if(jc+jl>=w.jl&&jc+jh<=w.jh&&kc+kl>=w.kl&&kc+kh<=w.kh)return true;
   }return false;
  }
  // Hysteresis: sustained missed deadlines reduce only drawing resolution;
@@ -777,10 +788,10 @@
    if(!shadow.ready)prepareShadow(outside);
    else if(shadow.outside!==outside)shadow.paint(outside);
  }governor.sample(time,prefs.getQuality());resize();gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.78,.86,.92,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);use(sy,[['aPos',2,0]],skyBuf,2);gl.uniform2f(sy.u.uSky,Math.sin(c.pitch||0),c.yaw*.4);const skyTone=concertSkyTone(skyShow,c,day,reduced);gl.uniform3f(sy.u.uSkyLowShift,skyTone.low[0]-.84,skyTone.low[1]-.90,skyTone.low[2]-.935);gl.uniform3f(sy.u.uSkyTopShift,skyTone.top[0]-.40,skyTone.top[1]-.66,skyTone.top[2]-.85);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(main.p);camera(main,c);gl.uniform1i(main.u.uPortrait,1);gl.uniform1f(main.u.uFace,0);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadow.tex);gl.uniform1i(main.u.uShadow,0);gl.uniform4fv(main.u.uShadowRect,shadowRect);gl.uniform1f(main.u.uShadowOn,shadow.ok&&(q.level>0||floor===3)?1:0);gl.uniform1f(main.u.uQuality,q.level);gl.uniform4f(main.u.uDaylight,day.tint[0],day.tint[1],day.tint[2],1);gl.uniform1f(main.u.uPoolStrength,q.level>0?day.poolStrength:0);for(let i=0;i<8;i++){poolData[i*4]=8192;poolData[i*4+1]=8192;poolData[i*4+2]=1;poolData[i*4+3]=1;}if(q.level>0){const nearest=pools.filter(p=>p.floor===floor).map(p=>({p,d:(p.x-c.x)**2+(p.z-c.z)**2})).sort((a,b)=>a.d-b.d);for(let i=0;i<Math.min(8,nearest.length);i++){let p=nearest[i].p;poolData[i*4]=p.x;poolData[i*4+1]=p.z;poolData[i*4+2]=1/p.rx;poolData[i*4+3]=1/p.rz;}}gl.uniform4fv(main.u['uPools[0]'],poolData);gl.uniform4f(main.u.uPerson,0,0,0,0);feet.fill(8192);const nearestFeet=people.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z)).map(p=>({p,d:(p.x-c.x)**2+(p.z-c.z)**2})).sort((a,b)=>a.d-b.d);for(let i=0;i<Math.min(8,nearestFeet.length);i++){feet[2*i]=nearestFeet[i].p.x;feet[2*i+1]=nearestFeet[i].p.z;}gl.uniform2fv(main.u['uFeet[0]'],feet);const asp=canvas.width/canvas.height,inView=viewFrustum(c,asp),eye=[c.x,c.y,c.z];
- const hallView=hallSight(world,c,canvas.height,hallWalls),crowd=venueCrowd(world,people,c,asp,canvas.height,q.level),occluders=(!world.stair||world.stair.stacked)?solids:solids.filter(o=>floorVisible(world,c,o.floor,floor));
- let drawWorld=0,drawNPC=0,triangles=0,hidden=0,promotions=0,deferred=0,crowdSimple=0,hiddenWorld=0;for(let row of gpuGroups)if(presentationVisible(row.g,hallEventActive)&&floorVisible(world,c,row.g.floor,floor)&&inView(row.g.x,row.g.y,row.g.z,row.g.rx,row.g.ry,row.g.rz)){if(hallBatchHidden(row.g,hallView)){hiddenWorld++;continue;}let dist=Math.hypot(row.g.x-c.x,row.g.z-c.z);const lod=row.lod[dist>q.foliageDist+row.g.r?0:q.level];drawStatic(main,layout,lod);drawWorld++;triangles+=lod.len/3;}let now=typeof performance!=='undefined'?performance.now():Date.now();for(let i=0;i<people.length;i++){const p=people[i];if(!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;const id=p.id||i;const index=profileIndex(p,i),old=motionState(lastP.get(id)||{x:p.x,z:p.z,ph:index*2.7,a:0,stamp:now},p,now,reduced);lastP.set(id,old);const py=(Number.isFinite(p.y)?p.y:baseY)+1.15;
- if(!inView(p.x,py,p.z,.97,1.35,.97))continue;
- if(!p.galleryPreview&&actorObscured(occluders,eye,[p.x,py,p.z])){hidden++;continue;}drawNPC++;const char=appearance(p,i),dist=Math.hypot(p.x-c.x,p.z-c.z),h=dist>0?Math.max(.01,(p.x-c.x)*Math.sin(c.yaw)+(p.z-c.z)*Math.cos(c.yaw)):0;
+ const hallView=hallSight(world,c,canvas.height,hallWalls),crowd=venueCrowd(world,people,c,asp,canvas.height,q.level),occluders=solids.filter(o=>floorVisible(world,c,o.floor,floor)),cp=Math.cos(c.pitch||0),forward=[Math.sin(c.yaw)*cp,Math.sin(c.pitch||0),Math.cos(c.yaw)*cp];
+ let drawWorld=0,drawNPC=0,triangles=0,hidden=0,promotions=0,deferred=0,crowdSimple=0,hiddenWorld=0;for(let row of gpuGroups)if(presentationVisible(row.g,hallEventActive)&&floorVisible(world,c,row.g.floor,floor)&&inView(row.g.x,row.g.y,row.g.z,row.g.rx,row.g.ry,row.g.rz)){if(hallBatchHidden(row.g,hallView)){hiddenWorld++;continue;}let dist=Math.hypot(row.g.x-c.x,row.g.z-c.z);const lod=row.lod[dist>q.foliageDist+row.g.r?0:q.level];drawStatic(main,layout,lod);drawWorld++;triangles+=lod.len/3;}let now=typeof performance!=='undefined'?performance.now():Date.now();for(let i=0;i<people.length;i++){const p=people[i];if(!Number.isFinite(p.x)||!Number.isFinite(p.z))continue;const id=p.id||i;const index=profileIndex(p,i),old=motionState(lastP.get(id)||{x:p.x,z:p.z,ph:index*2.7,a:0,stamp:now},p,now,reduced);lastP.set(id,old);const py=(Number.isFinite(p.y)?p.y:baseY)+actorCenterY,bounds=actorExtent(p);
+ if(!inView(p.x,py,p.z,...bounds))continue;
+ if(!p.galleryPreview&&actorObscured(occluders,eye,[p.x,py,p.z],bounds,forward)){hidden++;continue;}drawNPC++;const char=appearance(p,i),dist=Math.hypot(p.x-c.x,p.z-c.z),h=dist>0?Math.max(.01,(p.x-c.x)*Math.sin(c.yaw)+(p.z-c.z)*Math.cos(c.yaw)):0;
  const depth=(py-c.y)*Math.sin(c.pitch||0)+h*Math.cos(c.pitch||0),size=canvas.height*(char?.height||1.76)/(2*Math.tan(fov*.5)*Math.max(.01,depth)),limit=q.level===0?62:34;
  old.far=!!char&&!p.galleryPreview&&q.level<2&&dist>(q.level===0?12:21)*(old.far?.88:1)&&size<limit*(old.far?1.12:1);
  let lod=p.galleryPreview===true&&p.galleryFinePortrait===true?2:old.far?-1:characterLOD(dist,q.level);
@@ -877,7 +888,8 @@
    const skyTone=concertSkyTone(skyShow,cam,day,reduced);depth.fill(0);for(let y=0;y<H;y++){const f=clamp((1-y/H)*.65+sp,0,1);bits.fill(rgba(255*(skyTone.low[0]+(skyTone.top[0]-skyTone.low[0])*f),255*(skyTone.low[1]+(skyTone.top[1]-skyTone.low[1])*f),255*(skyTone.low[2]+(skyTone.top[2]-skyTone.low[2])*f)),y*W,(y+1)*W);}floorTex.shadows(people);
    const project=(p,g=180,u=0,v=0)=>{let dx=p[0]-cam.x,dy=p[1]-cam.y,dz=p[2]-cam.z,h=dx*sx+dz*cx;return [dx*cx-dz*sx,dy*cp-h*sp,h*cp+dy*sp,g,u,v];};
    const screen=p=>{let iz=1/p[2];return [W*.5+k*p[0]*iz,H*.5-k*p[1]*iz,iz,p[3]*iz,p[4]*iz,p[5]*iz];};
-   function clip(poly){let n=poly.length,behind=0;for(let p of poly)if(p[2]<near)behind++;if(!behind)return poly;if(behind===n)return [];const ret=[];for(let i=0;i<n;i++){let p=poly[i],q=poly[(i+1)%n],a=p[2]>=near,b=q[2]>=near;if(a)ret.push(p);if(a!==b){let u=(near-p[2])/(q[2]-p[2]);ret.push([p[0]+u*(q[0]-p[0]),p[1]+u*(q[1]-p[1]),near,p[3]+u*(q[3]-p[3]),p[4]+u*(q[4]-p[4]),p[5]+u*(q[5]-p[5])]);}}return ret;}
+   function clipPlane(poly,z,front){let n=poly.length,behind=0;for(let p of poly)if(front?p[2]<z:p[2]>z)behind++;if(!behind)return poly;if(behind===n)return [];const ret=[];for(let i=0;i<n;i++){let p=poly[i],q=poly[(i+1)%n],a=front?p[2]>=z:p[2]<=z,b=front?q[2]>=z:q[2]<=z;if(a)ret.push(p);if(a!==b){let u=(z-p[2])/(q[2]-p[2]);ret.push([p[0]+u*(q[0]-p[0]),p[1]+u*(q[1]-p[1]),z,p[3]+u*(q[3]-p[3]),p[4]+u*(q[4]-p[4]),p[5]+u*(q[5]-p[5])]);}}return ret;}
+   function clip(poly){return clipPlane(clipPlane(poly,near,true),far,false);}
    function triangle(a,b,c,mat){let ar=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(ar)<.016)return;if(a[1]>b[1])[a,b]=[b,a];if(b[1]>c[1])[b,c]=[c,b];if(a[1]>b[1])[a,b]=[b,a];const begin=Math.max(0,Math.ceil(a[1]-.5)),end=Math.min(H-1,Math.floor(c[1]-.5));if(end<begin)return;const pal=mat.pal,type=mat.type;
     function half(beg,last,s,e){if(beg>last||Math.abs(e[1]-s[1])<.0000001||Math.abs(c[1]-a[1])<.0000001)return;let d1=1/(c[1]-a[1]),d2=1/(e[1]-s[1]),dx1=(c[0]-a[0])*d1,dx2=(e[0]-s[0])*d2,dz1=(c[2]-a[2])*d1,dz2=(e[2]-s[2])*d2,dg1=(c[3]-a[3])*d1,dg2=(e[3]-s[3])*d2,du1=(c[4]-a[4])*d1,du2=(e[4]-s[4])*d2,dv1=(c[5]-a[5])*d1,dv2=(e[5]-s[5])*d2,dy1=beg+.5-a[1],dy2=beg+.5-s[1];let leftX=a[0]+dx1*dy1,rightX=s[0]+dx2*dy2,z1=a[2]+dz1*dy1,z2=s[2]+dz2*dy2,g1=a[3]+dg1*dy1,g2=s[3]+dg2*dy2,u1=a[4]+du1*dy1,u2=s[4]+du2*dy2,v1=a[5]+dv1*dy1,v2=s[5]+dv2*dy2;
       for(let y=beg;y<=last;y++,leftX+=dx1,rightX+=dx2,z1+=dz1,z2+=dz2,g1+=dg1,g2+=dg2,u1+=du1,u2+=du2,v1+=dv1,v2+=dv2){const flip=leftX>rightX,l=flip?rightX:leftX,r=flip?leftX:rightX;let lz=flip?z2:z1,rz=flip?z1:z2,lg=flip?g2:g1,rg=flip?g1:g2;const width=r-l;if(width<.0001)continue;const ix=Math.max(0,Math.ceil(l-.5)),ex=Math.min(W-1,Math.floor(r-.5));if(ix>ex)continue;const step=(ix+.5-l),inv=1/width,dz=(rz-lz)*inv,dg=(rg-lg)*inv;let z=lz+dz*step,g=lg+dg*step,idx=y*W+ix;
@@ -897,7 +909,7 @@
     let mid=Math.ceil(b[1]-.5);half(begin,Math.min(end,mid-1),a,b);half(Math.max(begin,mid),end,b,c);
    }
    function poly(p,mat){const v=clip(p);if(v.length<3)return;let pp=v.map(screen);if(pp.every(v=>v[0]<0)||pp.every(v=>v[0]>W)||pp.every(v=>v[1]<0)||pp.every(v=>v[1]>H))return;for(let i=1;i<pp.length-1;i++)triangle(pp[0],pp[i],pp[i+1],mat);}
-   function sphereVisible(pc,r){return !(pc[2]<near-r||pc[2]>85+r||Math.abs(pc[0])>Math.max(near,pc[2])*tanf+r*(1+tanf)||Math.abs(pc[1])>Math.max(near,pc[2])*tanV+r*(1+tanV));}
+   function sphereVisible(pc,r){return !(pc[2]<near-r||pc[2]>far+r||Math.abs(pc[0])>Math.max(near,pc[2])*tanf+r*(1+tanf)||Math.abs(pc[1])>Math.max(near,pc[2])*tanV+r*(1+tanV));}
    function drawFoliage(obj,level){if(!obj.meshes[level]){let data=[];foliage(data,obj.b,obj.col,[.65,1,1.38][level]);obj.meshes[level]=indexMesh(data);}const mesh=obj.meshes[level];let projected=mesh.verts.map(v=>project(v,clamp(Math.round(180*light(v.slice(3,6))*(.9+.08*v[10])),0,255)));let mat={pal:obj.pal,type:'shade'};for(let tri of mesh.tris){let ids=tri.ids,vs=ids.map(id=>mesh.verts[id]);let n=vs[0],s=n[3]*(cam.x-n[0])+n[4]*(cam.y-n[1])+n[5]*(cam.z-n[2]);if(s<-.6)continue;poly(ids.map(i=>projected[i]),mat);}}
    function drawBox(entry,pc){const {b,p,r}=entry;if(!sphereVisible(pc,r)||(b.w+b.h+b.d<.38&&pc[2]>30))return;if(entry.mesh){drawFoliage(entry,pc[2]>profile.foliageDist?0:profile.level);return;}for(let f of entry.faces){let n=f.n,v=p[f.idx[0]];if(n[0]*(cam.x-v[0])+n[1]*(cam.y-v[1])+n[2]*(cam.z-v[2])<0)continue;let pts=f.idx.map((j,i)=>{const a=p[j],wall=f.type==='plaster',roof=f.type==='roofGrain';return project(a,f.levels[i],wall?(Math.abs(n[0])>.7?a[2]:a[0])*42:roof?a[0]*52:Math.abs(n[0])>.7?(a[2]-b.z)/b.d+.5:(a[0]-b.x)/b.w+.5,wall?a[1]*42:roof?a[2]*52:.5-(a[1]-b.y)/b.h);});const material=(f.type==='chalk'||f.type==='plaster'||f.type==='roofGrain')&&profile.level===0?'shade':f.type;const type=material==='shade'&&f.levels[0]===f.levels[1]&&f.levels[1]===f.levels[2]&&f.levels[2]===f.levels[3]?'flat':material;poly(pts,{pal:f.pal,type,level:f.levels[0],plane:f.plane,tex:type==='chalk'?chalkTex:null});}}
    // Front-to-back draw order minimizes software shading work hidden behind nearby objects.
@@ -906,14 +918,18 @@
     if(hallBatchHidden(row.g,hallView)){hiddenWorld++;continue;}for(let entry of row.boxes){const b=entry.b,pc=project([b.x,b.y,b.z]);if(!sphereVisible(pc,entry.r))continue;const dd=Math.max(0,Math.abs(cam.x-b.x)-b.w/2)**2+Math.max(0,Math.abs(cam.z-b.z)-b.d/2)**2+Math.max(0,Math.abs(cam.y-b.y)-b.h/2)**2;draw.push({entry,pc,dd});}}draw.sort((a,b)=>a.dd-b.dd);for(let item of draw)drawBox(item.entry,item.pc);
    // Conservative CPU-only occlusion for distant figures: the minimum covered depth in each
    // 16px tile must conceal the entire projected bounding cube. Holes, doors and sky prevent a skip.
-   let occlusion=null;function hiddenActor(pc,r){if(pc[2]<7.5||pc[2]-r<=near)return false;if(!occlusion){let tile=16,tw=Math.ceil(W/tile),th=Math.ceil(H/tile),data=new Float32Array(tw*th);data.fill(-1);occlusion={tile,tw,th,data};}let zn=pc[2]-r,zf=pc[2]+r,x0=pc[0]-r,x1=pc[0]+r,y0=pc[1]-r,y1=pc[1]+r,left=W*.5+k*Math.min(x0/zn,x0/zf,x1/zn,x1/zf),right=W*.5+k*Math.max(x0/zn,x0/zf,x1/zn,x1/zf),top=H*.5-k*Math.max(y0/zn,y0/zf,y1/zn,y1/zf),bottom=H*.5-k*Math.min(y0/zn,y0/zf,y1/zn,y1/zf),q=occlusion;let tx0=clamp(Math.floor(left/q.tile),0,q.tw-1),tx1=clamp(Math.floor(right/q.tile),0,q.tw-1),ty0=clamp(Math.floor(top/q.tile),0,q.th-1),ty1=clamp(Math.floor(bottom/q.tile),0,q.th-1),limit=1/zn+.000012;for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){
+   const projectedExtent=r=>[Math.abs(cx)*r[0]+Math.abs(sx)*r[2],Math.abs(sp*sx)*r[0]+Math.abs(cp)*r[1]+Math.abs(sp*cx)*r[2],Math.abs(cp*sx)*r[0]+Math.abs(sp)*r[1]+Math.abs(cp*cx)*r[2]],projectedRest=projectedExtent(restingActorExtent),projectedActive=projectedExtent(activeActorExtent);
+   let occlusion=null;function hiddenActor(pc,[rx,ry,rz]){if(pc[2]<7.5||pc[2]-rz<=near)return false;if(!occlusion){let tile=16,tw=Math.ceil(W/tile),th=Math.ceil(H/tile),data=new Float32Array(tw*th);data.fill(-1);occlusion={tile,tw,th,data};}let zn=pc[2]-rz,zf=pc[2]+rz,x0=pc[0]-rx,x1=pc[0]+rx,y0=pc[1]-ry,y1=pc[1]+ry,left=W*.5+k*Math.min(x0/zn,x0/zf,x1/zn,x1/zf),right=W*.5+k*Math.max(x0/zn,x0/zf,x1/zn,x1/zf),top=H*.5-k*Math.max(y0/zn,y0/zf,y1/zn,y1/zf),bottom=H*.5-k*Math.min(y0/zn,y0/zf,y1/zn,y1/zf),q=occlusion;let tx0=clamp(Math.floor(left/q.tile),0,q.tw-1),tx1=clamp(Math.floor(right/q.tile),0,q.tw-1),ty0=clamp(Math.floor(top/q.tile),0,q.th-1),ty1=clamp(Math.floor(bottom/q.tile),0,q.th-1),limit=1/zn+.000012;for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){
     const slot=ty*q.tw+tx;let lo=q.data[slot];if(lo<0){lo=Infinity;const right=Math.min(W,(tx+1)*q.tile),bottom=Math.min(H,(ty+1)*q.tile);
      for(let y=ty*q.tile;y<bottom&&lo>0;y++)for(let x=tx*q.tile,idx=y*W+x;x<right;x++,idx++){lo=Math.min(lo,depth[idx]);if(!lo)break;}
      q.data[slot]=lo;
     }if(lo<=limit)return false;}return true;}
    const crowd=venueCrowd(world,people,cam,aspect,H,profile.level,true);personCacheLimit=crowd?64:24;
    let actorTriangles=0,visibleActors=0,crowdSimple=0,promotedActors=0,deferredActors=0;
-   for(let i=0;i<people.length;i++){let n=people[i];if(!Number.isFinite(n.x)||!Number.isFinite(n.z))continue;let id=n.id||i;let index=profileIndex(n,i),st=motionState(old.get(id)||{x:n.x,z:n.z,ph:index*2.7,a:0,stamp:start},n,start,reduced);old.set(id,st);const personY=Number.isFinite(n.y)?n.y:baseY;let cent=project([n.x,personY+.87,n.z]);if(!sphereVisible(cent,1.25)||cent[2]>45||hiddenActor(cent,1.25))continue;const char=appearance(n,i);let lod=n.galleryPreview===true&&n.galleryFinePortrait===true?2:characterLOD(cent[2],profile.level,true);
+   for(let i=0;i<people.length;i++){let n=people[i];if(!Number.isFinite(n.x)||!Number.isFinite(n.z))continue;let id=n.id||i;let index=profileIndex(n,i),st=motionState(old.get(id)||{x:n.x,z:n.z,ph:index*2.7,a:0,stamp:start},n,start,reduced);old.set(id,st);const personY=Number.isFinite(n.y)?n.y:baseY;const bound=actorExtent(n),by=personY+actorCenterY;let cent=project([n.x,personY+.87,n.z]);if(!inView(n.x,by,n.z,...bound)||!n.galleryPreview&&hiddenActor(project([n.x,by,n.z]),bound===activeActorExtent?projectedActive:projectedRest))continue;const char=appearance(n,i);
+    // A distant actor remains a real depth-tested rig rather than disappearing
+    // at 45m. Use the cheap mesh and hysteresis to avoid unnecessary LOD churn.
+    st.far=!!char&&!n.galleryPreview&&cent[2]>(st.far?42:45);let lod=n.galleryPreview===true&&n.galleryFinePortrait===true?2:st.far?-1:characterLOD(cent[2],profile.level,true);
     if(char&&crowd?.crowd.has(n)){
      if(!crowd.detail.has(n))lod=-1;
      else if(lod>=0){const prefix=characterKey(n,i,char)+':';if(!personCache.has(prefix+lod)){if(promotedActors===0)promotedActors++;else{deferredActors++;lod=[2,1,0].find(k=>personCache.has(prefix+k))??-1;}}}
