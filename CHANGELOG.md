@@ -162,3 +162,9 @@ Pełna mechanika edukacyjna i 29 fikcyjnych postaci. Samodzielna konfiguracja be
 - Lokalne reguły rozpoznają różne sformułowania, pozdrowienia, role, fikcyjne pseudonimy, samopoczucie, codzienne tematy, naukę i proste pytania uzupełniające. Postacie mają odmienne stabilne style i kilka wariantów. Gdy zabraknie odpowiedzi, proszą o wyjaśnienie zamiast wymyślać informacje. Nie jest to zewnętrzny chatbot ani nieograniczona sztuczna inteligencja.
 - 131 przygotowanych odpowiedzi ma wszystkie trzy dotychczasowe ogólne głosy syntetyczne. Dodano 318 nowych nagrań z oryginalnego tekstu (lokalny Piper, bez nagrań użytkownika), wraz z napisami. Wyciszenie oraz ustawienia głosu nadal obowiązują; gdy rozpoznawanie mowy jest niedostępne, można pisać.
 - Zamykanie, zmiana okna i ukrycie karty kończą nasłuchiwanie; spóźniona odpowiedź nie trafia do kolejnej rozmowy. Bez wpływu na zapis, ocenę i położenie gracza.
+
+## Do przeglądu · dialogi i fikcyjna scena kapelana (baza v62)
+
+- Rozmowy w języku polskim z indywidualnym stylem fikcyjnych rozmówców; nowe wypowiedzi korzystają z lokalnego tekstu lub syntezy urządzenia.
+- Dobrowolna, niezależna scena krótkiej modlitwy i refleksji z wymyśloną grupą; bez ocen i danych osobowych.
+- Dodatkowy neutralny fikcyjny wariant sylwetki w galerii; bez zmiany tożsamości istniejących postaci.

@@ -95,14 +95,26 @@ function speakNPC(text,actor,priority="direct",onEnd,force=false){
  return npcVoice?.say?.({text,actor:actor||narratorActor,priority,volume:1,onEnd})||false;
 }
 function actorFor(item,kind="student"){
- return player?.npcs?.find(a=>a.id===item?.npcId||a.id===item?.id)||{id:item?.npcId||item?.id||("fictional-"+kind),kind:item?.kind==="teacher"?"teacher":kind,role:item?.role||""};
+ return player?.npcs?.find(a=>a.id===item?.npcId||a.id===item?.id)||{id:item?.npcId||item?.id||("fictional-"+kind),kind:item?.kind==="teacher"?"teacher":kind,subjects:Array.isArray(item?.subjects)?item.subjects:[],role:item?.role||""};
 }
 function teacherFor(subjectId,teacherKey){
  const t=teacherKey&&player?.npcs?.find(a=>a.id===teacherKey);
  return t||player?.npcs?.find(a=>a.kind==="teacher"&&a.subjects?.includes(subjectId))||{id:"teacher-subject-"+(subjectId||"school"),kind:"teacher"};
 }
+// Only the fictional role and stable game ID enter the dialogue system. Never
+// pass staff names, camera coordinates, group membership or the player save.
+function conversationKind(actor){
+ if(!actor)return "adult";
+ const id=actor?.id,kind=actor?.kind,role=String(actor?.role||"");
+ if(id==="fictional-chaplain"||kind==="chaplain")return "chaplain";
+ if(id==="teacher-alfa"||kind==="director")return "director";
+ if(id==="canteen-worker")return "canteen";
+ if(kind==="teacher"||/^nauczyciel/i.test(role))return "teacher";
+ if(kind==="adult"||kind==="staff"||kind==="cleaner"||/opiekun|pracowni[kc]|sprząt/i.test(role))return "adult";
+ return "student"; // Earlier versions did not set a kind on school-club pupils.
+}
 function greetActor(actor,context="corridor"){
- const role=actor?.kind==="teacher"?"teacher":actor?.kind==="adult"?"staff-alone":"student";
+ const k=conversationKind(actor),role=k==="teacher"||k==="director"?"teacher":k==="student"?"student":"staff-alone";
  return window.SchoolDialogueContent?.greeting?.(role,context,actor?.id)||"Dzień dobry! Wybierz temat rozmowy.";
 }
 window.SchoolNPCSpeak=Object.freeze({
@@ -277,12 +289,24 @@ function updateHUD(){
  }
 }
 function releasePointer(){try{if(document.pointerLockElement)document.exitPointerLock();}catch{}}
-function disposeWorkshop(){gymWorkshop?.destroy();gymWorkshop=null;voiceDialogue?.destroy?.();voiceDialogue=null;}
+let chaplainScene=null;
+function disposeWorkshop(){
+ gymWorkshop?.destroy();gymWorkshop=null;voiceDialogue?.destroy?.();voiceDialogue=null;
+ const scene=chaplainScene;chaplainScene=null;
+ if(typeof scene==="function")scene();else scene?.dispose?.();
+}
+function openChaplainScene(){
+ if(!running||!window.SchoolChaplainScene?.mount)return;
+ activeLesson=null;quest=null;showModal("lesson");
+ const host=$("lesson-content");host.replaceChildren();
+ chaplainScene=window.SchoolChaplainScene.mount(host,{onClose:closeModal,muted:muted||soundVolume===0,reducedMotion:!!player.getReducedMotion?.()?.effective});
+}
 function mountFreeConversation(host,actor){
- if(!host||!window.SchoolFreeDialogue?.mount)return;
+ if(!host||typeof host.querySelector!=="function"||!window.SchoolFreeDialogue?.mount)return;
  voiceDialogue?.destroy?.();
- const id=String(actor?.id||"fictional-adult"),kind=id==="teacher-alfa"||actor?.kind==="director"?"director":actor?.kind==="teacher"?"teacher":actor?.kind==="student"?"student":"adult";
- voiceDialogue=window.SchoolFreeDialogue.mount(host,{actor:{id,kind},prepare:stopNPCSpeech,speak:(text,speaker,onEnd,force)=>speakNPC(text,speaker,"direct",onEnd,force===true)});
+ const id=String(actor?.id||"fictional-adult"),kind=conversationKind(actor);
+ const subjects=(Array.isArray(actor?.subjects)?actor.subjects:[]).filter(s=>typeof s==="string"&&/^[a-z][a-z-]{0,32}$/.test(s)).slice(0,8);
+ voiceDialogue=window.SchoolFreeDialogue.mount(host,{actor:{id,kind,subjects},prepare:stopNPCSpeech,speak:(text,speaker,onEnd,force)=>speakNPC(text,speaker,"direct",onEnd,force===true)});
 }
 function showModal(which){if(!running)return;stopNPCSpeech();disposeClassroom();disposeWorkshop();clearTimeout(toastTimer);$("toast").hidden=true;player.clearInput?.();releasePointer();focusReturn=document.activeElement;modal=which;$("lesson-modal").hidden=which!=="lesson";$("menu-modal").hidden=which!=="menu";$("interact-hint").hidden=true;showScreen();requestAnimationFrame(()=>$(which==="lesson"?"close-lesson":"close-menu")?.focus({preventScroll:true}));}
 function closeModal(){if(!modal)return;stopNPCSpeech();disposeClassroom();disposeWorkshop();player.clearInput?.();modal=null;$("lesson-modal").hidden=true;$("menu-modal").hidden=true;activeLesson=null;quest=null;showScreen();updateHUD();canvas.focus({preventScroll:true});}
@@ -316,6 +340,7 @@ function showMenu(){if(!running)return;activeLesson=null;quest=null;showModal("m
  const avg=stats.average!==null&&stats.average!==undefined?Number(stats.average).toFixed(2).replace(".",","):"—";
  m.innerHTML=`<div class="eyebrow">MÓJ DZIENNIK</div><nav id="journal-tabs" class="lesson-tabs" aria-label="Sekcje dziennika"></nav><h2>Dzień ${safe(s.day)} · ${safe(stats.dayName||"")} • ${s.mode==="free"?"Swobodna eksploracja":"Plan szkolny"}</h2><p class="inline-note">To fikcyjna symulacja szkolna. Oceny są wyłącznie w grze, bez konsekwencji dla prawdziwego dziennika.</p><div class="panel"><div class="action-row"><span class="pill">${safe(stats.xp??s.xp??0)} XP</span><span class="pill">Średnia ${safe(avg)}</span><span class="pill">Lekcje ${safe(stats.completedCount??0)}</span></div></div><h3>Dzisiejsze cele</h3><div class="daily-goals">${(sim.getDailyGoals?.()||[]).map(g=>`<div class="goal-row ${g.done?"good":""}"><span>${g.done?"✓":"○"}</span><div><strong>${safe(g.label)}</strong><small>${safe(g.description)}</small></div></div>`).join("")}</div><h3 id="journal-plan" tabindex="-1">Plan lekcji</h3><ol class="schedule-list">${schedule()}</ol><div class="action-row" id="day-actions"></div>${dayTimelineHTML()}<h3 id="journal-homework" tabindex="-1">Praca domowa</h3><div id="homework-list" class="homework-list"></div><h3 id="journal-review" tabindex="-1">Co warto powtórzyć?</h3><div id="review-list" class="study-review"></div>${subjectProgressHTML()}<h3>Ostatnie oceny</h3><ul class="schedule-list">${rows}</ul>${weekHTML}<h3>Osiągnięcia</h3><div class="action-row">${(stats.achievements||[]).map(a=>`<span class="pill" title="${safe(a.description)}">${a.earned?"★":"○"} ${safe(a.title)}</span>`).join("")}</div><h3 id="journal-options" tabindex="-1">Ustawienia i sterowanie</h3><p>WASD lub strzałki: ruch • mysz: rozglądanie • Shift: szybszy krok • Spacja: skok • E: interakcja • przytrzymaj G: prowadzenie do wybranej sali • Esc: menu. Pad: lewy drążek — ruch, prawy — kamera, A / X — interakcja, B / ○ — skok, LB / L1 — bieg, Y / △ — prowadzenie, Start — menu. Dotyk: przytrzymaj Prowadź, aby dojść do celu. Dwuklik w grę włącza sterowanie myszą, jeśli przeglądarka na to pozwala.</p><div class="action-row" id="prefs-actions"></div><div id="control-settings"></div><div id="graphics-settings"></div><div id="sound-settings"></div><p class="inline-note">Tryb grafiki: ${safe(renderer.mode||"3D")}. Zapis jest lokalny; kopia ułatwia przeniesienie go do innej przeglądarki. Układ sal jest fikcyjną wizją, nie mapą prawdziwego budynku.</p>${facultyDirectory()}${studentGroupDirectory()}`;
  const tabs=$("journal-tabs");
+ if(window.SchoolChaplainScene?.mount)button("Spotkanie modlitewne (fikcyjne)",openChaplainScene,"secondary",tabs);
  const objectLink=button("Pracownia przedmiotów",()=>{activeLesson=null;quest=null;showModal("lesson");gymWorkshop=window.SchoolObjectLab.mount($("lesson-content"),{reducedMotion:()=>renderer.getReducedMotion?.(),onClose:()=>{showMenu();requestAnimationFrame(()=>document.querySelector("#journal-object-lab")?.focus({preventScroll:true}));}});},"primary",tabs);objectLink.id="journal-object-lab";
  const labLink=button("Laboratorium ruchu",()=>{activeLesson=null;quest=null;showModal("lesson");gymWorkshop=window.SchoolMotionLab.mount($("lesson-content"),{onClose:()=>{showMenu();requestAnimationFrame(()=>document.querySelector("#journal-motion-lab")?.focus({preventScroll:true}));}});},"primary",tabs);labLink.id="journal-motion-lab";
  for(const [text,id] of [["Plan lekcji","journal-plan"],["Praca domowa","journal-homework"],["Powtórki","journal-review"],["Postępy","journal-subject-progress"],["Kadra","journal-faculty"],["Uczniowie","journal-student-groups"],["Ustawienia","journal-options"],["Sale i warsztaty","room-list"]])button(text,()=>{const el=$(id);if(el){el.scrollIntoView({block:"start",behavior:"auto"});if(el.hasAttribute("tabindex"))el.focus({preventScroll:true});}},"secondary",tabs);
@@ -590,7 +615,8 @@ function openDialogue(item){
   activeLesson=null;quest=null;showModal("lesson");
   const hasDialogue=Array.isArray(item.dialogue)&&item.dialogue.length, note=item.dialogueNote||(!hasDialogue?item.description:null);
   const host=$("lesson-content");host.innerHTML=`<div class="eyebrow">ŻYCIE SZKOLNE • ROZMOWA</div><h2>${safe(item.label)}</h2><p class="inline-note">${safe(item.role||"Fikcyjna postać szkolna")}${item.cohortLabel?" · "+safe(item.cohortLabel)+" (fikcyjna grupa)":""}</p>${note?`<p class="inline-note" id="dialogue-note">${safe(note)}</p>`:""}<div class="dialogue-card panel" id="dialogue-lines"></div><div id="actor-voice-dialogue"></div><div id="dialogue-choices" class="dialogue-choices choices"></div><div class="action-row" id="dialogue-controls"></div>`;
-  const lines=hasDialogue?item.dialogue:[{line:"Dzień dobry!"}];
+  const authored=window.SchoolDialogueContent?.scripted?.(item.id,item.dialogue);
+  const lines=Array.isArray(authored)&&authored.length?authored:hasDialogue?item.dialogue:[{line:"Dzień dobry!"}];
   let step=0,credited=false;
   function credit(){if(!credited){credited=true;const c=sim.markActivity("npc",item.id);updateHUD();if(c?.newlyCompleted&&c.xpEarned>0)toast("Rozmowa: +"+c.xpEarned+" XP.");}}
   const l=$("dialogue-lines"),choices=$("dialogue-choices"),controls=$("dialogue-controls"),actor=actorFor(item);let lastSpoken="";
@@ -622,14 +648,17 @@ function openTeacher(item){
  const confirmed=faculty?.staff.find(p=>p.name===name);
  const subjects=(item.subjects||confirmed?.subjects||[]).filter(id=>subj(id));
  activeLesson=null;quest=null;showModal("lesson");
- const el=$("lesson-content");el.innerHTML=`<div class="eyebrow">KADRA SZKOŁY</div><div class="teacher-profile"><div class="teacher-avatar-icon" aria-hidden="true"><svg viewBox="0 0 72 72" width="56" height="56"><circle cx="36" cy="24" r="13" fill="#d2a889"/><path d="M12 63c0-15 9-24 24-24s24 9 24 24" fill="#446b67"/><path d="m28 40 8 10 8-10" fill="#f3e7d4" stroke="#f3e7d4" stroke-width="2"/><rect x="43" y="46" width="19" height="14" rx="3" fill="#e0c493" stroke="#6b5843"/><path d="m46 50 12 0m-12 4 9 0" stroke="#6b5843" stroke-width="1.2"/></svg></div><div><h2>${safe(name)}</h2><p class="teacher-symbolic-label">Symboliczny awatar nauczyciela</p><p class="faculty-role">${safe(confirmed?.role||subjects.map(label).join(", "))}</p></div></div><p class="source-note">Wypowiedzi i plan zajęć stworzono na potrzeby gry.</p><div id="teacher-status" class="teacher-status panel"></div><div id="teacher-voice-dialogue"></div><h3>Wybierz przedmiot</h3><div id="teacher-subjects" class="teacher-subjects action-row"></div><div id="teacher-choice"></div><div class="action-row" id="teacher-exit"></div>`;
+ const el=$("lesson-content");el.innerHTML=`<div class="eyebrow">KADRA SZKOŁY</div><div class="teacher-profile"><div class="teacher-avatar-icon" aria-hidden="true"><svg viewBox="0 0 72 72" width="56" height="56"><circle cx="36" cy="24" r="13" fill="#d2a889"/><path d="M12 63c0-15 9-24 24-24s24 9 24 24" fill="#446b67"/><path d="m28 40 8 10 8-10" fill="#f3e7d4" stroke="#f3e7d4" stroke-width="2"/><rect x="43" y="46" width="19" height="14" rx="3" fill="#e0c493" stroke="#6b5843"/><path d="m46 50 12 0m-12 4 9 0" stroke="#6b5843" stroke-width="1.2"/></svg></div><div><h2>${safe(name)}</h2><p class="teacher-symbolic-label">Symboliczny awatar nauczyciela</p><p class="faculty-role">${safe(confirmed?.role||subjects.map(label).join(", "))}</p></div></div><p class="source-note">Wypowiedzi i plan zajęć stworzono na potrzeby gry.</p><p id="teacher-hello" class="teacher-response panel"></p><div id="teacher-status" class="teacher-status panel"></div><div id="teacher-voice-dialogue"></div><h3>Wybierz przedmiot</h3><div id="teacher-subjects" class="teacher-subjects action-row"></div><div id="teacher-choice"></div><div class="action-row" id="teacher-exit"></div>`;
  if(confirmed?.routeKey==='alfa'){
   el.querySelector('.teacher-profile').outerHTML=directorCard(confirmed);
  }
  const st=sim.getTeacherActivity?.(subjects);
  $("teacher-status").textContent=st?.label||"Wirtualny nauczyciel jest dostępny w grze do nauki i pytań.";
  const tabs=$("teacher-subjects"),choice=$("teacher-choice"),actor=actorFor(item,"teacher");
- speakNPC(greetActor(actor,"classroom"),actor);mountFreeConversation($("teacher-voice-dialogue"),actor);
+ const hello=greetActor(actor,"classroom");$("teacher-hello").textContent=hello;speakNPC(hello,actor);mountFreeConversation($("teacher-voice-dialogue"),actor);
+ if(subjects.includes("religion")&&window.SchoolChaplainScene?.mount){
+  button("Osobna scena: spotkanie modlitewne (fikcyjne)",openChaplainScene,"secondary",$("teacher-exit"));
+ }
  function select(id,read=false){
   const sub=subj(id);if(!sub)return;for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.dataset.subject===id));
   choice.replaceChildren();const h=document.createElement("h3");h.textContent=sub.label;choice.append(h);

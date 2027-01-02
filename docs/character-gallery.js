@@ -26,12 +26,14 @@ for(const [i,p] of (window.SchoolFaculty?.staff||[]).entries()){
 const studentCatalogue=new Map();for(const group of window.SchoolWorld.studentGroups||[])for(const sample of group.samples)studentCatalogue.set(sample.id,{group,sample});
 function optionLabel(p,i){const name=p.name||p.staffName||"Postać "+(i+1);return name+(p.cohortLabel?" · "+p.cohortLabel:"");}
 for(let i=0;i<actors.length;i++){const p=actors[i],o=d.createElement("option");o.value=String(i);o.textContent=optionLabel(p,i);select.appendChild(o);}
-let catalogueSlot=-1,catalogueOption=null;
+let catalogueSlot=-1,catalogueOption=null,tailoringSlot=-1,previousZoom=null;
 let r=null,canvas=null,raf=0,observer=null,dirty=true,last=0,walking=false,walkStart=0,drag=null,cosmetic=false, talking=false;
 for(const img of new Set(window.SchoolPortraits||[]))img?.addEventListener('load',()=>dirty=true);
 const allowsCosmetic=()=>!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 function selectedSpecial(p){return p.id!=="student-k" && !!window.SchoolCharacterProfiles?.get(p)?.special && allowsCosmetic();}
-function changed(){const p=actors[Number(select.value)]||actors[0];role.textContent=(p?.role||"Postać fikcyjna")+(p?.cohortLabel?" · "+p.cohortLabel+" (fikcyjna grupa)":"");const next=selectedSpecial(p);if(next!==cosmetic){cosmetic=next;r?.setReducedMotion?.(!walking&&!cosmetic&&!talking);}dirty=true;}
+function changed(){const p=actors[Number(select.value)]||actors[0];if(tailoringSlot>=0&&Number(select.value)===tailoringSlot){if(previousZoom===null){previousZoom=zoom.value;zoom.value='full';}}
+ else if(previousZoom!==null){zoom.value=previousZoom;previousZoom=null;}
+ role.textContent=(p?.role||"Postać fikcyjna")+(p?.cohortLabel?" · "+p.cohortLabel+" (fikcyjna grupa)":"");const next=selectedSpecial(p);if(next!==cosmetic){cosmetic=next;r?.setReducedMotion?.(!walking&&!cosmetic&&!talking);}dirty=true;}
 function frame(now){
  if(!r||!dialog.open)return;
  const p=actors[Number(select.value)]||actors[0], speaking=!!window.SchoolNPCSpeak?.isSpeaking?.(p?.id)&&allowsCosmetic();
@@ -66,6 +68,17 @@ window.SchoolStudentStudio=Object.freeze({
   }
   returnFocus=opener||trigger;select.value=String(i);angle.value='0';changed();open();return true;
  }
+});
+// This original tailoring sample lives only in the studio; no roster or game
+// character is repurposed. It costs no mesh work until the user selects it.
+const tailoringButton=$("gallery-round-preset");
+tailoringButton?.addEventListener('click',()=>{
+ const sample=window.SchoolCharacterProfiles?.studioModel;if(!sample)return;
+ if(tailoringSlot<0){tailoringSlot=actors.length;
+  actors.push({...sample,x:0,y:0,z:0,yaw:Math.PI,floor:0,waypoints:[],galleryPreview:true});
+  const o=d.createElement('option');o.value=String(tailoringSlot);o.textContent=sample.name;select.appendChild(o);
+ }
+ window.SchoolNPCSpeak?.stopPreview?.();select.value=String(tailoringSlot);angle.value='0';changed();zoom.value='full';
 });
 trigger.addEventListener("click",()=>{returnFocus=trigger;open();});
 $("gallery-close").addEventListener("click",()=>dialog.close());

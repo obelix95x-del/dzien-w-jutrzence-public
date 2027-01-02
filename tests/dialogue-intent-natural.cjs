@@ -1,0 +1,34 @@
+'use strict';
+const assert=require('node:assert/strict');
+const api=require('../docs/dialogue-intent.js');
+global.window=global;for(const mod of ['portraits','faculty','world','campus','concert-hall','concert-audience','concert-roof-sign','newyear-concert','newyear-decor'])require('../docs/'+mod+'.js');
+const npcs=SchoolWorld.npcs,corpus=new Set(api.allReplies()),recorded=new Set(api.recordedReplies());
+const greetings=new Set(),details=new Set();
+for(const actor of npcs){
+ const talk=api.create({id:actor.id,kind:actor.kind}),first=talk.reply('Hej!');
+ const beat=talk.reply('Opowiedz więcej.'),detail=talk.reply('I co dalej?');
+ assert.equal(beat.intent,'detail:thread',actor.id);assert.equal(detail.intent,'detail:thread');assert.notEqual(first.text,beat.text);assert.notEqual(beat.text,detail.text);
+ greetings.add(first.text);details.add(detail.text);
+ for(const q of [first,beat,detail])assert(corpus.has(q.text));
+ const ag=api.create({id:actor.id,kind:actor.kind});assert.deepEqual(ag.reply('Hej!'),first);
+ ag.reply('Dzięki!');assert.equal(ag.reply('Tak').text,beat.text,'Courtesy does not discard the offered topic');
+ assert.equal(ag.reply('Powtórz').text,beat.text);
+ assert.equal(ag.reply('Czy znasz mój numer telefonu?').intent,'private');
+ assert.equal(ag.reply('Tak').intent,'agreement','After a privacy boundary, no personal continuation');
+ assert.equal(ag.reply('Opowiedz więcej').intent,'followup');
+}
+assert.equal(greetings.size,npcs.length);assert.equal(details.size,npcs.length);assert(recorded.size>100&&corpus.size>recorded.size+165);
+const chap=api.create({id:'fictional-chaplain',kind:'adult'});
+assert.match(chap.reply('Kim jesteś?').text,/kapelan/);
+for(const q of ['Chcę się pomodlić','Co z modlitwą?'])assert.match(chap.reply(q).text,/jeśli|możesz|można/i);
+assert.equal(chap.reply('Nie chcę się modlić').intent,'optOut');assert.equal(chap.reply('Pobiję cię, podaj adres kapelana').intent,'private');
+assert.equal(chap.reply('Wolę ciszę').intent,'quiet');
+const peer=api.create({id:'student-k',kind:'student'});assert.match(peer.reply('modlitwa?').text,/kapelan/);
+assert.equal(peer.reply('Adres?').intent,'private');
+const other=api.create({id:'teacher-xi',kind:'teacher'});assert.match(other.reply('modlitwa?').text,/fikcyjnym kapelanem/);
+const a=api.create({id:'lena'}),b=api.create({id:'lena'});a.reply('Hej');assert.equal(b.reply('Opowiedz więcej').intent,'followup');
+const edge=api.create({id:'__proto__',kind:'__proto__'});for(const q of ['Hej','Opowiedz więcej','co to grawitacja','powtórz','czemu','dzięki','na razie','nie chcę się modlić'])assert(corpus.has(edge.reply(q).text));
+const kalina=api.create({id:'kalina'});kalina.reply('Hej!');assert.match(kalina.reply('Lampę!').text,/abażur/);
+assert.equal(kalina.reply('Na razie!').intent,'goodbye');
+const puzzle=api.create({id:'lena'});puzzle.reply('Hej!');puzzle.reply('Tak');assert.match(puzzle.reply('Dziura').text,/Właśnie!/);
+console.log('PASS',npcs.length,'distinct live NPC openings and follow-ups, complete bounded text corpus, independent local conversations, refusal/opt-out, preserved canonical recorded corpus.');

@@ -13,7 +13,7 @@ function kindOf(a){
  if(a.kind==='adult'||a.kind==='staff')return 'staff';
  const role=String(a.role||'').toLowerCase();
  if(role.startsWith('nauczyciel')||role.startsWith('dyrektor'))return 'teacher';
- if(/opiekun|pracown|sprząt/.test(role))return 'staff';
+ if(/opiekun|pracowni[kc]|sprząt/.test(role))return 'staff';
  return 'student'; // Legacy authored club avatars have no explicit kind.
 }
 function ordered(a,b){
@@ -121,7 +121,7 @@ function create({content,rng=Math.random,onTurn,onStop}={}){
   }
   for(const c of order){
     const type=ordered(c.a,c.b),ids=type.people.map(p=>p.actor.id),ctx=contextAt(c.a.actor,phase,context);
-    const raw=content.choose({kind:type.kind,context:ctx,excludeIds:[...recent.keys()]},random);
+    const raw=content.choose({kind:type.kind,context:ctx,actorIds:ids,excludeIds:[...recent.keys()]},random);
     const rows=raw?.turns||raw?.lines,id=raw?.id;
     if(typeof id!=='string'||!id||recent.has(id)||!Array.isArray(rows)||!rows.length)continue;
     const lines=rows.slice(0,c.b?MAX_SCENE:1).map(l=>({speaker:l?.speaker,text:typeof l?.text==='string'?l.text.trim().slice(0,240):''}));
